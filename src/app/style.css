@@ -376,10 +376,19 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter { height: 100%; width: 100%; min-height: 0; display: block; }
 .fighter-markers { position: absolute; left: .2rem; bottom: 28%; display: grid; grid-template-columns: repeat(2, auto); gap: .13rem; }
 .arena-canvas .fighter.dead { opacity: .85; }
-.tombstone { display: grid; align-content: center; justify-items: center; gap: .3rem; height: 90%; width: 83%; margin: auto; padding: .4rem;
-  border: 3px double #8b8172; border-radius: 40% 40% .32rem .32rem; color: #eee6d5; background: linear-gradient(140deg,#605c55,#252421);
-  box-shadow: inset .23rem 0 #948b7580, 0 .35rem .5rem #130e0a; font: bold clamp(.65rem,1.2vw,1rem) Georgia,serif; }
-.tombstone svg { width: min(48%, 3.4rem); color: #d2c5ab; filter: drop-shadow(0 2px 2px #130f0c); }
+.tombstone { position: relative; isolation: isolate; display: grid; align-content: center; justify-items: center; gap: .2rem;
+  height: 90%; width: 83%; margin: auto; padding: .2rem .16rem; color: #fff2db; text-align: center;
+  text-shadow: 0 1px 2px #14100c; font: bold clamp(.65rem,1.2vw,1rem) Georgia,serif; }
+.tombstone::before { content: ""; position: absolute; z-index: -1; inset: 22% 3% 5%; transform: rotate(-9deg);
+  border: 3px double #9e9684; border-radius: 46% 44% .3rem .3rem; background:
+    linear-gradient(151deg, transparent 46%, #a29b862e 47% 48%, transparent 49%),
+    linear-gradient(148deg,#77746d,#373635 61%,#262623); box-shadow: inset .22rem 0 #d0c5a737, .24rem .35rem .4rem #130e0a; }
+.tombstone-topper { position: absolute; top: 1%; left: 50%; display: grid; place-items: center; width: min(56%, 3.6rem);
+  aspect-ratio: 1; transform: translateX(-50%) rotate(10deg);
+  border: 2px ridge #c39c66; border-radius: 50% 50% 44% 44%; background: radial-gradient(at 35% 24%, #6c5244, #211918 70%);
+  box-shadow: .08rem .22rem .3rem #17130f; }
+.tombstone-topper img { width: 85%; height: 85%; object-fit: contain; }
+.tombstone strong { max-width: 100%; overflow-wrap: anywhere; line-height: 1.05; }
 .tombstone small { color: #e7d4b8; font-size: .7em; text-transform: uppercase; letter-spacing: .08em; }
 .fighter-markers:empty { display: none; }
 .fighter-markers > span { position: relative; display: grid; place-items: center; width: clamp(.67rem,2.2dvh,1.25rem); aspect-ratio: .86;

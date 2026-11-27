@@ -3,7 +3,7 @@ import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
 import { baseCollection, boosterTactic, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
 import { decodeDeckCode, encodeDeckCode } from "../src/lib/deck-code";
-import { advanceExpired, attritionHpLimit, options, perform, playerView, start } from "../src/lib/engine";
+import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
@@ -479,8 +479,7 @@ test("Page d’aube se joue par un Mage d’Ophir, sans exiger une nature Esprit
   assert.deepEqual(options(paired, 0), [{ index: 0 }]);
 });
 
-test("l’attrition plafonne les PV de toute la ligne sans gonfler les dégâts ni le score", () => {
-  assert.deepEqual([10, 11, 12, 13, 14, 30].map(attritionHpLimit), [Infinity, 7, 4, 1, 1, 1]);
+test("les soins et les duellistes ne sont pas limités aux premiers tours", () => {
   const duel = (turn: number) => {
     const s = start([starterDecks[2], starterDecks[0]], 0, min);
     s.turn = turn;
@@ -490,23 +489,15 @@ test("l’attrition plafonne les PV de toute la ligne sans gonfler les dégâts 
     const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 0 }] }, 2, min);
     return perform(locked, 1, { kind: "play", picks: [] }, 3, min);
   };
-  const before = duel(10), after = duel(11);
-  assert.equal(before.players[0].line[0].hp, 9);
-  assert.ok(!before.duel?.steps.some(step => step.label.startsWith("Attrition")));
-  assert.equal(after.players[0].line[0].hp, 7);
-  assert.equal(after.players[1].line[1].hp, 7);
-  assert.ok(after.duel?.steps.find(step => step.label === "Attrition · plafond de 7 PV")?.impacts
-    .some(impact => impact.hero === "BP2" && impact.delta === 7 - heroes.BP2.hp));
-  assert.equal(after.players[0].score, before.players[0].score - 2);
-  assert.equal(after.players[1].score, before.players[1].score);
-  assert.deepEqual(after.totals, before.totals);
-  const decisive = duel(14);
-  assert.equal(decisive.players[0].line[1].dead, true);
-  assert.equal(decisive.players[1].line[0].dead, true);
-  assert.equal(decisive.players[0].line[0].hp, 1);
-  assert.ok(decisive.duel?.steps.some(step => step.label.startsWith("Duel décisif")));
-  assert.deepEqual(decisive.duel?.steps.at(-1)?.defeated, [{ side: 0, hero: "VP2" }, { side: 1, hero: "BP1" }]);
-  assert.deepEqual(decisive.totals, before.totals);
+  const before = duel(10);
+  for (const turn of [11, 12, 13, 14, 29, 30, 60]) {
+    const late = duel(turn);
+    assert.equal(late.players[0].line[0].hp, 9);
+    assert.equal(late.players[1].line[1].hp, heroes.BP2.hp);
+    assert.ok(late.players.every(player => player.line.every(hero => !hero.dead)));
+    assert.equal(late.phase, "discard");
+    assert.deepEqual(late.totals, before.totals);
+  }
 });
 
 test("Sève sacrée renvoie au plus deux dégâts et exige un Familier pour le Renvoi", () => {
@@ -537,6 +528,20 @@ test("les dégâts directs ignorent Défense et Esprit", () => {
   assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1 }]);
 });
 
+test("Encre froide cible les Familiers et ne reçoit pas le bonus contre un Bijou", () => {
+  const damage = (slot: "Familier" | "Bijou") => {
+    const s = start([starterDecks[0], starterDecks[2]], 0, min);
+    s.players[0].hand = ["B03"];
+    s.players[1].line[1].attached[slot] = { id: slot === "Familier" ? "V01" : "B32", serial: 1, active: false };
+    const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 1 }, 1, min);
+    const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+    const result = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+    return result.duel?.steps.find(step => step.card === "B03")?.impacts[0].delta;
+  };
+  assert.equal(damage("Familier"), -4);
+  assert.equal(damage("Bijou"), -1);
+});
+
 test("Chant de braise complète Sang-froid sans le reproduire", () => {
   const played = (s: ReturnType<typeof oneCardDuel>) =>
     s.duel?.steps.find(step => step.card === "R10")?.statChanges?.map(({ stat, delta }) => [stat, delta]);
@@ -558,16 +563,59 @@ test("Le prix du raid récompense séparément Arme et Armure", () => {
     [["amin", 3], ["amax", 3], ["def", 1]]);
 });
 
-test("l’Immunité arrête les dégâts magiques et directs de cartes déjà protégés, pas les frappes", () => {
+test("Voile de sève réduit les dégâts du premier effet de carte, pas les frappes", () => {
   const direct = oneCardDuel("VP2", "V38", "RP5", "R34");
-  assert.deepEqual(direct.duel?.steps.find(step => step.card === "R34")?.impacts, []);
+  assert.ok(direct.duel?.steps.find(step => step.card === "R34")?.impacts.every(impact => impact.delta === 0));
   assert.ok(direct.duel?.steps.some(step => step.side === 1 && !step.card &&
     step.label === "Runa · Frappe"));
   const spell = oneCardDuel("VP2", "V38", "BP1", "B01");
-  assert.deepEqual(spell.duel?.steps.find(step => step.card === "B01")?.impacts, []);
-  assert.equal(spell.totals?.[1].damageDealt, 0);
+  const beforeWardSpell = oneCardDuel("BP1", "B01", "VP2", "V38");
+  assert.equal(spell.duel?.steps.find(step => step.card === "B01")?.impacts[0].delta,
+    beforeWardSpell.duel!.steps.find(step => step.card === "B01")!.impacts[0].delta + 2);
+  assert.ok(spell.totals![1].damageDealt > 0);
   const beforeWard = oneCardDuel("RP1", "R34", "VP2", "V38");
   assert.equal(beforeWard.duel?.steps.find(step => step.card === "R34")?.impacts[0].delta, -1);
+});
+
+test("Sève du revers prépare le prochain duel après la pose enchaînée d’un Familier", () => {
+  const s = start([starterDecks[2], starterDecks[1]], 0, min);
+  s.players[0].hand = ["V19", "V01"];
+  const paired = perform(s, 0, { kind: "pair", own: 2, enemy: 0 }, 1, min);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const result = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(result.players[0].line[2].familiarAmbush, 2);
+  assert.equal(result.players[1].line[0].delayedDamage, undefined);
+  const ready = perform(perform(result, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  ready.players[0].line[2].tilted = false;
+  const next = perform(ready, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
+  const nextResult = perform(perform(next, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.equal(nextResult.duel?.opening?.[0].stats.amin, heroes.VP3.amin + 2);
+  assert.equal(nextResult.players[0].line[2].familiarAmbush, undefined);
+});
+
+test("Veille du jaguar protège uniquement un porteur de Familier hors du duel", () => {
+  const s = start([starterDecks[2], starterDecks[2]], 0, min);
+  s.players[0].line[1].attached.Familier = { id: "V02", serial: 1, active: true };
+  s.players[0].hand = ["V12"];
+  s.players[1].hand = ["V07"];
+  const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(paired, 0), [{ index: 0, target: 1 }]);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0, target: 1 }] }, 2, min);
+  const result = perform(locked, 1, { kind: "play", picks: [{ index: 0, target: 1 }] }, 3, min);
+  assert.equal(result.players[0].line[1].hp, heroes.VP2.hp);
+  assert.ok(result.log.some(line => line.includes("absorbe 1 dégât")));
+});
+
+test("Sak reprend un unique Familier jouable de la défausse sans recréer la carte", () => {
+  const s = start([starterDecks[2], starterDecks[1]], 0, min);
+  s.players[0].line[1].hp -= 2;
+  s.players[0].hand = ["V27"];
+  s.players[0].discard = ["V01", "V02", "V11"];
+  const paired = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  const result = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(result.players[0].hand, ["V02"]);
+  assert.deepEqual(result.players[0].discard, ["V01", "V11", "V27"]);
 });
 
 test("Chaak peut enchaîner ses soins sans dépasser les PV maximum", () => {
@@ -640,7 +688,14 @@ test("Forge améliore l’Arme enchaînée et plafonne à trois niveaux", () => 
   assert.deepEqual(end.players[0].line[0].attached.Arme, { id: "R29", serial: 1, active: true, charges: 1, forgeLevel: 1 });
   assert.equal(end.duel?.steps.find(step => step.card === "R35")?.statChanges?.find(change => change.stat === "amin")?.delta, 1);
   pair.players[0].line[0].attached.Arme = { id: "R01", serial: 1, active: true, forgeLevel: 3 };
-  assert.deepEqual(options(pair, 0), [{ index: 0 }]);
+  assert.deepEqual(options(pair, 0), [{ index: 0 }, { index: 1 }]);
+});
+
+test("Trempe de guerre ouvre une Armure même sans Arme", () => {
+  const s = start([starterDecks[1], starterDecks[0]], 0, min);
+  s.players[0].hand = ["R35", "R02"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(pair, 0, { index: 0 }), [{ index: 1 }]);
 });
 
 test("les Berserkers échangent leurs propres PV contre la pression et profitent d’un faible total", () => {
@@ -705,7 +760,7 @@ test("un Objet Artisan ouvre une Action pour Aster, et le Bijou amplifie son Tra
   assert.ok(secondPlay.players[0].discard.includes("B32"));
 });
 
-test("la Lampe posée sur un allié conserve sa charge et renforce l’Esprit du duo Oris–Aster", () => {
+test("la Lampe posée sur un allié conserve sa charge jusqu’au duel de son porteur", () => {
   const s = state();
   s.players[0].line[1].id = "BP6";
   s.players[0].hand = ["B36"];
@@ -719,7 +774,7 @@ test("la Lampe posée sur un allié conserve sa charge et renforce l’Esprit du
   const next = perform(perform(resolved, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   const second = perform(next, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
   const end = perform(perform(second, 1, { kind: "play", picks: [] }, 7, min), 0, { kind: "play", picks: [] }, 8, min);
-  assert.equal(end.duel?.opening?.[0].stats.spi, heroes.BP3.spi + 3);
+  assert.equal(end.duel?.opening?.[0].stats.spi, heroes.BP3.spi + 1);
   assert.equal(end.players[0].line[2].attached.Bijou, undefined);
 });
 

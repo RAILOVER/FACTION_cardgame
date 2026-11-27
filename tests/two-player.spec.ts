@@ -588,6 +588,8 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   const now = Date.now(), rng = () => 0;
   const state = start([{ ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] }, starterDecks[1]], now, rng);
   state.turn = 14;
+  state.players[0].line[0].hp = 1;
+  state.players[1].line[2].hp = 1;
   state.players[0].hand = ["B40"];
   state.players[1].hand = ["R06"];
   const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 2 }, now, rng);
@@ -623,6 +625,8 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   if (evidence) await page.screenshot({ path: `${evidence}-death.png` });
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toBeVisible();
+  await expect(page.locator('[data-fighter="0-BP7"] .tombstone-topper img')).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
+  await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toContainText("Éliminé");
   if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
   const history = page.getByRole("region", { name: "Historique du duel" });
   await expect(history).toBeVisible();

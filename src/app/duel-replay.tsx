@@ -6,15 +6,14 @@ import { SignatureSound, signatureMoves } from "./signature";
 import { soundCue } from "./game-audio";
 
 type Phase = "reveal" | "effect" | "land";
-type Effect = { hero: string; side: Side; gem?: Gem; label: string; negative: boolean; kind: "heal" | "damage" | "debuff" | "death" | "boost" | "absorption" | "rule" };
+type Effect = { hero: string; side: Side; gem?: Gem; label: string; negative: boolean; kind: "heal" | "damage" | "debuff" | "death" | "boost" | "absorption" };
 const labels = { hp: "PV", attack: "Attaque", defense: "Défense", spirit: "Esprit" };
 const signed = (delta: number) => `${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
 
 export function stepEffects(step?: DuelStep): Effect[] {
   if (!step) return [];
-  const effects: Effect[] = step.impacts.filter(({ delta }) => delta !== 0).map(({ hero, side, delta, rule }) =>
-    ({ hero, side, gem: "hp", label: `${rule === "attrition" ? "Attrition · " : ""}PV ${signed(delta)}`, negative: delta < 0,
-      kind: rule ? "rule" : delta < 0 ? "damage" : "heal" }));
+  const effects: Effect[] = step.impacts.filter(({ delta }) => delta !== 0).map(({ hero, side, delta }) =>
+    ({ hero, side, gem: "hp", label: `PV ${signed(delta)}`, negative: delta < 0, kind: delta < 0 ? "damage" : "heal" }));
   const changes = step.statChanges ?? [];
   for (const { hero, side, stat, delta } of changes) {
     if (stat === "spi" && delta === 1 && step.absorption?.side === side && step.absorption.hero === hero) continue;

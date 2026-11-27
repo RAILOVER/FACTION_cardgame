@@ -2,9 +2,45 @@
 
 Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
 
-## Passe ciblée : Xibalba et l’attrition
+## Catalogue validé et parties sans plafond de tours
 
-La règle d’attrition limite les soins tardifs et tous les héros redescendent au plafond de 7 / 4 / 1 PV à la clôture des tours 11 / 12 / 13. Dès le tour 14, un duel qui laisserait ses deux combattants en vie les élimine tous les deux. Aucune de ces pertes ne donne de points. Les soins, Familiers et Enchaînements de Xibalba restent inchangés en début de partie. **Sève sacrée** limite le Renvoi à 2, et seulement avec un Familier. **Peau de kapok** donne 1 Défense au lieu de 2 et garde son soin. Sak passe de 0 à 2 Esprit de base pour compenser la pression des Sortilèges d’Ophir. Aucun changement à Ophir, à Skald ni aux listes de départ.
+L’élimination détermine l’issue du combat ; le score ne départage que les éliminations mutuelles. La fatigue de pioche reste inchangée. Il n’y a pas de durée cible : les contres de deck et les parties longues sont acceptés.
+
+- **Xibalba** : V04 reste le dégât fractionné ; V19 prépare l’Attaque au prochain duel via un Familier. V14 garde son soin collectif ; V21 soigne seulement son porteur si le Renvoi blesse. V23 soigne la ligne ; V27 reprend un Familier dans la défausse lorsque Sak est blessé et n’en porte pas. V12 protège un porteur hors duel, V11 défend une fois, V02 reste durable. V38 réduit un seul effet de carte ; les soins répétés de V02, V13 et V26 sont réduits.
+- **Ophir** : B32 reste le Bijou durable et B36, sans dépendance à Aster, reste le Bijou bref qui peut partir en réserve. B03 conserve son effet contre les cibles ordinaires et ajoute de la pression contre un porteur de Familier, sans changer les héros ni le starter.
+- **Skald et neutres** : R02 installe l’Armure, R08 protège à défaut d’Armure et R13 ouvre une Arme. R35 récompense une Arme déjà forgée ou ouvre une Armure. N19 garde son Enchaînement avec Styr.
+
+Les essais de remplacement d’une seule carte évaluent des rôles, pas des tier lists : 48 paires par carte et par politique, en échangeant l’initiative. Les scores sont ceux de la liste modifiée. Les premiers essais Ophir (B02/B11/B20) précèdent l’ajustement de B03 ; chaque groupe garde la même version du catalogue entre ses variantes.
+
+| Carte remplacée | Cartes testées (même emplacement) | Score tempo / endurance, par carte |
+| --- | --- | --- |
+| B08 (Ophir contre Xibalba) | B08 / B02 / B11 / B20 | 25,0 / 25,0 % · 37,5 / 56,3 % · 35,4 / 52,1 % · 29,2 / 24,0 % |
+| R17 (Skald contre Xibalba) | R07 / N17 / R20 / B10 | 40,6 / 43,8 % · 39,6 / 46,9 % · 36,5 / 41,7 % · 47,9 / 42,7 % |
+| V16 (Xibalba contre Ophir) | V16 / V22 | 57,3 / 61,5 % · 60,4 / 63,5 % |
+| N04 (Xibalba contre Ophir) | V33 / N18 | 41,7 / 44,8 % · 47,9 / 50,0 % |
+
+B02/B11 restent respectivement la fin de chaîne à dégâts fixes et le sort sensible à l’initiative. B20 reste une pioche qui dépend de la lecture déjà effectuée. R07/N17 comparent deux seuils de frappe ; R20/B10 comparent l’accent offensif de Skald à un malus d’Attaque neutre. V22 reste une option de soin du banc. Les petits dégâts directs conservent leur différenciation : Bijou pour B31, Familier pour V33, Arme et Défense pour R34, Esprit sans attache pour N18. Les petits échantillons ne justifient ni archive ni changement de chiffres pour ces cartes.
+
+### Matrice finale des starters
+
+Graine maîtresse 1729, 2 000 paires par confrontation et par politique, initiative inversée dans chaque paire. Le score est celui du premier deck, avec un demi-point par nul ; les IC à 95 % sont calculés sur les paires. Commande : `node_modules/.bin/tsx scripts/simulate-balance.ts --starters-only --pairs=2000 --policy=tempo --match=0-1` (répéter pour `0-2`, `1-2` et `endurance`).
+
+| Politique | Confrontation | Score [IC 95 %] | Tours moyens | Ligne adverse éliminée / élimination mutuelle |
+| --- | --- | ---: | ---: | ---: |
+| Tempo | Ophir – Skald | 51,1 % [49,4–52,7] | 10,2 | 3 292 / 708 |
+| Endurance | Ophir – Skald | 53,8 % [52,1–55,5] | 10,4 | 3 385 / 615 |
+| Tempo | Ophir – Xibalba | 42,0 % [40,4–43,7] | 14,8 | 3 833 / 167 |
+| Endurance | Ophir – Xibalba | 39,9 % [38,3–41,5] | 15,3 | 3 931 / 69 |
+| Tempo | Skald – Xibalba | 46,6 % [45,0–48,2] | 22,4 | 3 470 / 530 |
+| Endurance | Skald – Xibalba | 50,3 % [48,7–51,9] | 27,0 | 3 594 / 406 |
+
+**24 000 éliminations sur 24 000 parties ; 0 fin forcée.** Parmi elles, 2 495 éliminations mutuelles sont départagées par le score. Le simulateur observe jusqu’à 120 tours et signalerait une partie non terminée sans lui donner de résultat ; aucune n’a atteint cette limite et elle n’existe pas dans le jeu.
+
+Sans le bonus de B03 contre les Familiers, Ophir ne marquait que 24,2 % en tempo et 26,6 % en endurance contre Xibalba. Le bonus corrige cet écart sans l’effacer : le score endurance de 39,9 % est au bord de la bande indicative 40–60 %, et son IC la recoupe. Aucun autre changement pour rapprocher les scores de 50 % ou raccourcir Skald – Xibalba.
+
+## Ancienne version : passe ciblée Xibalba
+
+Ces résultats sont historiques : ils incluent des règles de fin forcée qui n’existent plus. Cette ancienne passe avait aussi réduit le Renvoi de **Sève sacrée** et la Défense de **Peau de kapok**, et augmenté l’Esprit de Sak.
 
 Contrôle : graine maîtresse 1729, 2 000 paires par confrontation et par politique, une partie avec chaque initiative, soit 24 000 parties. Un nul vaut un demi-point ; l’IC à 95 % est calculé sur les scores moyens des paires.
 
@@ -19,9 +55,11 @@ Contrôle : graine maîtresse 1729, 2 000 paires par confrontation et par politi
 | Endurance | Ophir – Xibalba | 51,5 % [49,9–53,1] | 100,0 % | 14,2 | 3 546 / 454 |
 | Endurance | Skald – Xibalba | 47,4 % [45,8–48,9] | 100,0 % | 15,9 | 3 046 / 954 |
 
-Les six scores sont dans la bande de 45–55 %, les six IC la recoupent et les six moyennes sont à 16 tours ou moins. Skald – Xibalba passe de 22,4 à 15,8 tours en tempo et de 26,4 à 15,9 en endurance. Aucune des 24 000 parties n’atteint le départage au tour 30. Les éliminations mutuelles sont plus fréquentes avec le duel décisif : 28,8 % de Skald – Xibalba en tempo et 23,9 % en endurance.
+Les six scores historiques étaient dans la bande de 45–55 %. Ces durées et fréquences d’élimination ne décrivent pas les parties actuelles.
 
-## Roster de 15 héros : contrôle avant la passe Xibalba
+## Historique : contrôle avant la passe Xibalba
+
+Ces tableaux décrivent l’ancienne version avec départage automatique au tour 30, et non les règles actuelles.
 
 Graine maîtresse 1729, 2 000 paires par confrontation et par politique, soit 24 000 parties. Chaque paire rejoue la même graine en inversant l’initiative ; un nul vaut un demi-point. L’IC à 95 % est calculé sur les scores moyens des paires, pas sur les parties supposées indépendantes.
 

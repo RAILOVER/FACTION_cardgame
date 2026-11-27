@@ -3,7 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
-import { attritionHpLimit, decisiveTurn, type DuelStats, type GameView, type Pick } from "../lib/engine";
+import type { DuelStats, GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
@@ -299,12 +299,10 @@ function MatchArena(props: ArenaProps) {
   return <Arena key={props.view.phase} {...props} replay={replay} />;
 }
 
-function Tombstone({ name }: { name: string }) {
+function Tombstone({ id }: { id: string }) {
+  const { name, faction } = heroes[id];
   return <span className="tombstone">
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="currentColor" d="M7 20C7 10 14 4 24 4s17 6 17 16c0 7-4 11-9 13v7H16v-7c-5-2-9-6-9-13Z"/>
-      <path fill="#292520" d="M12 20c0-6 10-6 10 0 0 6-10 6-10 0Zm14 0c0-6 10-6 10 0 0 6-10 6-10 0Zm-5 9 3-5 3 5Zm-1 6h2v5h-2Zm6 0h2v5h-2Z"/>
-    </svg>
+    <span className="tombstone-topper" aria-hidden="true"><img src={`/ui/emblem-${emblems[faction]}-mono.webp`} alt="" /></span>
     <strong>{name}</strong><small>Éliminé</small>
   </span>;
 }
@@ -318,7 +316,7 @@ function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boo
     <ol>{recent.map(({ duel, step }, i) => {
       const source = step.side !== undefined ? duel.opening?.[step.side]?.hero : undefined;
       const hits = [...step.impacts, ...step.laterImpacts ?? []].filter(impact => impact.delta !== 0);
-      const changes = stepEffects(step).filter(effect => !["heal", "damage", "rule", "absorption"].includes(effect.kind));
+      const changes = stepEffects(step).filter(effect => !["heal", "damage", "absorption"].includes(effect.kind));
       const targets = new Set([...hits, ...changes, ...step.defeated ?? [], ...(step.absorption ? [step.absorption] : step.target ? [step.target] : [])].map(item => nameOf(item.hero)));
       const recipient = step.target?.attachment ? `${nameOf(step.target.attachment)} · ` : "";
       const results = step.absorbed ? "Absorbée · +1 Esprit permanent" : step.cancelled ? "Annulée" :
@@ -396,7 +394,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       aria-disabled={!canChoose} tabIndex={dead ? -1 : undefined}
       onClick={() => { if (canChoose) target ? chooseTarget(target) : s === side ? setOwn(i) : setEnemy(i); }}>
-      {dead ? <Tombstone name={nameOf(f.id)} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
+      {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
@@ -410,7 +408,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         ["✦", spiritBonus, "Esprit permanent"],
         ["✚", f.regeneration, "Régénération : +1 PV à la fin de chaque duel restant"],
         ["◉", f.poison, "Poison : 1 dégât direct à la fin de chaque duel restant"],
-        ["◉", f.delayedDamage, "Sève du revers : dégâts directs à la fin du prochain duel"],
+        ["◉", f.delayedDamage, "Dégâts directs à la fin du prochain duel"],
+        ["↑", f.familiarAmbush, "Sève du revers : bonus d’Attaque au début du prochain duel"],
         ["↓", f.wither, "Affaiblissement : malus d’Attaque au prochain duel"],
         ["☾", f.sleepTurn === g.turn ? 1 : undefined, "Sommeil : ni carte ni frappe ce tour"],
         ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
@@ -443,7 +442,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       if (!targets.length) setDetail({ id: hero.id, hp: values?.hp ?? hero.hp, lastingSpirit: hero.lastingSpirit, stats: values?.stats });
     };
     return <div className={`duel-hero f${stats.faction}`} data-duelist={`${s}-${hero.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
-      {dead ? <Tombstone name={stats.name} /> :
+      {dead ? <Tombstone id={hero.id} /> :
         <div className={`duelist-portrait${s !== side ? " opposing" : ""}`} tabIndex={0} aria-label={`Examiner ${stats.name}`}
           onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}
           style={{ "--portrait-setting": `url(/cards/${hero.id}.webp)` } as CSSProperties}><CardArt id={hero.id} eager arena /></div>}
@@ -461,16 +460,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     <span className="initiative-coin" title={s === g.active ? "Joue en premier" : "Joue en second"}>{s === g.active ? "1" : "2"}</span>
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
-  const hpLimit = attritionHpLimit(g.turn);
-  const turnRule = g.turn >= decisiveTurn ? "Duel décisif : si les deux duellistes survivent, ils sont éliminés." :
-    Number.isFinite(hpLimit) ? `Attrition : plafond de ${hpLimit} PV à la clôture.` : undefined;
   return <section className="arena arena-canvas" ref={arena}>
     {plate(vs)}{plate(side)}
     <div className="duel-roster enemy-roster">{line(vs)}</div>
     <div className="duel-roster own-roster">{line(side)}</div>
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
-      <h2 title={turnRule}>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
+      <h2>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
       <div className="rail-cards">{committed.length ? committed.map((step, i) => i < replay.revealed ?
         <span className="rail-card" key={i} title={step.label}><CardArt id={step.card!} eager /></span> :
         <span className="rail-card rail-back is-committed" key={i} aria-hidden="true">◇</span>) :

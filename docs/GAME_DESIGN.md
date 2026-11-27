@@ -165,9 +165,7 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 5. **Résoudre.** Une fois les deux choix verrouillés, déclencheurs de Familier/Objets déjà attachés « au début du combat », actif puis passif, plus anciens d’abord. Révélation, puis **A1 → B1 → A2 → B2** en ignorant les vides. Une carte ciblée sans cible légale à la résolution est défaussée sans effet, sans annuler la seconde carte déjà engagée. La plupart des effets sont immédiats et durent ce combat ; seuls les permanents et durées explicitement indiquées persistent. Un Objet peut être défaussé dès qu’il est attaché, y compris avant son activation différée ; une carte permanente écrasée perd ses bonus immédiatement.
 6. **Frapper.** Tirer l’Attaque physique entière uniforme entre ses deux bornes incluses, puis appliquer `max(0, jet − Défense adverse)`. Appliquer d’abord le coup du joueur actif, puis celui du passif, même si ce dernier n’a déjà plus de PV. Un Mage dont un Sortilège à dégâts magiques immédiats a résolu ne frappe pas ce combat, même si la réduction ramène ce sort à 0 ; un Prêtre garde sa frappe. La magie fait `max(0, puissance − Esprit de la cible)` ; les dégâts directs ne passent ni par la Défense ni par l’Esprit. Défense et Esprit minimum 0 ; un modificateur d’Attaque change les deux bornes, chacune bornée à 0. Les dégâts et les soins sont appliqués dans l’ordre du journal, pas rétroactivement.
 7. **Clore le combat.** Appliquer les effets de fin de combat, actif puis passif : pour chaque joueur, d’abord l’effet de sa fiche de personnage, s’il existe, puis les effets des attaches et cartes jouées dans leur ordre de pose/résolution. Les bonus permanents à activation différée prennent effet ici, après les coups. Ne déclarer les morts qu’après ces effets : les PV peuvent devenir négatifs pendant la résolution, un soin peut les faire remonter au-dessus de 0 avant ce contrôle, sans jamais dépasser les PV max. À 0 ou moins le personnage meurt, ses attaches vont en défausse ; les morts sont hors cible. Incliner les combattants survivants. Les attaches des autres personnages restent en place.
-8. **Victoire ou défausse.** Priorités : une seule ligne vivante gagne ; aucune ligne vivante, score. La fatigue n’arrête pas la partie : à la clôture du duel, le duelliste subit 1 dégât par carte manquante pour rejoindre 5 cartes lors de la pioche du début de tour. Garde-fou bêta : à la clôture du combat T30, si aucune fin précédente ne s’applique, départage au score. Sinon, chacun peut défausser autant de cartes qu’il veut (main max 5) et on passe au tour suivant. Score = dégâts réellement retirés aux **PV positifs** adverses + PV positifs effectivement restaurés à ses alliés (de −2 à +1, le soin compte pour 1 ; pas de PV au-delà du maximum) ; égalité = nul. Abandon = victoire adverse. Pas de déclencheurs « fin de tour » séparés dans ce catalogue.
-
-**Attrition.** Les soins sont plafonnés à 7 PV au tour 11, 4 au tour 12 et 1 à partir du tour 13. Un soin ne réduit jamais les PV d’un héros déjà au-dessus du plafond. Après les soins et la fatigue, ramenez toutes les lignes à ce plafond, y compris les héros hors du duel. À partir du tour 14, si les deux duellistes sont encore en vie à ce stade, les deux sont éliminés. L’attrition ne compte ni comme dégât ni dans le score.
+8. **Victoire ou défausse.** Une seule ligne vivante gagne ; si les deux lignes sont éliminées, le score les départage. À la clôture du duel, la fatigue inflige au duelliste 1 dégât par carte manquante pour rejoindre 5 cartes lors de la pioche du début de tour. Sinon, chacun peut défausser autant de cartes qu’il veut (main max 5) et on passe au tour suivant, sans plafond de tours. Score = dégâts réellement retirés aux **PV positifs** adverses + PV positifs effectivement restaurés à ses alliés (de −2 à +1, le soin compte pour 1 ; pas de PV au-delà du maximum) ; égalité = nul. Abandon = victoire adverse. Pas de déclencheurs « fin de tour » séparés dans ce catalogue.
 
 **Classes.** Un Mage peut enchaîner deux Sortilèges hors Zone, sauf si le texte du premier retire ce droit. Un Prêtre peut enchaîner deux Théurgies. Un Combattant n’enchaîne une Action après un équipement ou un Familier que si sa fiche le prévoit. Un Maraudeur gagne un bonus contre une classe adverse si sa fiche le prévoit ; une cible multiclasse compte si elle possède cette classe. Les permissions d’Enchaînement s’additionnent sans donner de troisième carte. Une Théurgie offensive n’annule pas la frappe d’un Mage–Prêtre.
 
@@ -218,10 +216,10 @@ Les tableaux de conception ci-dessous sont conservés pour l’historique. Les l
 | --- | --- | --- |
 | Ophir · Esprit et grands sorts | B37 Étude des hautes marges améliore définitivement l’Esprit du duelliste ; B32 Lentille à facettes le renforce tant qu’elle reste équipée | B38 Déluge de signes passe de 4 à 7 de puissance à 4 Esprit ; B31 Trait sans marge profite du Bijou sans remplacer une frappe |
 | Ophir · Pioche et tempo | B16 Paragraphe clos pioche en défense ; B39 Page de réserve augmente l’Esprit et pioche | B39 rend 1 PV si une carte a réellement été piochée ; Chudus avec Chadus récompense deux Sortilèges par une pioche supplémentaire |
-| Skald · Atelier de forge | R29 Hache de revers dure deux duels ; R30 Lame de forge frappe fort dès sa pose | R35 Trempe de guerre améliore l’Arme ; R34 Ricochet de forge passe à 2 dégâts directs sous Arme |
+| Skald · Atelier de forge | R29 Hache de revers dure deux duels ; R30 Lame de forge frappe fort dès sa pose | R35 Trempe de guerre récompense une Arme déjà forgée ou ouvre une Armure ; R34 Ricochet de forge passe à 2 dégâts directs sous Arme |
 | Skald · Berserkers | R36 Furie des cicatrices échange 2 PV contre 3 Attaque ; R38 Cuirasse de la houle permet de tenir un duel de plus | R37 Dernier rugissement inflige 2 dégâts directs à 5 PV ou moins ; N21 Dernière veille protège alors des dégâts de cartes |
-| Xibalba · Chasse liée | V32 Phalène du seuil ou V15 Jaguar d’argile avec Balam ou Kaan | V13 Piste jumelle menace le banc ; V33 Épine du passage fait 2 dégâts directs ; Sak vivant donne +1 Attaque à Balam sous V32 |
-| Xibalba · Rites de soin | V38 Voile de sève protège des cartes avant de soigner ; V16 Rappel des noms soigne le banc | V20 Pluie de retour bénéficie deux fois de l’Ordre de Chaak : l’une via son texte, l’autre via le premier soin de Chaak ; V23 LA FRESQUE soigne toute la ligne |
+| Xibalba · Chasse liée | V32 Phalène du seuil ou V15 Jaguar d’argile avec Balam ou Kaan | V13 Piste jumelle blesse le duelliste et soigne le porteur ; V33 Épine du passage fait 2 dégâts directs avec un Familier |
+| Xibalba · Rites de soin | V38 Voile de sève réduit le premier dégât de carte avant de soigner ; V16 Rappel des noms soigne le banc | V20 Pluie de retour bénéficie deux fois de l’Ordre de Chaak : l’une via son texte, l’autre via le premier soin de Chaak ; V23 LA FRESQUE soigne toute la ligne |
 
 **Ponts neutres.** N19 ouvre une Action chez Aster ou Styr, par exemple N18 Poussière de verre pour ajouter un dégât direct et renforcer son Esprit. N20 Nécessaire des lisières, un Objet Artisan consommable avec pioche, est réservé aux Sylvains, dont Aster, Oris et Arbre Zouza. N21 Dernière veille s’ouvre à tous les héros, mais ne donne Immunité qu’à 5 PV ou moins. Les deux diptyques narratifs et les signatures conservent leurs conditions d’Enchaînement.
 
@@ -244,7 +242,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | --- | --- | --- | --- | --- |
 | B01 | Sceau vif | Base · Sortilège | — | Inflige 5 dégâts magiques à l’adversaire du duel. |
 | B02 | Folio brisé | Base · Sortilège | — | Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement. |
-| B03 | Encre froide | Base · Sortilège | — | Inflige 3 dégâts magiques à l’adversaire du duel, puis réduit son Attaque de 1. |
+| B03 | Encre froide | Base · Sortilège | — | Inflige 3 dégâts magiques à l’adversaire du duel, ou 6 s’il porte un Familier. Il perd 1 Attaque. |
 | B04 | Aegide | Base · Sortilège | — | Votre personnage gagne 2 en Défense et, en défense, 1 en Esprit. |
 | B05 | Clair-signe | Base · Sortilège | — | Votre personnage gagne 2 en Esprit et 1 en Défense sous Bijou. |
 | B06 | Monocle | Base · Objet Bijou | — | Le porteur gagne 1 en Esprit dès la pose et le conserve tant qu’il porte ce Bijou. |
@@ -282,8 +280,8 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | V08 | Vœu de jade | Base · Action | — | Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 2 PV s’il porte toujours un Familier. |
 | V09 | Souffle du dieu | Booster courant · Théurgie · Neutre | Prêtre | L’adversaire du duel perd 1 en Attaque et votre personnage gagne 1 en Esprit. |
 | V10 | Lichen parlant | Booster courant · Sortilège · Neutre | Sylvain + Mage | Inflige 3 dégâts magiques à l’adversaire du duel. S’il est le seul adversaire vivant à la résolution, inflige 4 dégâts magiques à la place. |
-| V11 | Serpent-plume | Booster rare · Familier · Unique | Jaguar | Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV. |
-| V12 | Veille du jaguar | Booster rare · Action · Unique | Jaguar | À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus. |
+| V11 | Serpent-plume | Booster rare · Familier · Unique | Jaguar | En défense, son porteur gagne 3 Défense ce duel. 1 charge (−1 par duel du porteur). |
+| V12 | Veille du jaguar | Booster rare · Action · Unique | Jaguar | À l’initiative, gagnez 1 Attaque. En défense, gagnez 1 Défense. Protégez un allié hors du duel portant un Familier : il subit jusqu’à 2 dégâts de moins du prochain effet de carte ce duel. |
 
 **Extension — 40 nouvelles cartes de pioche**
 
@@ -320,15 +318,15 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | R20 | Fracas des rames | Courante · Action | — | Votre personnage gagne 1 en Attaque. Si l’adversaire porte un Objet ou un Familier, il perd 1 en Esprit. |
 | R21 | Morsure du gel | Courante · Action | — | Votre personnage gagne 1 en Défense. S’il porte une Arme, l’adversaire du duel perd aussi 1 en Attaque. |
 | R22 | Le prix du raid | Rare · Action · Unique | — | Votre personnage gagne 1 en Attaque, ou 3 s’il porte une Arme. S’il porte une Armure, il gagne aussi 1 en Défense. |
-| V13 | Piste jumelle | Base · Action | — | Votre personnage gagne 1 en Attaque. S’il porte un Familier, infligez aussi 2 dégâts directs à un adversaire hors du duel, choisi à l’engagement. |
+| V13 | Piste jumelle | Base · Action | — | Infligez 1 dégât direct. Avec un Familier, récupérez 1 PV après les coups. Enchaînement : Familier si vous en portez déjà un. |
 | V14 | Veille de la portée | Base · Action | — | Votre personnage gagne 1 en Défense. S’il porte un Familier, il gagne aussi 1 en Esprit. |
 | V15 | Jaguar d’argile | Base · Familier / Familier | — | Après les coups, ce Familier s’active. Son porteur gagne 1 en Attaque tant qu’il lui est attaché. |
 | V16 | Rappel des noms | Base · Théurgie | — | Votre personnage gagne 1 en Esprit. Après les coups, soignez de 2 PV un allié hors du duel, choisi à l’engagement. |
 | V17 | Dette du seuil | Base · Théurgie | — | Votre personnage perd 2 PV sans donner de points à l’adversaire. Infligez 3 dégâts directs à l’adversaire du duel. |
 | V18 | Pas entre les rives | Base · Action | — | Votre personnage gagne 1 en Défense. En défense, après les coups, il se soigne de 1 PV. |
-| V19 | Sève du revers | Base · Sortilège | — | L’adversaire du duel perd 1 en Défense. Si votre personnage porte un Familier, il gagne aussi 1 en Esprit. |
+| V19 | Sève du revers | Base · Sortilège | — | Si vous portez un Familier à la fin du duel, gagnez 2 Attaque au début de votre prochain duel. Enchaînement : Familier. |
 | V20 | Pluie de retour | Courante · Théurgie | — | Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 1 PV, ou de 2 si son Ordre est actif. |
-| V21 | Fauve à l’affût | Courante · Action | — | Votre personnage gagne 1 en Attaque. S’il porte un Familier, l’adversaire du duel perd aussi 1 en Défense. |
+| V21 | Fauve à l’affût | Courante · Action | — | Renvoi : jusqu’à 2 dégâts. Si ce Renvoi blesse l’adversaire du duel, votre personnage récupère 1 PV. Enchaînement : Familier. |
 | V22 | Rançon d’obsidienne | Rare · Théurgie · Unique | — | Votre personnage perd 2 PV sans donner de points à l’adversaire. Il gagne 1 en Défense. Après les coups, soignez de 4 PV un allié hors du duel, choisi à l’engagement. |
 
 **Starters FACTION** : les trois héros de base de la faction et deux exemplaires de chacun des 10 IDs ci-dessous, sauf échanges indiqués.
@@ -353,7 +351,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Mots-clés et logique du lore.** Les règles expriment les traditions de chaque faction : voir [la bible de lore](LORE_BIBLE.md). Les Enchaînements conditionnels vérifient leurs conditions avant l’engagement du duel. En cas de pioche épuisée, le duelliste subit 1 dégât par carte qui manque pour compléter sa main de cinq, après les soins. La partie ne s’arrête plus immédiatement à la fatigue.
 
-**Signatures.** Chaque héros exprime le plan de sa faction : pioche et Esprit à Ophir, équipement et Berserker à Skald, soin et attrition à Xibalba. Les [22 signatures sont comparées aux cartes ordinaires dans la revue](GAME_DESIGN_REVIEW.md#audit-des-22-signatures) ; les textes jouables sont dans le [catalogue](../src/lib/catalog.ts). Les animations se déclenchent sur la résolution serveur, pas sur la sélection ; une carte annulée ne lance ni animation ni son.
+**Signatures.** Chaque héros exprime le plan de sa faction : pioche et Esprit à Ophir, équipement et Berserker à Skald, soin et Familiers à Xibalba. Les [22 signatures sont comparées aux cartes ordinaires dans la revue](GAME_DESIGN_REVIEW.md#audit-des-22-signatures) ; les textes jouables sont dans le [catalogue](../src/lib/catalog.ts). Les animations se déclenchent sur la résolution serveur, pas sur la sélection ; une carte annulée ne lance ni animation ni son.
 
 **Audio.** Les signatures B23 (Brutal Mog), B24 (Nothing ever happens), R23 (Headshot) et V25 (Le jus) utilisent des extraits de cinq secondes des fichiers fournis. Pour ajouter un autre son, placer le MP3 dans `public/sfx/<ID>.mp3` (par exemple `V24.mp3` pour « Le cousin »). Sans fichier ou si le navigateur bloque la lecture, l’animation reste muette.
 
@@ -406,7 +404,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 ### 2.8 Décisions ouvertes avant production
 
-1. **Feu vert combat** : garder 20 cartes fixes pour la bêta ou élargir après le premier test de fatigue ? Valider le plafonnement T30 et les délais via une soirée test.
+1. **Feu vert combat** : garder 20 cartes fixes pour la bêta ou élargir après le premier test de fatigue ? Vérifier les délais via une soirée test.
 2. **Économie** : surveiller l’inflation et les victoires arrangées en bêta ; toutes les parties continuent à compter. Confirmer le traitement des doublons, sans changer le taux personnage.
 3. **Production artistique** : valider la palette et confirmer le générateur du workflow Ismatech avant la première planche de cohérence.
 
