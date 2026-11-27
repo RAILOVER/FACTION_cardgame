@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { starterDecks } from "../src/lib/catalog";
+import { cards, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
 test("deux joueurs : duel privé, file publique, classement et économie", async ({ browser }) => {
@@ -195,5 +195,90 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   expect([200, 206]).toContain((await sound).status());
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
   await page.getByRole("button", { name: "Nothing ever happens · Passer l’animation" }).click();
+  await expect(page.locator(".signature-scene")).toHaveCount(0);
+});
+
+test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ page }) => {
+  const evidence = process.env.FACTION_EVIDENCE;
+  const signatures = Object.entries(cards).filter(([, card]) => card.signature);
+  expect(signatures).toHaveLength(22);
+  const deck = starterDecks[0];
+  const now = Date.now(), rng = () => 0;
+  const resolutions = signatures.map(([id, card]) => {
+    const state = start([{ ...deck, heroes: [card.signature!, ...deck.heroes.filter(hero => hero !== card.signature).slice(0, 2)] }, deck], now, rng);
+    state.players[0].hand = [id];
+    const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
+    const played = perform(paired, 0, { kind: "play", picks: [playerView(paired, 0).first[0]] }, now, rng);
+    const resolved = perform(played, 1, { kind: "play", picks: [] }, now, rng);
+    const step = resolved.duel?.steps.find(step => step.card === id && !step.cancelled);
+    expect(step, id).toBeDefined();
+    return { resolved, step: step! };
+  });
+  const arena = playerView(resolutions[0].resolved, 0);
+  let inMatch = false;
+  await page.route("**/api/game", async route => {
+    switch (route.request().postDataJSON().op) {
+      case "profile": {
+        const response = await route.fetch();
+        const payload = await response.json();
+        return route.fulfill({ response, json: { ...payload, profile: { ...payload.profile, boosters: 1 } } });
+      }
+      case "booster": return route.fulfill({ json: { card: "VP7" } });
+      case "queue":
+        inMatch = true;
+        return route.fulfill({ json: { match: "signature-gallery" } });
+      case "lobby": return route.fulfill({ json: inMatch ? { match: "signature-gallery" } : {} });
+      case "view": return route.fulfill({ json: { ...arena, id: "signature-gallery", mode: "public", version: 1,
+        duel: { ...arena.duel, steps: resolutions.map(({ step }) => step) } } });
+      default: return route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Art${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "Boutique", exact: true }).click();
+  const play = page.getByRole("button", { name: "Jouer", exact: true });
+  await play.evaluate(element => element.scrollIntoView({ block: "start" }));
+  const pill = await page.locator(".identity").boundingBox(), tile = await play.boundingBox();
+  expect(pill!.y + pill!.height).toBeLessThanOrEqual(tile!.y);
+  await page.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
+  const pack = page.locator(".pack-display.ultra-reveal");
+  await expect(pack).toBeVisible();
+  await expect(pack.locator(".draw .rarity-ultra")).toContainText("Miloudi");
+  if (evidence) {
+    await pack.scrollIntoViewIfNeeded();
+    await pack.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
+      animation.pause();
+      animation.currentTime = 660;
+    }));
+    await page.screenshot({ path: `${evidence}-ultra-booster.png` });
+  }
+  await play.click();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  for (const [id, card] of signatures) {
+    const overlay = page.getByRole("button", { name: `${card.name} · Passer l’animation`, exact: true });
+    await expect(overlay).toBeVisible();
+    await expect(overlay.locator(".signature-hero")).toHaveAttribute("src", `/ui/${card.signature}.webp`);
+    await overlay.evaluate(async (element, cardId) => {
+      const hero = element.querySelector<HTMLImageElement>(".signature-hero")!;
+      const art = new Image();
+      art.src = `/cards/${cardId}.webp`;
+      await Promise.all([hero.decode(), art.decode()]);
+      const masks = getComputedStyle(hero);
+      if ((masks.maskImage.match(/linear-gradient/g)?.length ?? 0) !== 2 || !masks.maskComposite.startsWith("intersect")) {
+        throw new Error(`Masque de portrait inattendu : ${masks.maskImage} / ${masks.maskComposite}`);
+      }
+    }, id);
+    if (evidence) {
+      await overlay.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
+        animation.pause();
+        animation.currentTime = 825;
+      }));
+      await page.screenshot({ path: `${evidence}-${id}.png` });
+    }
+    await overlay.click();
+  }
   await expect(page.locator(".signature-scene")).toHaveCount(0);
 });

@@ -222,6 +222,7 @@ body:has(.hub-screen) { background: #291b2d; }
   background: linear-gradient(150deg,#261b15,#120e0de8); border: 1px solid #d7a752; border-radius: 2rem; padding: .23rem .78rem .23rem .27rem;
   font: 700 1rem Georgia,serif; box-shadow: 0 .1rem .4rem #000c; color: #ffe7b7; }
 .hub-screen .identity { inset: 1rem auto auto 1rem; }
+.hub-screen:not(.landing-screen) .identity, .hub-screen:not(.landing-screen) .currency { position: absolute; }
 .identity .avatar { width: 3.15rem; height: 3.15rem; object-fit: cover; object-position: 44% 20%; border-radius: 50%; border: 2px solid #e3b963; }
 .identity .subtle { font-size: .7rem; padding: .2rem; min-height: 0; }
 .currency { right: 1rem; min-width: 5.3rem; justify-content: center; font-size: 1.35rem; }
@@ -331,7 +332,9 @@ body:has(.hub-screen) { background: #291b2d; }
 .signature-scene::before { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,#150c15b0,transparent 52%,#150c15b0), var(--signature-art) center / cover;
   animation: cinema-art 4.7s ease-out both; }
 .signature-scene::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background: radial-gradient(ellipse at 58% 45%,transparent, #0d0717 70%); }
-.signature-hero { position: absolute; z-index: -1; left: 4%; bottom: -14%; width: min(45vw,37rem); height: 105%; object-fit: contain;
+.signature-hero { position: absolute; z-index: -1; left: 4%; bottom: 2%; width: min(45vw,62dvh,37rem); height: auto;
+  mask-image: linear-gradient(to right, transparent, #000 10% 90%, transparent), linear-gradient(to bottom, transparent, #000 6% 94%, transparent);
+  mask-composite: intersect;
   filter: drop-shadow(0 0 1.1rem var(--accent)); animation: cinema-hero .8s cubic-bezier(.14,.66,.2,1) both; }
 .signature-scene strong { width: 78%; padding: .28rem; color: #fff0c0; text-shadow: 0 3px #350b0b, 0 0 20px #f49b46; font-size: clamp(2rem,6.5vw,6rem); }
 .signature-scene .signature-effect { font-size: clamp(3rem,15vw,12rem); line-height: .85; animation-duration: 1.24s; animation-delay: 0s; }
