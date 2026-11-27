@@ -228,7 +228,7 @@ body:has(.hub-screen) { background: #291b2d; }
 :is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .scene-card .card-body { display: block; flex: 1; margin: .3rem;
   padding: .4rem .48rem; border: 1px solid #988059; border-radius: .23rem; color: #2d2018; background: linear-gradient(130deg,#f1dfb9,#d8bf92); }
 :is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .scene-card .card-body > span { display: block; }
-:is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .signature-label { color: #684423; }
+:is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .card .signature-label { color: #684423; }
 .collection-panel .card-tile[data-unowned] .art { filter: grayscale(.85) brightness(.73); }
 .collection-panel .card-count, .booster-stage .card-count { position: absolute; bottom: .3rem; left: .35rem; padding: .08rem .35rem; line-height: 1.15;
   border: 1px solid #bf9d60; border-radius: .26rem; color: #fff0cd; background: #261a13; }

@@ -202,6 +202,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Utiliser le deck de départ" }).click();
   const contents = first.getByRole("complementary", { name: "Contenu du deck" });
   await expect(contents.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+  const deckSignature = contents.getByText("Signature : Dernière annotation", { exact: true });
+  await expect(deckSignature).toBeVisible();
+  await expect(deckSignature).toHaveCSS("color", "rgb(240, 201, 120)");
   await expect(first.locator(".grimoire-leaf .card-tile")).toHaveCount(8);
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-spread.png` });
   await first.getByRole("button", { name: "Page suivante" }).click();
