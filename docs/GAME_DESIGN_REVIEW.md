@@ -34,6 +34,24 @@ Mêmes 2 000 paires et même ordre des listes que le contrôle, avec `--variant=
 
 Les starters restent ceux du contrôle. Retirer Dénouer pénalise trop Skald contre Xibalba. Trait sans marge améliore Ophir contre Xibalba, mais ne suffit pas à entrer dans la cible en tempo et n’a pas été testé contre Skald.
 
+### Listes de référence : mesure exploratoire
+
+`node_modules/.bin/tsx scripts/simulate-balance.ts --mixed --signatures --pairs=96 --policy=tempo`, puis `--policy=endurance`. Les 66 confrontations par politique donnent 25 344 parties ; chaque référence joue 1 536 parties par politique contre les huit autres références. Ces 96 paires par confrontation situent les écarts, sans remplacer une validation à 2 000 paires.
+
+| Référence contre les huit autres références | Tempo | Endurance | Cumul |
+| --- | ---: | ---: | ---: |
+| Garde de l’archive | 43,5 % | 44,9 % | 44,2 % |
+| Raideurs du fjord | 33,6 % | 31,1 % | 32,4 % |
+| Portée des jaguars | 43,4 % | 37,6 % | 40,5 % |
+| Frères de la Tour | 41,2 % | 42,4 % | 41,8 % |
+| Équipage de Runa | 54,1 % | 53,9 % | 54,0 % |
+| Veilleurs du seuil | 64,7 % | 63,3 % | 64,0 % |
+| Rien à signaler | 35,2 % | 41,5 % | 38,3 % |
+| Les Dormeurs | 58,3 % | 60,3 % | 59,3 % |
+| La Sève | 76,0 % | 75,0 % | 75,5 % |
+
+Cinq références sur neuf sont dans la bande 40–60 % au cumul. Priorité suivante : tester La Sève et le starter Xibalba séparément, puis ajuster la liste des Raideurs sans affaiblir l’Équipage de Runa, déjà dans la cible.
+
 ## Passe de finitions : Enchaînements et équilibrage ciblé
 
 Les cinq illustrations V19, V26, V29, V31 et B40 sont intégrées. Les notes de visionnage de Galmara Bomb Noz et Crystal Storm décrivent notamment les synergies de sorts à porteur nommé et les séquences qui jouent préparation et effet dans un même duel. FACTION donne à 16 signatures un Enchaînement de type imprimé. Les trois identifiants de cartes retirées restent dans les données historiques, sans pouvoir être ajoutés aux decks.
