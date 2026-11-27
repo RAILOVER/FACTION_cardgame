@@ -243,9 +243,9 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas { position: relative; isolation: isolate; height: 100dvh; overflow: clip;
   background: linear-gradient(90deg,#17191355,#24160825), url(/ui/arena_bg.webp) center / cover no-repeat; color: #fff3d2; }
 .combat-screen > .error { position: fixed; z-index: 12; top: 0; left: 28%; right: 28%; margin: .25rem; }
-.arena-canvas .duel-roster { position: absolute; z-index: 2; left: 2.4%; width: min(48%, 61dvh); height: 33%; }
-.arena-canvas .enemy-roster { top: 8%; width: min(48%, 54dvh); }
-.arena-canvas .own-roster { top: 47%; height: 19%; width: min(43%, 44dvh); }
+.arena-canvas .duel-roster { position: absolute; z-index: 2; left: 2.4%; width: min(43%, 46dvh); height: 20.5%; }
+.arena-canvas .enemy-roster { top: 8%; }
+.arena-canvas .own-roster { top: 45.5%; }
 .arena-canvas .line { max-width: none; height: 100%; margin: 0; gap: clamp(.35rem,1vw,1rem); }
 .fighter-item { min-width: 0; min-height: 0; height: 100%; width: 100%; }
 .arena-canvas .fighter { height: 100%; width: 100%; min-height: 0; display: block; }
@@ -287,11 +287,13 @@ body:has(.hub-screen) { background: #291b2d; }
 .rail-card .art { height: 100%; object-fit: cover; border: 0; }
 .rail-back { font-size: 1.4rem; color: #ddaf60; background: repeating-linear-gradient(26deg,#372715 0 2px,#211711 2px 8px); opacity: .48; }
 .rail-back.is-committed { opacity: 1; box-shadow: 0 0 8px #d2903e; }
-.arena-actions { position: absolute; left: 2.4%; bottom: calc(25dvh + .5rem); z-index: 5; max-width: min(43%, 44dvh); }
+.arena-actions { position: absolute; left: 1.5%; top: 66.6%; bottom: calc(24dvh + .65rem); z-index: 5; width: 31%; overflow: auto;
+  display: flex; flex-wrap: wrap; align-content: safe center; align-items: center; gap: .2rem .3rem; }
 .arena-actions:empty { display: none; }
-.arena-actions h3, .arena-actions p, .arena-actions .toolbar p { display: inline-block; margin: .15rem .28rem; padding: .18rem .35rem; border-radius: .2rem;
+.arena-actions h3, .arena-actions p { margin: 0; padding: .18rem .35rem; border-radius: .2rem;
   background: #1e160fec; font: .75rem system-ui,sans-serif; }
-.arena-actions .toolbar { display: inline-flex; margin: .12rem; gap: .22rem; }
+.arena-canvas .arena-actions .toolbar { align-items: center; margin: 0; gap: .2rem .3rem; }
+.arena-actions .toolbar:has(b) { flex-basis: 100%; }
 .arena-actions button { min-height: 1.75rem; padding: .15rem .48rem; font-size: .82rem; }
 .arena-canvas .hand { position: absolute; left: 1.5%; bottom: .4rem; width: 45%; height: 24dvh; gap: .34rem; z-index: 5; }
 .hand-slot { flex: 0 1 min(9.4vw, 8.9rem); }

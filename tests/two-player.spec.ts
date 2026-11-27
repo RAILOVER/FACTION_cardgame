@@ -115,6 +115,24 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const enemyRosterBox = await page.locator(".enemy-roster").boundingBox();
         const actionsBox = await page.locator(".arena-actions").boundingBox();
         const previewBox = await preview.boundingBox();
+        const ownHeroes = page.locator(".own-roster .fighter .card");
+        const enemyHeroes = page.locator(".enemy-roster .fighter .card");
+        for (let i = 0; i < 3; i++) {
+          const own = (await ownHeroes.nth(i).boundingBox())!;
+          const enemy = (await enemyHeroes.nth(i).boundingBox())!;
+          expect([own.width, own.height]).toEqual([enemy.width, enemy.height]);
+        }
+        expect(actionsBox!.y).toBeGreaterThan(rosterBox!.y + rosterBox!.height);
+        expect(actionsBox!.y + actionsBox!.height).toBeLessThan(handBox!.y);
+        for (const control of [
+          page.getByRole("heading", { name: "Cartes du duel" }),
+          page.getByText("Vous pouvez passer ou jouer une carte.", { exact: true }),
+          page.getByRole("button", { name: "Passer", exact: true }),
+        ]) {
+          const box = (await control.boundingBox())!;
+          expect(box.y).toBeGreaterThanOrEqual(actionsBox!.y);
+          expect(box.y + box.height).toBeLessThanOrEqual(actionsBox!.y + actionsBox!.height);
+        }
         expect(handBox!.x + handBox!.width).toBeLessThan(portraitBox!.x);
         expect(previewBox!.x).toBeGreaterThan(rosterBox!.x + rosterBox!.width);
         expect(previewBox!.x).toBeGreaterThan(enemyRosterBox!.x + enemyRosterBox!.width);
