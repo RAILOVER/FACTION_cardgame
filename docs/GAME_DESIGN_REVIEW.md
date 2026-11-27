@@ -2,6 +2,38 @@
 
 Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
 
+## Roster de 15 héros : contrôle des starters
+
+Graine maîtresse 1729, 2 000 paires par confrontation et par politique, soit 24 000 parties. Chaque paire rejoue la même graine en inversant l’initiative ; un nul vaut un demi-point. L’IC à 95 % est calculé sur les scores moyens des paires, pas sur les parties supposées indépendantes.
+
+`node_modules/.bin/tsx scripts/simulate-balance.ts --starters-only --pairs=2000 --match=0-1 --policy=tempo --card-stats` ; répéter pour `0-2` et `1-2`, puis avec `--policy=endurance`.
+
+| Politique | Premier deck contre le second | Score [IC 95 %] | Éliminations | Tours | Ligne éliminée / mutuelle / tour 30 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tempo | Ophir – Skald | 51,1 % [49,4–52,7] | 100,0 % | 10,2 | 3 292 / 708 / 0 |
+| Tempo | Ophir – Xibalba | 37,1 % [35,5–38,7] | 100,0 % | 14,5 | 3 823 / 177 / 0 |
+| Tempo | Skald – Xibalba | 43,6 % [42,0–45,2] | 97,2 % | 22,4 | 3 413 / 474 / 113 |
+| Endurance | Ophir – Skald | 53,8 % [52,1–55,5] | 100,0 % | 10,4 | 3 385 / 615 / 0 |
+| Endurance | Ophir – Xibalba | 41,0 % [39,4–42,6] | 100,0 % | 14,7 | 3 889 / 111 / 0 |
+| Endurance | Skald – Xibalba | 39,0 % [37,5–40,6] | 78,2 % | 26,4 | 2 860 / 266 / 874 |
+
+La cible d’au moins 75 % d’éliminations est atteinte dans les six mesures ; les cibles de 45–55 % et 10–13 tours ne sont atteintes que pour Ophir–Skald. Le bot résout Déluge de signes dans 100 % des parties où il le voit contre Xibalba, mais Compas d’or dans seulement 9,3 % en tempo et 11,7 % en endurance. Côté Xibalba, les résolutions de Voile de sève coïncident avec 73,3 % de victoires contre Ophir en tempo, contre 48,0 % lorsque la carte est vue sans être résolue. Ce contraste suggère un test de liste ciblé ; il ne mesure pas à lui seul l’effet causal de la carte.
+
+### Variantes isolées
+
+Mêmes 2 000 paires et même ordre des listes que le contrôle, avec `--variant=skald` ou `--variant=ophir`. Le score est toujours celui du premier deck.
+
+| Variante | Politique | Premier deck contre le second | Contrôle → variante [IC 95 %] | Éliminations | Tours | Ligne éliminée / mutuelle / tour 30 |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| N05 → R18 | Tempo | Ophir – Skald | 51,1 → 47,5 % [45,8–49,1] | 100,0 % | 10,2 | 3 240 / 760 / 0 |
+| N05 → R18 | Endurance | Ophir – Skald | 53,8 → 50,0 % [48,3–51,7] | 100,0 % | 10,3 | 3 333 / 667 / 0 |
+| N05 → R18 | Tempo | Skald – Xibalba | 43,6 → 36,1 % [34,6–37,7] | 97,3 % | 22,7 | 3 562 / 332 / 106 |
+| N05 → R18 | Endurance | Skald – Xibalba | 39,0 → 27,8 % [26,3–29,2] | 78,1 % | 26,5 | 2 918 / 205 / 877 |
+| B08 → B31 | Tempo | Ophir – Xibalba | 37,1 → 40,9 % [39,3–42,5] | 100,0 % | 14,4 | 3 792 / 208 / 0 |
+| B08 → B31 | Endurance | Ophir – Xibalba | 41,0 → 46,5 % [44,8–48,1] | 100,0 % | 14,4 | 3 883 / 117 / 0 |
+
+Les starters restent ceux du contrôle. Retirer Dénouer pénalise trop Skald contre Xibalba. Trait sans marge améliore Ophir contre Xibalba, mais ne suffit pas à entrer dans la cible en tempo et n’a pas été testé contre Skald.
+
 ## Passe de finitions : Enchaînements et équilibrage ciblé
 
 Les cinq illustrations V19, V26, V29, V31 et B40 sont intégrées. Les notes de visionnage de Galmara Bomb Noz et Crystal Storm décrivent notamment les synergies de sorts à porteur nommé et les séquences qui jouent préparation et effet dans un même duel. FACTION donne à 16 signatures un Enchaînement de type imprimé. Les trois identifiants de cartes retirées restent dans les données historiques, sans pouvoir être ajoutés aux decks.
