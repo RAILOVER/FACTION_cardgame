@@ -357,13 +357,13 @@ Les Dormeurs et La Sève utilisent N17 et V23 ; ces deux listes de simulation ne
 
 | Tirage sur 10 000 | Probabilité par ouverture | Lot |
 | --- | ---: | --- |
-| 0–7 949 | 79,50 % | Une des 15 cartes courantes : B09/B10/B20/B21, R09/R10/R20/R21, V09/V10/V20/V21/V23, N14/N15. |
-| 7 950–9 949 | 20,00 % | Une des 11 cartes rares : B11/B12/B22, R11/R12/R22, V11/V12/V22, N16/N17. |
-| 9 950–9 999 | **0,50 %** | **Un personnage ultra rare** parmi les treize BP4–8, RP4–6, VP4–8. |
+| 0–7 899 | 79 % | Une des 15 cartes courantes : B09/B10/B20/B21, R09/R10/R20/R21, V09/V10/V20/V21/V23, N14/N15. |
+| 7 900–9 899 | 20 % | Une des 11 cartes rares : B11/B12/B22, R11/R12/R22, V11/V12/V22, N16/N17. |
+| 9 900–9 999 | **1 %** | **Un personnage ultra rare** parmi les treize BP4–8, RP4–6, VP4–8. |
 
-**Interprétation proposée :** 0,5 % pour obtenir *un* personnage ultra rare, toutes factions confondues, pas 0,5 % pour chacun (ce qui ferait 4,5 % pour en obtenir un). Après le tirage de catégorie, choisir uniformément dans ses IDs non complets s’il en reste : un ultra est obtenu une seule fois avant d’épuiser son lot, une autre carte jusqu’à sa limite en deck (3 ou 1 si Unique). Lot complet : tirer uniformément dans ce lot, ajouter une copie de collection excédentaire sans augmenter la limite de deck ; aucun reclassement du tirage, pas de craft de personnages ni de garantie cachée. Chaque ouverture donne toujours **une carte**. Tous les boosters bêta sont généraux et n’offrent pas les cartes de base.
+**Tirage :** 1 % pour obtenir *un* personnage ultra rare, toutes factions confondues, pas 1 % pour chacun. Après le tirage de catégorie, choisir uniformément dans ses IDs non complets s’il en reste : un ultra est obtenu une seule fois avant d’épuiser son lot, une autre carte jusqu’à sa limite en deck (3 ou 1 si Unique). Lot complet : tirer uniformément dans ce lot, ajouter une copie de collection excédentaire sans augmenter la limite de deck ; aucun reclassement du tirage, pas de craft de personnages ni de garantie cachée. Chaque ouverture donne toujours **une carte**. Tous les boosters bêta sont généraux et n’offrent pas les cartes de base.
 
-**Ce que ce taux implique :** en moyenne 200 ouvertures pour le premier personnage ; à 200 ouvertures, environ 63,3 % de chances d’en avoir au moins un, et médiane de 139 ouvertures. Avant complétion, chaque ultra obtenu est nouveau : moyenne de 2 600 ouvertures pour les treize. La cadence est indépendante du taux.
+**Ce que ce taux implique :** en moyenne 100 ouvertures pour le premier personnage ; à 100 ouvertures, environ 63,4 % de chances d’en avoir au moins un, et médiane de 69 ouvertures. Avant complétion, chaque ultra obtenu est nouveau : moyenne de 1 300 ouvertures pour les treize. La cadence est indépendante du taux.
 
 **Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées ; un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
 
@@ -381,7 +381,7 @@ Les Dormeurs et La Sève utilisent N17 et V23 ; ces deux listes de simulation ne
 
 **Briefs de production.** Dans [art_briefs.json](art_briefs.json), lire `brief` (anglais), `type`, `tone`, `size` et `safe_zone` ; `brief_fr` conserve le texte antérieur. Résoudre d’abord les héros de `cast` avec leur fiche `character_designs`, puis utiliser le même portrait FACTION approuvé dans les scènes. Garder visage, tenue, proportions et accessoires ; un changement de plan ne redessine pas le personnage.
 
-**Cadrage.** Héros : master portrait 1024 × 1536, silhouette entière. Sur les maquettes full art, laisser libres le bandeau du nom en haut, les races/classes et règles dans le quart inférieur, et les gemmes à droite. Autres cartes : master paysage 1536 × 1024, action et réactions dans les 78 % centraux en largeur. Les cartes utilisent un WebP 744 × 600 (1,24:1) préparé en retirant 133 px de chaque côté du paysage, ou en recadrant le portrait en 1024 × 826 autour du visage et du geste. Les combattants en arène utilisent un WebP distinct de 640 × 960, sans recadrage.
+**Cadrage.** Héros : master portrait 1024 × 1536, avec fond peint, exporté en WebP 640 × 960 pour les cartes. Laisser libres le bandeau du nom en haut, les races/classes et les règles en bas, et les gemmes à droite. Seuls les deux grands duellistes de l’arène utilisent les portraits détourés sans fond. Autres cartes : master paysage 1536 × 1024, action et réactions dans les 78 % centraux en largeur ; export WebP 744 × 600 (1,24:1) après retrait de 133 px de chaque côté.
 
 - **Ophir, Ilyr** : bleu pétrole et cyan, silhouette à col haut, grimoire animé par un glyphe triangulaire ; étagères courbes perdues dans la brume de la Tour.
 - **Skald, Jarly Kyrk** : vermillon, cuivre noirci et laine sombre, bouclier rond à bord martelé, corbeau sur un fjord volcanique ; armement et ornements originaux.

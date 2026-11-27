@@ -238,9 +238,12 @@ export function validDeck(deck: unknown, owned: Record<string, number>): deck is
   }) && signatures === 1;
 }
 
+export const boosterHeroPercent = 1;
+
 export function drawBooster(owned: Record<string, number>, randomInt: (max: number) => number) {
   const roll = randomInt(10000);
-  const tier = roll < 7950 ? "common" : roll < 9950 ? "rare" : "ultra";
+  const ultraThreshold = 10000 - boosterHeroPercent * 100;
+  const tier = roll < ultraThreshold - 2000 ? "common" : roll < ultraThreshold ? "rare" : "ultra";
   const pool = Object.entries({ ...heroes, ...cards }).filter(([, item]) => item.rarity === tier).map(([id]) => id);
   const missing = pool.filter((id) => (owned[id] ?? 0) < deckLimit(id));
   const choices = missing.length ? missing : pool;

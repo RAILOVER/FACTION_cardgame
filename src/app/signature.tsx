@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { cards, heroes } from "../lib/catalog";
+import { cards } from "../lib/catalog";
 import type { DuelStep } from "../lib/engine";
+import { CardArt } from "./card";
 
 const moves: Record<string, [string, string, string]> = {
   B23: ["✦", "#69e6ff", "shock"], B24: ["✹", "#fda16e", "puff"],
@@ -18,7 +19,6 @@ const moves: Record<string, [string, string, string]> = {
 
 function SignatureMove({ id, next }: { id: string; next: () => void }) {
   const [glyph, color, motion] = moves[id];
-  const hero = cards[id].signature!;
   useEffect(() => {
     const audio = new Audio(`/sfx/${id}.mp3`);
     audio.volume = .65;
@@ -31,12 +31,9 @@ function SignatureMove({ id, next }: { id: string; next: () => void }) {
   }, [next]);
 
   return <button className={`signature-scene signature-${motion}`} type="button" onClick={next} aria-label={`${cards[id].name} · Passer l’animation`}
-    style={{ "--accent": color, "--signature-art": `url(/cards/${id}.webp)` } as CSSProperties}>
-    <img className="signature-hero" src={`/ui/${hero}.webp`} alt="" />
-    <span className="signature-effect" aria-hidden="true">{glyph}</span>
-    <small>{heroes[hero].name} · Signature</small>
+    style={{ "--accent": color } as CSSProperties}>
+    <span className="signature-picture"><CardArt id={id} eager /><span className="signature-effect" aria-hidden="true">{glyph}</span></span>
     <strong role="status">{cards[id].name}</strong>
-    <span className="signature-skip">Cliquer pour passer</span>
   </button>;
 }
 

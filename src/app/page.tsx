@@ -2,9 +2,9 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
+import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
-import { CardArt, CardFace, CardFlip, CardTile } from "./card";
+import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
 import { SignatureReveal } from "./signature";
 
 type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
@@ -125,7 +125,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      <CardFace id={f.id} hp={f.hp} portrait /><small>{status}</small>
+      <CardFace id={f.id} hp={f.hp} eager /><small>{status}</small>
       <small>{Object.values(f.attached).map(a => nameOf(a.id)).join(" · ")}</small>
     </button></div>;
   })}</div>;
@@ -147,10 +147,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     const stats = heroes[hero.id];
     return <div className={`duel-hero f${stats.faction}`}>
       <img className="art duelist-cutout" src={`/ui/${hero.id}.webp`} alt="" width={500} height={750} />
-      <div className="duel-gems" aria-label="Caractéristiques">
-        <b title="Défense">⬟ {stats.def}</b><b title="Attaque">⚔ {stats.amin}–{stats.amax}</b>
-        <b title="Esprit">✦ {stats.spi}</b><b title="Points de vie">♥ {hero.hp}</b>
-      </div>
+      <HeroStats hero={stats} hp={hero.hp} large />
       <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>
     </div>;
   };
@@ -159,7 +156,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     <span title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Score">◆ {g.players[s].score}</span>
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
-  return <section className="arena arena-canvas" style={{ "--field": `url(/ui/arena_bg_${heroes[g.players[side].line[0].id].faction}.webp)` } as CSSProperties}>
+  return <section className="arena arena-canvas">
     {plate(vs)}{plate(side)}
     <div className="duel-roster enemy-roster">{line(vs)}</div>
     <div className="duel-roster own-roster">{line(side)}</div>
@@ -308,7 +305,7 @@ export default function Home() {
           <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div></section>}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
       {tab === "Boosters" && <section className="panel"><h2>Boosters</h2>
-        <p>{profile.boosters} booster(s) gratuit(s) · {profile.coins} épées</p><p>Première partie terminée du jour : 1 booster. Une victoire : 5 épées. Un booster : 1 carte, dont 0,5 % de chance de tirer un personnage ultra rare.</p>
+        <p>{profile.boosters} booster(s) gratuit(s) · {profile.coins} épées</p><p>Première partie terminée du jour : 1 booster. Une victoire : 5 épées. Un booster : 1 carte, dont {boosterHeroPercent} % de chance de tirer un personnage ultra rare.</p>
         <div className="toolbar"><button className="primary" disabled={busy || profile.boosters < 1} onClick={() => booster(false)}>Ouvrir un booster gratuit</button>
           <button disabled={busy || profile.coins < 20} onClick={() => booster(true)}>Acheter et ouvrir · 20 épées</button></div>
         <div className={`pack-display ${draw && heroes[draw.id]?.rarity === "ultra" ? "ultra-reveal" : ""}`} key={draw?.opening}>

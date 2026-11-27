@@ -57,20 +57,20 @@ test("le nouveau socle est acquis sans écraser les boosters ni les exemplaires 
 });
 
 test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra prématuré", () => {
-  for (const [roll, rarity] of [[0, "common"], [7949, "common"], [7950, "rare"], [9949, "rare"], [9950, "ultra"], [9999, "ultra"]] as const) {
+  for (const [roll, rarity] of [[0, "common"], [7899, "common"], [7900, "rare"], [9899, "rare"], [9900, "ultra"], [9999, "ultra"]] as const) {
     const id = drawBooster(baseCollection, n => n === 10000 ? roll : 0);
     assert.equal((heroes[id] ?? cards[id]).rarity, rarity);
   }
   const seen = { ...baseCollection };
   const unlocks = new Set<string>();
   for (let i = 0; i < 13; i++) {
-    const id = drawBooster(seen, n => n === 10000 ? 9950 : 0);
+    const id = drawBooster(seen, n => n === 10000 ? 9900 : 0);
     assert.equal(seen[id], undefined);
     seen[id] = 1;
     unlocks.add(id);
   }
   assert.deepEqual(unlocks, new Set(Object.keys(heroes).filter(id => heroes[id].rarity === "ultra")));
-  assert.ok(seen[drawBooster(seen, n => n === 10000 ? 9950 : 0)]);
+  assert.ok(seen[drawBooster(seen, n => n === 10000 ? 9900 : 0)]);
 });
 
 test("les restrictions d’une carte neutre s’appliquent au même héros, en deck et en duel", () => {

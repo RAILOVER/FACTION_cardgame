@@ -1,42 +1,48 @@
 import type { ReactNode } from "react";
-import { cards, factions, heroes } from "../lib/catalog";
+import { cards, factions, heroes, type Hero } from "../lib/catalog";
 
-const emblems = { B: "♜", R: "ᛟ", V: "✹", N: "◇" };
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
 
-export function CardArt({ id, portrait, eager }: { id: string; portrait?: boolean; eager?: boolean }) {
-  return <img key={id} className="art" src={`/cards/${id}${portrait ? "-arena" : ""}.webp`}
-    width={portrait ? 640 : 744} height={portrait ? 960 : 600} alt="" loading={eager || portrait ? "eager" : "lazy"}
+export function CardArt({ id, eager }: { id: string; eager?: boolean }) {
+  const hero = Object.hasOwn(heroes, id);
+  return <img key={id} className="art" src={`/cards/${id}.webp`}
+    width={hero ? 640 : 744} height={hero ? 960 : 600} alt="" loading={eager ? "eager" : "lazy"}
     decoding="async" onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
+}
+
+export function HeroStats({ hero, hp, large }: { hero: Hero; hp?: number; large?: boolean }) {
+  const stats = [
+    ["defense", "Défense", hero.def], ["attack", "Attaque", `${hero.amin}/${hero.amax}`],
+    ["spirit", "Esprit", hero.spi], ["hp", "Points de vie", Math.max(0, hp ?? hero.hp)],
+  ] as const;
+  return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
+    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" title={`${label} : ${value}`}>
+      <img src={`/ui/gem-${key}.webp`} alt={label} /><b>{value}</b>
+    </span>)}
+  </span>;
 }
 
 type CardProps = {
   id: string;
   count?: number;
   hp?: number;
-  portrait?: boolean;
   eager?: boolean;
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, portrait, eager, children }: CardProps) {
+export function CardFace({ id, count, hp, eager, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
-  const fullPortrait = hero && portrait;
   return <span className={`card ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}>
     <span className="card-picture">
-      <CardArt id={id} portrait={!!fullPortrait} eager={eager} />
-      <span className="card-crest" title={faction} aria-label={faction}>{emblems[entry.faction]}</span>
+      <CardArt id={id} eager={eager} />
+      {entry.faction === "N" ? <span className="card-crest" title={faction} aria-label={faction}>◇</span> :
+        <img className="card-crest faction-badge" src={`/ui/badge-${entry.faction}.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
-      {hero && <span className="stats" aria-label="Caractéristiques">
-      <span><small>PV</small><b>{hp === undefined ? hero.hp : `${Math.max(0, hp)}/${hero.hp}`}</b></span>
-      <span><small>Attaque</small><b>{hero.amin}–{hero.amax}</b></span>
-      <span><small>Défense</small><b>{hero.def}</b></span>
-      <span><small>Esprit</small><b>{hero.spi}</b></span>
-      </span>}
+      {hero && <HeroStats hero={hero} hp={hp} />}
     </span>
     <span className="card-kind">{hero ? [hero.races.join(" – "), hero.classes.join(" – ")].join(" · ") : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
     <span className="card-body">

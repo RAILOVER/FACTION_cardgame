@@ -33,7 +33,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(art).toHaveCount(128);
   const collectionHero = art.first();
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
-  await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(744));
+  await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
+  await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
+  await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/badge-B.webp");
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
     await art.evaluateAll(async images => {
@@ -58,10 +60,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   for (const page of [first, second]) await expect(page.getByRole("heading", { name: "Tour 1", exact: true })).toBeVisible();
   const portraits = first.locator(".fighter .art");
   await expect(portraits).toHaveCount(6);
-  await expect(portraits.first()).toHaveAttribute("src", /-arena\.webp$/);
+  await expect(portraits.first()).toHaveAttribute("src", /^\/cards\/[BRV]P\d+\.webp$/);
   await expect.poll(() => portraits.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual(Array(6).fill(960));
   await expect(first.locator(".duel-champions .art")).toHaveCount(2);
   await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([750, 750]);
+  await expect(first.locator(".duel-gems")).toHaveCount(2);
+  await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
+  for (const page of [first, second]) {
+    expect(await page.locator(".arena-canvas").evaluate(e => getComputedStyle(e).backgroundImage)).toContain("/ui/arena_bg.webp");
+  }
   await expect(first.locator(".duel-plate-enemy")).toContainText(`B${tag}`);
   for (const size of [viewport, { width: 1920, height: 1080 }]) {
     await first.setViewportSize(size);
@@ -186,7 +193,8 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   await expect(page.locator(".signature-scene")).toBeVisible();
   await expect(page.locator(".signature-scene")).toContainText("Nothing ever happens");
   if (process.env.FACTION_EVIDENCE) {
-    await page.locator(".signature-hero").evaluate((img: HTMLImageElement) => img.decode());
+    await page.locator(".signature-picture .art").evaluate((img: HTMLImageElement) => img.decode());
+    await page.locator(".fighter .art").evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
     const scene = page.locator(".signature-scene");
     await scene.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 950; }));
     await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-signature.png` });
@@ -240,6 +248,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
   await page.getByRole("button", { name: "Boutique", exact: true }).click();
   const play = page.getByRole("button", { name: "Jouer", exact: true });
+  await expect(page.getByText(/1 % de chance de tirer un personnage ultra rare/)).toBeVisible();
   await play.evaluate(element => element.scrollIntoView({ block: "start" }));
   const pill = await page.locator(".identity").boundingBox(), tile = await play.boundingBox();
   expect(pill!.y + pill!.height).toBeLessThanOrEqual(tile!.y);
@@ -247,6 +256,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   const pack = page.locator(".pack-display.ultra-reveal");
   await expect(pack).toBeVisible();
   await expect(pack.locator(".draw .rarity-ultra")).toContainText("Miloudi");
+  await expect(pack.locator(".draw .art")).toHaveAttribute("src", "/cards/VP7.webp");
   if (evidence) {
     await pack.scrollIntoViewIfNeeded();
     await pack.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
@@ -260,17 +270,26 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   for (const [id, card] of signatures) {
     const overlay = page.getByRole("button", { name: `${card.name} · Passer l’animation`, exact: true });
     await expect(overlay).toBeVisible();
-    await expect(overlay.locator(".signature-hero")).toHaveAttribute("src", `/ui/${card.signature}.webp`);
-    await overlay.evaluate(async (element, cardId) => {
-      const hero = element.querySelector<HTMLImageElement>(".signature-hero")!;
-      const art = new Image();
-      art.src = `/cards/${cardId}.webp`;
-      await Promise.all([hero.decode(), art.decode()]);
-      const masks = getComputedStyle(hero);
-      if ((masks.maskImage.match(/linear-gradient/g)?.length ?? 0) !== 2 || !masks.maskComposite.startsWith("intersect")) {
-        throw new Error(`Masque de portrait inattendu : ${masks.maskImage} / ${masks.maskComposite}`);
-      }
-    }, id);
+    const art = overlay.locator(".signature-picture .art");
+    await expect(art).toHaveAttribute("src", `/cards/${id}.webp`);
+    await art.evaluate((img: HTMLImageElement) => img.decode());
+    const sizes = await overlay.evaluate(element => {
+      const grow = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "signature-grow")!;
+      grow.pause();
+      grow.currentTime = 0;
+      const start = element.getBoundingClientRect().width;
+      grow.currentTime = 825;
+      const { width, height, y } = element.getBoundingClientRect();
+      const rail = document.querySelector(".arena-rail")!.getBoundingClientRect();
+      grow.currentTime = 4650;
+      const end = element.getBoundingClientRect().width;
+      grow.currentTime = 825;
+      return { width, height, offset: Math.abs(y + height / 2 - rail.y), start, end, viewport: innerWidth };
+    });
+    expect(sizes.width).toBeGreaterThan(sizes.start * 2);
+    expect(sizes.end).toBeLessThan(sizes.width / 2);
+    expect(sizes.width).toBeLessThan(sizes.viewport / 3);
+    expect(sizes.offset).toBeLessThan(3);
     if (evidence) {
       await overlay.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
         animation.pause();
