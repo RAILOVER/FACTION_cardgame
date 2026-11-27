@@ -48,8 +48,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: .9rem; margin: .7rem 0 1rem; }
 .card-tile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
 .card { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; text-align: left; color: #2f241a; font: .82rem/1.27 Georgia, serif; border: 4px double var(--f); border-radius: .58rem; background: linear-gradient(117deg, #f5e6c5, #d7b982); box-shadow: 0 4px 12px #000b, inset 0 0 12px #6c3c2c66; }
-.art { display: block; width: 100%; aspect-ratio: 1.24; background-size: cover; background-position: center 32%; border-bottom: 3px double var(--f); }
-.card-crest { position: absolute; top: .25rem; left: .27rem; display: flex; align-items: center; gap: .28rem; padding: .18rem .35rem; border: 1px solid var(--f); border-radius: .25rem; background: #21180fef; color: #fff2d0; font-size: .66rem; }
+.art { display: block; width: 100%; height: auto; border-bottom: 3px double var(--f); }
+.card-crest { display: flex; align-items: center; gap: .28rem; padding: .18rem .35rem; background: #21180f; color: #fff2d0; font-size: .66rem; }
 .card-crest b { color: var(--f); }
 .card-name { display: flex; justify-content: space-between; align-items: center; gap: .35rem; padding: .26rem .43rem; background: color-mix(in srgb, var(--f) 35%, #4a3324); color: #fff1ce; font-size: 1.03rem; text-shadow: 0 1px 1px #000; }
 .card-kind { color: #554126; font-weight: bold; padding: .25rem .42rem 0; }

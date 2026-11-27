@@ -8,18 +8,21 @@ type CardProps = {
   id: string;
   count?: number;
   hp?: number;
+  portrait?: boolean;
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, children }: CardProps) {
+export function CardFace({ id, count, hp, portrait, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
+  const fullPortrait = hero && portrait;
   return <span className={`card f${entry.faction} rarity-${entry.rarity}`}>
-    <span className="art" style={{ backgroundImage: `url('/cards/${id}.webp'), url('/cards/placeholder.svg')` }} aria-hidden="true" />
     <span className="card-crest"><b aria-hidden="true">{emblems[entry.faction]}</b><span>{faction}</span></span>
+    <img className="art" src={`/cards/${id}${fullPortrait ? "-arena" : ""}.webp`}
+      width={fullPortrait ? 640 : 744} height={fullPortrait ? 960 : 600} alt="" loading={fullPortrait ? "eager" : "lazy"} decoding="async" />
     <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
     <span className="card-kind">{hero ? [hero.races.join(" – "), hero.classes.join(" – ")].join(" · ") : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
     {hero && <span className="stats" aria-label="Caractéristiques">

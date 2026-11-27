@@ -120,7 +120,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      <CardFace id={f.id} hp={f.hp} /><small>{f.dead ? "Éliminé" : f.tilted ? "Incliné" : ""}</small>
+      <CardFace id={f.id} hp={f.hp} portrait /><small>{f.dead ? "Éliminé" : f.tilted ? "Incliné" : ""}</small>
       <small>{Object.values(f.attached).map(a => nameOf(a.id)).join(" · ")}</small>
     </button>)}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];

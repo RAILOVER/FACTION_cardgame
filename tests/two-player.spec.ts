@@ -22,6 +22,17 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Se connecter", exact: true }).click();
   await expect(first.getByRole("heading", { name: "Arène" })).toBeVisible();
   if (evidence) await first.getByRole("navigation", { name: "Menu principal" }).screenshot({ path: `${evidence}-menu.png` });
+  await first.getByRole("button", { name: "Collection", exact: true }).click();
+  const art = first.locator(".catalog .art");
+  await expect(art).toHaveCount(103);
+  const collectionHero = art.first();
+  await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
+  await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(744));
+  if (evidence) {
+    await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
+    await art.evaluateAll(images => Promise.all(images.slice(0, 12).map(img => (img as HTMLImageElement).decode())));
+    await first.screenshot({ path: `${evidence}-collection.png` });
+  }
   await first.getByRole("button", { name: "Decks", exact: true }).click();
   await first.getByLabel("Nom du deck").fill("Mon équipe");
   await first.getByRole("button", { name: "Enregistrer" }).click();
@@ -36,6 +47,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await second.getByLabel("Code du salon").fill(code);
   await second.getByRole("button", { name: "Rejoindre", exact: true }).click();
   for (const page of [first, second]) await expect(page.getByRole("heading", { name: "Tour 1", exact: true })).toBeVisible();
+  const portraits = first.locator(".fighter .art");
+  await expect(portraits).toHaveCount(6);
+  await expect(portraits.first()).toHaveAttribute("src", /-arena\.webp$/);
+  await expect.poll(() => portraits.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual(Array(6).fill(960));
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
