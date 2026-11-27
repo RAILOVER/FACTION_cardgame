@@ -11,7 +11,8 @@ const cardKinds = {
 
 export function CardArt({ id, eager }: { id: string; eager?: boolean }) {
   const hero = Object.hasOwn(heroes, id);
-  return <img key={id} className="art" src={`/cards/${id}.webp`}
+  const art = id === "B41" ? "B24" : id;
+  return <img key={id} className="art" src={`/cards/${art}.webp`}
     width={hero ? 640 : 744} height={hero ? 960 : 600} alt="" loading={eager ? "eager" : "lazy"}
     decoding="async" onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
 }

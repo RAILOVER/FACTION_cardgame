@@ -4,6 +4,7 @@ export type Side = 0 | 1;
 type Phase = "pair" | "play" | "discard" | "done";
 type Attachment = { id: string; serial: number; active: boolean; charges?: number; forgeLevel?: number };
 type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTurn?: number; lastingSpirit?: number; hypergamyUntil?: number;
+  hypergamyCaptured?: string[]; chudusDrawSpirit?: number;
   regeneration?: number; poison?: number; wither?: number; attached: Partial<Record<Slot, Attachment>> };
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number; bonusDraws?: number };
@@ -54,7 +55,10 @@ export function start(decks: [Deck, Deck], now: number, rng: Random): State {
 function nextTurn(s: State, now: number) {
   for (const p of s.players) {
     for (const f of p.line) {
-      if ((f.hypergamyUntil ?? 0) < s.turn) delete f.hypergamyUntil;
+      if ((f.hypergamyUntil ?? 0) < s.turn) {
+        delete f.hypergamyUntil;
+        delete f.hypergamyCaptured;
+      }
       if ((f.sleepTurn ?? 0) < s.turn) delete f.sleepTurn;
     }
     if (p.line.every(f => f.dead || f.tilted)) p.line.forEach(f => { if (!f.dead) f.tilted = false; });
@@ -71,6 +75,7 @@ function nextTurn(s: State, now: number) {
 const ready = (f: Fighter | undefined) => !!f && !f.dead && !f.tilted;
 const fighter = (s: State, i: Side) => s.players[i].line[s.pair![i]];
 const ids = (s: State, side: Side, outside: boolean) => s.players[side].line.flatMap((f, i) => !f.dead && (!outside || s.pair![side] !== i) ? [i] : []);
+const alive = (p: Player, id: string) => p.line.find(f => f.id === id && !f.dead && f.hp > 0);
 
 function chain(heroId: string, a: string, b: string) {
   const first = cards[a], next = cards[b];
@@ -95,13 +100,15 @@ export function options(s: State, side: Side, previous?: Pick): Pick[] {
   return p.hand.flatMap((id, index) => {
     if (!canUse(heroes[h.id], cards[id]) ||
       (previous && (!p.hand[previous.index] || previous.index === index || !chain(h.id, p.hand[previous.index], id)))) return [];
-    if (id === "B40" && !p.line.some(q => q.id === "BP8" && !q.dead)) return [];
+    if (id === "B40" && !alive(p, "BP8")) return [];
+    if (id === "B41" && !p.line.some(q => q.id === "BP8" && q.dead)) return [];
     if ((id === "R35" || cards[id].effects?.length === 1 && cards[id].effects[0].kind === "forge" && !cards[id].chainTo) &&
       !(previous && cards[p.hand[previous.index]].slot === "Arme") &&
       (!h.attached.Arme || (h.attached.Arme.forgeLevel ?? 0) >= maxForgeLevel)) return [];
     const kind = cardTarget(id);
     const targets = kind === "attachment" ? Object.values(fighter(s, enemy).attached).map(a => a.serial) :
-      kind === "enemy" ? ids(s, enemy, true) : kind === "ally" ? ids(s, side, id !== "V03" && !cards[id].attachAlly) : [];
+      kind === "enemy" ? ids(s, enemy, true).filter(i => s.players[enemy].line[i].id !== "BP7" || !alive(s.players[enemy], "BP8")) :
+      kind === "ally" ? ids(s, side, id !== "V03" && !cards[id].attachAlly) : [];
     return targets.length ? targets.map(target => ({ index, target })) : kind === "attachment" ? [] : [{ index }];
   });
 }
@@ -212,6 +219,7 @@ function resolve(s: State, rng: Random) {
   const stats: Stats[] = h.map(x => ({ amin: x.amin, amax: x.amax, def: x.def, spi: x.spi, dealt: 0, spell: false, heal: false }));
   const later: (() => void)[][] = [[], []];
   const draws = [0, 0];
+  const chudusDraws = [0, 0];
   const healOnDraw = [0, 0];
   const spiritOnDraw = [0, 0], reflections = [0, 0];
   const pendingPoison = [0, 0], pendingRegen = [0, 0], pendingWither = [0, 0];
@@ -219,8 +227,6 @@ function resolve(s: State, rng: Random) {
   const active = (i: Side) => i === s.active;
   const inOrder = (i: Side) => h[i].orderTurns.includes(s.turn);
   const livingAlly = (i: Side, id: string) => s.players[i].line.some(q => q.id === id && !q.dead);
-  const chudusSupported = sides.map(i => f[i].id === "BP7" && livingAlly(i, "BP8"));
-  const chudusDrew = [false, false];
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
   function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card") {
     const dmg = Math.max(0, power);
@@ -256,7 +262,8 @@ function resolve(s: State, rng: Random) {
       case "BP7": if (inOrder(i)) x.spi++; break;
       case "BP8":
         if (inOrder(i)) x.spi++;
-        if (livingAlly(i, "BP7")) x.spi += Math.min(2, Math.floor((s.players[i].bonusDraws ?? 0) / 2));
+        x.spi += f[i].chudusDrawSpirit ?? 0;
+        delete f[i].chudusDrawSpirit;
         break;
       case "RP1": if (inOrder(i)) attack(i, 1); break;
       case "RP2": if (inOrder(i)) x.def++; break;
@@ -329,7 +336,7 @@ function resolve(s: State, rng: Random) {
       fullyEquipped: !!me.attached.Arme && !!me.attached.Armure,
       bonded: !!me.attached.Familier, jeweled: !!me.attached.Bijou, foeEquipped: Object.keys(foe.attached).length > 0, order: inOrder(i), sequel,
       lowHP: me.hp <= 5, highSpirit: values(i).spi >= 4, rehearsed, rehearsedHighSpirit: rehearsed && values(i).spi >= 4,
-      duo, duoOrRehearsed: duo || rehearsed, wounded: me.hp < h[i].hp,
+      duo, wounded: me.hp < h[i].hp,
     };
     const effects = card.effects?.filter(e => !e.when || conditions[e.when]) ?? [];
     const amountOf = (kind: Effect["kind"]) => effects.reduce((sum, e) => sum + (e.kind === kind ? e.amount : 0), 0);
@@ -343,8 +350,12 @@ function resolve(s: State, rng: Random) {
       case "spirit": x.spi += amount; break;
       case "lastingSpirit": me.lastingSpirit = (me.lastingSpirit ?? 0) + amount; break;
       case "hypergamy": {
-        const chadus = p.line.find(q => q.id === "BP8" && !q.dead && q.hp > 0);
-        if (chadus) chadus.hypergamyUntil = s.turn + amount;
+        const chadus = alive(p, "BP8");
+        if (chadus) {
+          if ((chadus.hypergamyUntil ?? 0) < s.turn) chadus.hypergamyCaptured = [];
+          chadus.hypergamyUntil = s.turn + amount;
+          if (chadus === me && !s.players[j].line.some(q => !q.dead && q.hp > 0 && heroes[q.id].woman)) x.spi++;
+        }
         break;
       }
       case "forge": {
@@ -416,13 +427,20 @@ function resolve(s: State, rng: Random) {
     if (changes.length) stage.statChanges = changes;
   }
   const revealed = s.committed.map((p, i) => p!.map(q => ({ id: s.players[i].hand[q.index], target: q.target })));
-  const cancelFirst = revealed.map(line => line[0] && cards[line[0].id].effects?.some(e => e.kind === "cancel"));
+  const attractor = (i: Side) => {
+    const chadus = alive(s.players[other(i)], "BP8");
+    return h[i].woman && chadus && (chadus.hypergamyUntil ?? 0) >= s.turn &&
+      !chadus.hypergamyCaptured?.includes(f[i].id) ? chadus : undefined;
+  };
+  const cancelFirst = sides.map(i => revealed[i][0] && !attractor(i) && cards[revealed[i][0].id].effects?.some(e => e.kind === "cancel"));
+  const resolvedFirst = [false, false];
   for (let n = 0; n < 2; n++) for (const i of order) {
     const p = revealed[i][n];
     if (!p) continue;
     const { id, target } = p, j = other(i), x = stats[i], y = stats[j], me = f[i], foe = f[j];
     stage = step(`${active(i) ? "A" : "B"}${n + 1} · ${h[i].name}`, i, id);
-    if (n === 0 && cancelFirst[j]) {
+    const redirect = n === 0 ? attractor(i) : undefined;
+    if (!redirect && n === 0 && cancelFirst[j]) {
       stage.cancelled = true;
       stage.label += " · Annulée";
       s.players[i].discard.push(id);
@@ -431,24 +449,20 @@ function resolve(s: State, rng: Random) {
     }
     const before = snapshot();
     const card = cards[id];
-    const redirect = card.type === "Sortilège" && h[i].woman
-      ? [j, i].flatMap(side => s.players[side].line).find(q => q.id === "BP8" && !q.dead && q.hp > 0 && (q.hypergamyUntil ?? 0) >= s.turn)
-      : undefined;
     if (redirect) {
       stage.cancelled = true;
       stage.absorbed = true;
       stage.label += " · Absorbée par Chadus";
       redirect.lastingSpirit = (redirect.lastingSpirit ?? 0) + 1;
+      (redirect.hypergamyCaptured ??= []).push(f[i].id);
+      if (alive(s.players[j], "BP7")) chudusDraws[j]++;
       s.players[i].discard.push(id);
       if (s.totals) s.totals[i].cardsPlayed++;
       announce(s, `Chadus absorbe ${card.name} et gagne 1 Esprit permanent.`);
       recordChanges(before);
       continue;
     }
-    if (card.type === "Sortilège" && chudusSupported[i] && !chudusDrew[i]) {
-      chudusDrew[i] = true;
-      draws[i]++;
-    }
+    if (n === 0) resolvedFirst[i] = true;
     const slot = card.slot;
     const bearer = card.attachAlly && target !== undefined ? s.players[i].line[target] : me;
     announce(s, `${h[i].name} joue ${cards[id].name}.`);
@@ -489,7 +503,7 @@ function resolve(s: State, rng: Random) {
       case "V09": attack(j, -1); x.spi++; break;
       case "V10": magic(i, ids(s, j, false).length === 1 ? 4 : 3, foe); break;
       case "V12": if (active(i)) attack(i, 1); else x.def++; if (target !== undefined) later[i].push(() => heal(i, s.players[i].line[target], 2)); break;
-      default: applyEffects(i, cards[id], target, n === 1 && !cancelFirst[j] && cards[revealed[i][0].id].sequel === id);
+      default: applyEffects(i, cards[id], target, n === 1 && resolvedFirst[i] && cards[revealed[i][0].id].sequel === id);
     }
     recordChanges(before);
   }
@@ -528,16 +542,24 @@ function resolve(s: State, rng: Random) {
     const p = s.players[i], picked = new Set(s.committed[i]!.map(q => q.index));
     p.hand = p.hand.filter((_, n) => !picked.has(n));
     const beforeDraw = p.hand.length;
-    for (let n = 0; n < draws[i] && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);
+    const attractedDraws = alive(p, "BP7") ? chudusDraws[i] : 0;
+    const normalDrawn = Math.min(draws[i], p.deck.length, 5 - beforeDraw);
+    for (let n = 0; n < draws[i] + attractedDraws && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);
     const drawn = p.hand.length - beforeDraw;
     if (drawn) {
       const before = snapshot();
       stage = step("Pioche", i);
       stage.draws = drawn;
       p.bonusDraws = (p.bonusDraws ?? 0) + drawn;
-      if (healOnDraw[i]) heal(i, f[i], healOnDraw[i]);
-      f[i].lastingSpirit = (f[i].lastingSpirit ?? 0) + spiritOnDraw[i] +
+      const chadus = alive(p, "BP8");
+      const drawnByChudus = f[i].id === "BP7" ? drawn : drawn - normalDrawn;
+      if (chadus && drawnByChudus) {
+        chadus.chudusDrawSpirit = Math.min(3, (chadus.chudusDrawSpirit ?? 0) + drawnByChudus);
+      }
+      if (normalDrawn && healOnDraw[i]) heal(i, f[i], healOnDraw[i]);
+      const spirit = (normalDrawn ? spiritOnDraw[i] : 0) +
         (f[i].id === "BP2" ? Math.floor(p.bonusDraws / 2) - Math.floor((p.bonusDraws - drawn) / 2) : 0);
+      if (spirit) f[i].lastingSpirit = (f[i].lastingSpirit ?? 0) + spirit;
       recordChanges(before);
     }
     if (f[i].id === "VP7" && f[i].hp > 0 && !stats[other(i)].dealt && p.hand.length < 5) {

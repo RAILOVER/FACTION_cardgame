@@ -269,6 +269,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         ["↓", f.wither, "Affaiblissement : malus d’Attaque au prochain duel"],
         ["☾", f.sleepTurn === g.turn ? 1 : undefined, "Sommeil : ni carte ni frappe ce tour"],
         ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
+        ["◇", f.chudusDrawSpirit, "Il prend tout : Esprit réservé pour le prochain duel de Chadus"],
       ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
     </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
   })}</div>;

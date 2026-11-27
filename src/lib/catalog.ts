@@ -8,11 +8,11 @@ export type Hero = { name: string; woman?: true; faction: Faction; rarity: "base
 export type Effect = {
   kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw" | "cancel" | "finishAttack" | "sleep" | "healLine" | "immunity" | "forge" | "lastingSpirit" | "healOnDraw" | "spiritOnDraw" | "spiritMagic" | "magicPerDraw" | "bloodDamage" | "bloodAttack" | "reinforce" | "rally" | "regenerate" | "wither" | "poison" | "reflect" | "hypergamy" | "guardHeal";
   amount: number;
-  when?: "initiative" | "defense" | "armed" | "armored" | "fullyEquipped" | "bonded" | "jeweled" | "foeEquipped" | "order" | "sequel" | "lowHP" | "highSpirit" | "rehearsed" | "rehearsedHighSpirit" | "wounded" | "duo" | "duoOrRehearsed";
+  when?: "initiative" | "defense" | "armed" | "armored" | "fullyEquipped" | "bonded" | "jeweled" | "foeEquipped" | "order" | "sequel" | "lowHP" | "highSpirit" | "rehearsed" | "rehearsedHighSpirit" | "wounded" | "duo";
 };
 type Bonus = { attack?: number; defense?: number; spirit?: number };
 export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare" | "signature"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string; effects?: Effect[]; gear?: Bonus; sequel?: string; signature?: string;
-  charges?: number; artisan?: boolean; attachAlly?: boolean; chainTo?: (CardType | Slot)[]; standalone?: boolean; noChainStart?: boolean; banner?: Bonus };
+  charges?: number; artisan?: boolean; attachAlly?: boolean; chainTo?: (CardType | Slot)[]; standalone?: boolean; noChainStart?: boolean; banner?: Bonus; wielders?: string[] };
 
 export const factions: Record<Faction, { name: string; theme: string }> = {
   B: { name: "La Tour d’Ophir", theme: "Mages des livres vivants et des glyphes interdits." },
@@ -39,8 +39,8 @@ export const heroes: Record<string, Hero> = {
   BP4: {"name":"Sygil","faction":"B","rarity":"ultra","races":["Esprit"],"classes":["Mage"],"amin":3,"amax":4,"def":0,"spi":4,"hp":12,"order":"Tours 2 et 5 : son premier Sortilège offensif inflige 1 dégât magique de plus à l’adversaire du duel.","orderTurns":[2,5],"flavor":"Il écrit les signes à la pointe d’un orage enfermé dans une fiole."},
   BP5: {"woman":true,"name":"Veyra","faction":"B","rarity":"ultra","races":["Humain","Esprit"],"classes":["Mage","Combattant"],"amin":4,"amax":5,"def":1,"spi":2,"hp":13,"ability":"En défense, gagne 1 en Esprit au début du combat.","order":"Tours 3 et 6 : gagne 1 Esprit si elle porte un Bijou.","orderTurns":[3,6],"flavor":"Elle garde le livre qui prédit la mort de son lecteur."},
   BP6: {"name":"Aster","faction":"B","rarity":"ultra","races":["Sylvain","Esprit"],"classes":["Mage"],"amin":3,"amax":4,"def":1,"spi":3,"hp":12,"ability":"Peut enchaîner une Action après un Objet Artisan.","order":"Tours 1 et 4 : s’il porte un Bijou actif après les coups, piochez 1 carte.","orderTurns":[1,4],"flavor":"Il écoute les livres rêver dans le silence des combles."},
-  BP7: {"name":"Chudus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage"],"amin":3,"amax":4,"def":0,"spi":4,"hp":13,"ability":"Tant que Chadus vit, le premier Sortilège résolu par Chudus à chaque duel fait piocher 1 carte après les coups.","order":"Tours 2 et 5 : gagne 1 en Esprit.","orderTurns":[2,5],"flavor":"Il a annoté le règlement des annotations. Deux fois."},
-  BP8: {"name":"Chadus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage","Combattant"],"amin":4,"amax":5,"def":1,"spi":3,"hp":13,"ability":"Tant que Chudus vit, Chadus gagne 1 Esprit ce duel par tranche de 2 cartes déjà piochées par vos effets (max. +2).","order":"Tours 1 et 4 : gagne 1 Esprit.","orderTurns":[1,4],"flavor":"Il appelle « improviser » le fait de suivre les notes de son frère sans les regarder."},
+  BP7: {"name":"Chudus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage"],"amin":3,"amax":4,"def":0,"spi":4,"hp":13,"ability":"Ignoré : tant que Chadus vit, les cartes adverses ne peuvent pas cibler Chudus hors du duel.","order":"Tours 2 et 5 : gagne 1 en Esprit.","orderTurns":[2,5],"flavor":"Il a annoté le règlement des annotations. Deux fois."},
+  BP8: {"name":"Chadus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage","Combattant"],"amin":4,"amax":5,"def":1,"spi":3,"hp":13,"ability":"Il prend tout : pour chaque carte piochée par Chudus, Chadus réserve +1 Esprit pour son prochain duel (max. +3).","order":"Tours 1 et 4 : gagne 1 Esprit.","orderTurns":[1,4],"flavor":"Il appelle « improviser » le fait de suivre les notes de son frère sans les regarder."},
   RP1: {"name":"Hald","faction":"R","rarity":"base","races":["Humain","Nordique"],"classes":["Combattant"],"amin":3,"amax":6,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 1 et 4 : gagne 1 en Attaque.","orderTurns":[1,4],"flavor":"Il forge ses haches au-dessus du fjord où la montagne saigne."},
   RP2: {"name":"Jarly Kyrk","faction":"R","rarity":"base","races":["Nordique"],"classes":["Combattant"],"amin":3,"amax":6,"def":2,"spi":2,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 2 et 5 : gagne 1 en Défense.","orderTurns":[2,5],"flavor":"Il promet de tenir le rempart. Pour le reste, il demande du café."},
   RP3: {"woman":true,"name":"Yrsa","faction":"R","rarity":"base","races":["Nordique"],"classes":["Maraudeur","Mage"],"amin":2,"amax":4,"def":2,"spi":2,"hp":13,"ability":"Gagne 1 en Attaque au début du combat contre un Mage.","order":"Tours 3 et 6 : gagne 1 en Esprit.","orderTurns":[3,6],"flavor":"Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent."},
@@ -122,7 +122,7 @@ export const cards: Record<string, Card> = {
   B20: entry("B", "common", "Sortilège", "Lecture à rebours", "Après les coups, piochez 1 carte, ou 2 si vous avez déjà pioché au moins 2 cartes d’effet.", [e("draw", 1), e("draw", 1, "rehearsed")]),
   B21: entry("B", "common", "Action", "Table des sceaux", "Avec un Bijou, gagnez 2 Esprit pour ce duel. Enchaînement : Bijou.", [e("spirit", 2, "jeweled")], { chainTo: ["Bijou"] }),
   B22: entry("B", "rare", "Sortilège", "Dernier folio", "Puissance magique : 3 + le nombre de cartes piochées par vos effets (bonus max. 3).", [e("magic", 3), e("magicPerDraw", 3)]),
-  B23: signature("BP8", "B", "Sortilège", "Brutal Mog", "Puissance magique : 4 + l’Esprit de Chadus. +3 de puissance si Chudus vit ou si vous avez déjà pioché 2 cartes d’effet.", [e("magic", 4), e("spiritMagic", 1), e("magic", 3, "duoOrRehearsed")]),
+  B23: signature("BP8", "B", "Sortilège", "Brutal Mog", "Puissance magique : 5 + l’Esprit de Chadus, et +3 si Chudus vit.", [e("magic", 5), e("spiritMagic", 1), e("magic", 3, "duo")]),
   B24: signature("BP7", "B", "Sortilège", "Nothing ever happens", "Annule la première carte adverse du duel. Après les coups, piochez 1 carte, ou 3 si Chadus vit.", [e("cancel", 1), e("draw", 1), e("draw", 2, "duo")], { chainTo: ["Action"] }),
 
   R13: entry("R", "base", "Action", "Fer encore chaud", "Avec une Arme, Forge : +1 niveau à cette Arme. Enchaînement : Arme.", [e("forge", 1)], { chainTo: ["Arme"] }),
@@ -174,7 +174,8 @@ export const cards: Record<string, Card> = {
   B37: base("B", "Sortilège", "Étude des hautes marges", "Votre personnage gagne +1 Esprit jusqu’à la fin de la partie.", [e("lastingSpirit", 1)], { restriction: "Mage" }),
   B38: base("B", "Sortilège", "Déluge de signes", "Puissance magique : 2 + votre Esprit. À partir de 4 Esprit, ajoutez 2 à cette puissance, et 1 de plus si vous avez déjà pioché 2 cartes par vos effets. Enchaînement : Sortilège.", [e("magic", 2), e("spiritMagic", 1), e("magic", 2, "highSpirit"), e("magic", 1, "rehearsedHighSpirit")], { restriction: "Mage", chainTo: ["Sortilège"] }),
   B39: base("B", "Sortilège", "Page de réserve", "Après les coups, piochez 1 carte. Si la pioche réussit, gagnez 1 Esprit jusqu’à la fin de la partie. Enchaînement : Bijou.", [e("draw", 1), e("spiritOnDraw", 1)], { chainTo: ["Bijou"] }),
-  B40: entry("B", "rare", "Sortilège", "Hypergamy", "Jouable si Chadus est vivant. À partir de la résolution et jusqu’à la fin du prochain tour, les Sortilèges joués par des héroïnes, alliées ou adverses, sont absorbés par Chadus : ils n’ont aucun effet et lui donnent chacun 1 Esprit permanent. Se joue seul.", [e("hypergamy", 1)], { restriction: "Mage", standalone: true, unique: true }),
+  B40: entry("B", "rare", "Sortilège", "Hypergamy", "Chadus doit être vivant. Attachez-lui cet effet jusqu’à la fin du prochain tour. La première carte de chaque héroïne adverse est annulée : Chadus gagne 1 Esprit permanent et, si Chudus vit, il pioche 1 carte après les coups. Sans héroïne adverse vivante, Chadus gagne 1 Esprit ce duel s’il y participe. Enchaînement : Sortilège.", [e("hypergamy", 1)], { wielders: ["BP7", "BP8"], chainTo: ["Sortilège"], unique: true }),
+  B41: entry("B", "rare", "Sortilège", "Seethe", "Après la mort de Chadus, Chudus gagne 3 Esprit permanent. Enchaînement : Sortilège.", [e("lastingSpirit", 3)], { wielders: ["BP7"], unique: true, chainTo: ["Sortilège"] }),
   R29: base("R", "Objet", "Hache de revers", "Arme · +1 Attaque. 2 charges : en perd une après chaque duel du porteur.", [], { slot: "Arme", gear: { attack: 1 }, charges: 2 }),
   R30: base("R", "Objet", "Lame de forge", "Arme · +2 Attaque, +1 Défense. 1 charge : expire après le premier duel du porteur.", [], { slot: "Arme", gear: { attack: 2, defense: 1 }, charges: 1 }),
   R34: base("R", "Action", "Ricochet de forge", "Dégâts directs : 1 à l’adversaire du duel, ou 2 avec une Arme. +1 Défense ce duel.", [e("direct", 1), e("direct", 1, "armed"), e("defense", 1)]),
@@ -262,6 +263,7 @@ export function withDeckSignature(deck: Deck, collection = baseCollection): Deck
 export function canUse(hero: Hero, card: Card) {
   return (card.faction === "N" || card.faction === hero.faction) &&
     (!card.signature || hero === heroes[card.signature]) &&
+    (!card.wielders || card.wielders.some(id => hero === heroes[id])) &&
     (!card.restriction || hero.classes.includes(card.restriction)) &&
     (!card.race || hero.races.includes(card.race)) &&
     (card.type !== "Sortilège" || hero.classes.includes("Mage")) &&

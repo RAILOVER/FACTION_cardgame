@@ -9,7 +9,7 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 22);
-  assert.equal(Object.keys(cards).length, 128);
+  assert.equal(Object.keys(cards).length, 129);
   assert.equal(Object.keys(baseCollection).length, 93);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   assert.equal(starterDecks[2].cards.filter(id => id === "V32").length, 1);
@@ -299,7 +299,7 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   assert.match(expired.reason!, /Forfait/);
 });
 
-test("Brutal Mog se débloque avec Chadus, profite des pioches d’effet et ne s’enchaîne pas", () => {
+test("Brutal Mog se débloque avec Chadus, profite seulement de Chudus vivant et ne s’enchaîne pas", () => {
   assert.equal(baseCollection.B23, undefined);
   const otherCommons = Object.fromEntries(Object.keys(cards)
     .filter(id => id !== "B23" && cards[id].rarity === "common")
@@ -307,17 +307,19 @@ test("Brutal Mog se débloque avec Chadus, profite des pioches d’effet et ne s
   assert.notEqual(drawBooster(otherCommons, min), "B23");
   assert.equal(withBaseCollection({ BP8: 1 }).B23, 1);
   assert.equal(withBaseCollection({ B23: 3 }).B23, undefined);
-  const resolve = (draws: number) => {
-    const s = start([{ ...starterDecks[0], heroes: ["BP8", "BP1", "BP2"] }, starterDecks[1]], 0, min);
+  const resolve = (draws: number, chudusAlive: boolean) => {
+    const s = start([{ ...starterDecks[0], heroes: ["BP8", "BP7", "BP2"] }, starterDecks[1]], 0, min);
     s.turn = 2;
+    s.players[0].line[1].dead = !chudusAlive;
     s.players[0].bonusDraws = draws;
     s.players[0].hand = ["B23", "B01"];
     const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
     assert.deepEqual(options(pair, 0, { index: 0 }), []);
     return perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
   };
-  const hp = (draws: number) => resolve(draws).players[1].line[0].hp;
-  assert.equal(hp(1) - hp(2), 3);
+  const hp = (draws: number, living: boolean) => resolve(draws, living).players[1].line[0].hp;
+  assert.equal(hp(1, false), hp(2, false));
+  assert.equal(hp(0, false) - hp(0, true), 3);
   assert.equal(canUse(heroes.BP7, cards.B23), false);
 });
 
@@ -635,54 +637,80 @@ test("Bone smashing ajoute un choc direct et LA FRESQUE soigne la ligne", () => 
   assert.ok(fresco.duel!.steps.some(step => step.impacts.some(x => x.hero === "VP2" && x.delta === 1)));
 });
 
-test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu’ils sont vivants", () => {
+test("les frères d’Ophir sont exclusifs aux boosters, Ignoré protège Chudus et ses pioches chargent le prochain duel", () => {
   const brothers = withDeckSignature({ ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] });
   assert.equal(validDeck(brothers, baseCollection), false);
   assert.equal(validDeck(brothers, withBaseCollection({ BP7: 1, BP8: 1 })), true);
-  const duel = (own: number, picks: { index: number }[], supported: boolean) => {
+  const duel = (supported: boolean) => {
     const s = start([brothers, starterDecks[1]], 0, min);
-    s.players[0].bonusDraws = 2;
-    s.players[0].line[1 - own].dead = !supported;
-    s.players[0].line[1 - own].tilted = true;
-    s.players[0].hand = own === 0 ? ["B01", "B03"] : ["B01"];
-    s.players[0].deck = ["B08"];
-    const pair = perform(s, 0, { kind: "pair", own, enemy: 0 }, 1, min);
-    return perform(perform(pair, 0, { kind: "play", picks }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+    s.players[0].line[1].dead = !supported;
+    s.players[0].hand = ["B04", "B17", "B41"];
+    s.players[0].deck = ["B08", "B09", "B10", "B11"];
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    assert.equal(options(pair, 0).some(pick => pick.index === 2), !supported);
+    return perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
   };
-  const spells = [{ index: 0 }, { index: 1 }];
-  const supported = duel(0, spells, true);
-  assert.deepEqual(playerView(supported, 0).hand, ["B08"]);
-  assert.ok(!JSON.stringify(playerView(supported, 1)).includes("B08"));
-  assert.deepEqual(duel(0, spells, false).players[0].hand, []);
-  assert.deepEqual(duel(0, [{ index: 0 }], true).players[0].hand, ["B03", "B08"]);
-  assert.equal(duel(1, [{ index: 0 }], false).players[1].line[0].hp - duel(1, [{ index: 0 }], true).players[1].line[0].hp, 1);
+  const supported = duel(true);
+  assert.equal(supported.players[0].line[1].chudusDrawSpirit, 3);
+  assert.equal(duel(false).players[0].line[1].chudusDrawSpirit, undefined);
+  assert.ok(!JSON.stringify(playerView(supported, 1)).includes("B11"));
+  const following = perform(perform(supported, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  following.players[1].line[1].id = "VP1";
+  following.players[1].hand = ["V07"];
+  const pair = perform(following, 1, { kind: "pair", own: 1, enemy: 1 }, 6, min);
+  assert.deepEqual(options(pair, 1), [{ index: 0, target: 2 }]);
+  const resolved = perform(perform(pair, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.equal(resolved.duel?.opening?.[0].stats.spi, heroes.BP8.spi + 3);
+  assert.equal(resolved.players[0].line[1].chudusDrawSpirit, undefined);
 });
 
-test("Hypergamy s’attache à Chadus et absorbe les Sortilèges des deux camps avant d’expirer", () => {
+test("Hypergamy s’attache à Chadus et attire la première carte, quel que soit son type, sans annuler le reste", () => {
   const s = state();
   s.players[0].line[0].id = "BP7";
   s.players[0].line[1].id = "BP8";
   s.players[0].line[2].id = "BP2";
   s.players[1].line[0].id = "RP3";
-  s.players[0].hand = ["B40"];
-  s.players[1].hand = ["N20", "B01"];
+  s.players[0].hand = ["B40", "B05"];
+  s.players[1].hand = ["R06"];
   let pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
   const absent = structuredClone(pair);
   absent.players[0].line[1].dead = true;
-  assert.deepEqual(options(absent, 0), []);
-  let end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(options(absent, 0), [{ index: 1 }]);
+  assert.deepEqual(options(pair, 0, { index: 0 }), [{ index: 1 }]);
+  let end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [{ index: 0 }] }, 3, min);
   assert.equal(end.players[0].line[1].hypergamyUntil, 2);
+  assert.equal(end.players[0].line[1].lastingSpirit, 1);
+  assert.equal(end.players[0].line[1].chudusDrawSpirit, 1);
+  assert.equal(end.duel?.steps.find(step => step.card === "R06")?.absorbed, true);
   end = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   end.players[1].line[1].id = "BP5";
   end.players[0].hand = ["B01"];
-  end.players[1].hand = ["B01"];
+  end.players[1].hand = ["B05", "B01"];
   pair = perform(end, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
-  end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 7, min), 1, { kind: "play", picks: [{ index: 0 }] }, 8, min);
-  assert.equal(end.duel?.steps.filter(step => step.card === "B01" && step.cancelled && step.absorbed).length, 2);
+  end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 7, min), 1, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 8, min);
+  assert.equal(end.duel?.steps.find(step => step.card === "B05")?.absorbed, true);
+  assert.equal(end.duel?.steps.filter(step => step.card === "B01" && step.cancelled).length, 0);
   assert.equal(end.players[0].line[1].lastingSpirit, 2);
   end = perform(perform(end, 0, { kind: "discard", indices: [] }, 9, min), 1, { kind: "discard", indices: [] }, 10, min);
   assert.equal(end.players[0].line[1].hypergamyUntil, undefined);
   assert.equal(end.players[0].line[1].lastingSpirit, 2);
+});
+
+test("sans héroïne, Hypergamy donne un Esprit de duel; Seethe exige la mort de Chadus", () => {
+  const s = state();
+  s.players[0].line[0].id = "BP8";
+  s.players[0].line[1].id = "BP7";
+  s.players[1].line[2].dead = true;
+  s.players[0].hand = ["B40", "B41", "B05"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(end.duel?.steps.find(step => step.card === "B40")?.statChanges?.[0].delta, 1);
+  assert.equal(end.players[0].line[0].lastingSpirit, undefined);
+  s.players[0].line[0].dead = true;
+  const loss = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+  assert.deepEqual(options(loss, 0, { index: 1 }), [{ index: 2 }]);
+  const seethe = perform(perform(loss, 0, { kind: "play", picks: [{ index: 1 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(seethe.players[0].line[1].lastingSpirit, 3);
 });
 
 test("les bonus ordinaires ne persistent pas, même quand ils modifient l’Esprit affiché", () => {
