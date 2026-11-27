@@ -1,0 +1,284 @@
+# FACTION | Étude d’Eredan iTCG et conception de la bêta
+
+**Statut :** proposition de règles et de cartes, pas une spécification d’Eredan ni une bêta déjà testée. Les valeurs FACTION sont un point de départ pour des parties de test. Les noms, textes et illustrations de production de FACTION seront originaux.
+
+## 1. Eredan iTCG : comment le jeu fonctionne
+
+### 1.1 Tour de jeu, de la ligne à la défausse
+
+Le point déterminant : **le joueur à l’initiative choisit les deux personnages qui s’affrontent, mais les deux joueurs jouent des cartes et peuvent infliger des dégâts**. L’inclinaison empêche d’exploiter la même faiblesse à chaque tour. Le deck n’est pas un ensemble de personnages à invoquer : ils sont déjà visibles, trois par joueur, sur leur **ligne**. [R1–R3]
+
+| Moment | Règle observée | Conséquence stratégique |
+| --- | --- | --- |
+| Préparation | Trois personnages et 20 à 50 autres cartes. Une guilde par deck en règle générale, avec exceptions Mercenaires, Courtisans et restrictions particulières. Trois exemplaires max d’une carte, versions évoluées comprises ; une seule si Unique. Chaque main commence à 5. | On construit d’abord un trio, puis on vérifie qui peut jouer chaque carte ; plus de cartes = moins de régularité mais plus d’endurance. |
+| Initiative | Au départ, tirage entre cinq tickets par joueur, plus bonus éventuels. Ensuite alternance stricte ; le joueur actif est l’attaquant au sens des textes, le passif est le défenseur. | Une carte « Défenseur » ne veut pas dire que le personnage renonce à frapper. |
+| Début de tour | Chaque côté dont tous les survivants sont inclinés les redresse. Chaque joueur pioche jusqu’à sa taille de main (5 par défaut, plafond documenté de 8 si modifiée). | Laisser un survivant implique qu’il pourra se redresser à chaque tour ; réduire le nombre de survivants change la rotation. |
+| Appariement | L’actif sélectionne un survivant redressé de chaque ligne. Les bonus d’**Ordre** s’appliquent aux deux combattants si le numéro du tour correspond, puis les capacités pertinentes sont prises en compte. Le Codex distingue les capacités du personnage des déclencheurs des cartes déjà attachées, qui attendent la validation des choix. | L’actif peut déclencher son propre Ordre ou éviter celui d’en face ; l’adversaire peut forcer un mauvais duel. |
+| Engagement | Chacun sélectionne normalement jusqu’à une carte, plus une seconde si la première ou la classe/capacité autorise cet **Enchaînement**. Il peut viser un type, une carte nommée ou ne pas restreindre le choix additionnel. Les deux validations précèdent la résolution ; un deuxième Enchaînement ne donne pas une troisième carte. | On engage une combinaison avant de connaître celle de l’autre. Ne pas dépenser une deuxième carte est parfois optimal. |
+| Résolution en N | Déclencheurs « début du combat » des cartes déjà attachées (actif puis passif, ordre de pose selon le Codex), puis **A1 → B1 → A2 → B2** ; sauter les emplacements vides. Vérification des restrictions à la résolution selon le Codex. Une carte peut produire un effet immédiat, s’attacher dès ce moment ou différer l’activation. | Une protection B1 ne réduit pas rétroactivement A1, mais peut amortir A2. On peut enlever un objet déjà attaché ce tour avant son activation de fin. |
+| Coups et fin du combat | Jet d’Attaque dans l’intervalle imprimé/modifié, puis soustraction de la Défense adverse. Le Codex décrit le coup de l’actif avant celui du passif et le contrôle des morts après les effets « fin de combat ». Les combattants reviennent inclinés sur leur ligne ; les inclinés vivants restent ciblables par les effets. | Un soin de fin de combat peut sauver un personnage ; les deux peuvent mourir au même combat. Le détail de l’ordre de tous les déclencheurs de fin est signalé comme incertain dans le Codex. |
+| Défausse et fin de tour | Défausse volontaire d’autant de cartes que souhaité, obligatoire pour revenir à la taille prescrite si elle est dépassée. Le Codex distingue aussi « fin du tour », après défausse, avec un nouveau contrôle de mort/victoire si nécessaire. Le passif devient actif. | Défausser accélère l’accès aux réponses, mais épuise la pioche. « Fin de combat » n’est pas forcément « fin du tour ». |
+
+**Victoire.** Éliminer les trois adversaires tout en gardant au moins un survivant. Si les deux lignes meurent, le score départage : dégâts infligés à l’adversaire + soins effectivement reçus par ses alliés selon le wiki ; les pertes de PV distinctes des dégâts n’entrent pas dans cette formule. Score identique : nul selon le Codex. Si on ne peut pas compléter sa main au début du tour, la défaite au deck attend la résolution de ce tour : il reste une chance d’éliminer l’adversaire. Abandon = forfait. Le document de règles ne tranche pas tous les cas d’attribution de dégâts ou de priorité des fins simultanées ; FACTION les fixe ci-dessous. Les textes de cartes priment sur la règle générale dans Eredan. [R1–R3]
+
+### 1.2 Lire un personnage : stats, classes, races
+
+- **PV** : réserve individuelle ; pas de barre de vie commune. **Attaque min/max** : 4–6 donne un jet parmi 4, 5, 6 ; contre Défense 3, un jet de 5 laisse 2 dégâts physiques. Un bonus d’Attaque +1 déplace les deux bornes ; des effets peuvent modifier une seule borne. **Esprit** : résistance magique à la place de la Défense ; un sort de 5 contre Esprit 2 fait 3 dégâts. Certains textes utilisent aussi l’Esprit du lanceur, mais ce n’est pas un bonus universel aux dégâts du sort. [R1, R4]
+- **Ordre** : bonus imprimé associé à un ou plusieurs tours de la partie, non au nombre de sorties du personnage. « T2 et T5 : Attaque +1 » ne donne rien à T3. Une carte qui active expressément l’Ordre peut appliquer plusieurs effets imprimés selon le wiki. **Capacité spéciale** : texte indépendant de l’Ordre, par exemple une synergie avec un allié nommé vivant, une aura ou un déclencheur à la mort.
+- **Guilde** = affiliation de deck et de jeu ; **caste** = sous-groupe ouvrant d’autres cartes ; **classe** = métier et permissions de jeu ; **race** = nature du personnage, autre filtre. Une restriction « Kotoba et Combattant » cumule les conditions ; « Combattant ou Maraudeur » autorise l’un ou l’autre. Les versions bi-classes ont des permissions multiples, sans cumuler automatiquement tous les bonus. [R1, R4]
+
+| Classe | Ce qu’elle change dans le jeu historique |
+| --- | --- |
+| Combattant | Solide physiquement ; l’Enchaînement dépend souvent du sous-type d’objet indiqué sur sa carte, par exemple épée à une main ou lance. Ce n’est pas « tous les équipements » pour tous les guerriers. |
+| Mage | Lance les Sortilèges et peut enchaîner deux sorts hors Zone ; un Mage pur qui lance un sort à dégâts magiques immédiats renonce à sa frappe normale. Un sort de soutien ne la supprime pas. Les variantes multiclassées peuvent frapper et lancer un sort offensif mais perdent souvent l’Enchaînement de Mage. La documentation Mage/Prêtre est datée et diverge sur certains détails ; ne pas lire cela comme une règle générique. |
+| Maraudeur | Bonus d’Attaque +1 contre la classe indiquée sur le personnage ; accès à certaines Actions/armes. C’est une prime d’appariement plutôt qu’un bonus constant. |
+| Prêtre | Accès aux Théurgies, peut enchaîner des Théurgies selon l’exemple de classe et conserve sa frappe physique même avec une Théurgie offensive. |
+| Artisan | Peut choisir sur quel personnage attacher un objet lorsqu’il combat. La valeur est dans la préparation du prochain duel, pas seulement celui du porteur. |
+| Berserker | La **Rage** est activée par des cartes et débloque un bonus propre au personnage ou à ses synergies, pas un +X générique. Exemple officiel : Yulven modifie l’accès à l’Enchaînement des Elfes de glace quand sa Rage est active. |
+| Courtisan / classe inconnue | « Courtisan » est traité à part, surtout pour la multi-affiliation des personnages ; les trois doivent partager une guilde dans le cas décrit par la règle. « Inconnue » ne justifie pas d’inventer un effet de classe. |
+
+**Races attestées :** Humain, Bête, Daïs, Démon, Elfe de glace, Elfine, Golem, Guémélite, Hom’Chaï, Non-mort, Solarian et race inconnue. Les races ne sont généralement pas des classes bis : elles conditionnent les cartes. Deux exceptions de base documentées : le Golem ignore certaines restrictions pour les Objets ; un Guémélite peut lancer les sorts de son élément sans pour autant gagner l’Enchaînement du Mage. [R1, R4, R5]
+
+### 1.3 Familles de cartes, vocabulaire et maquette
+
+| Famille | Usage et restrictions historiques |
+| --- | --- |
+| Personnage | Sur la ligne dès le départ, jamais pioché. Stats, restrictions, Ordre, passifs ; des versions évoluées historiques ont d’autres stats/effets. |
+| Action | Technique, réaction ou soutien : dégâts, soins, protection, modificateurs, etc. Les Actions ne sont pas toutes universelles (p. ex. affiliation ou classe imposée) et peuvent avoir un effet différé ou attaché selon le texte. |
+| Sortilège | Mage ou Guémélite compatible ; écoles notamment air, eau, feu, foudre, nature, terre, temps, mental, lumière, ombre, draconique, guerre et Néhant. Une carte **Zone** peut affecter plusieurs cibles et ne peut ni ouvrir ni suivre un Enchaînement. Les dégâts magiques passent par l’Esprit. |
+| Objet | Arme à une ou deux mains, armure/bouclier, bijou, potion, parchemin, etc. Une arme et une armure normalement ; une seconde arme à une main peut être permise par l’**Ambidextrie** et le texte exact. Remplacer enlève l’ancien bonus. Beaucoup d’armes/armures durent et s’activent après le combat ; par défaut l’effet est immédiat, souvent le cas des bijoux. Potions/parchemins sont typiquement consommés. |
+| Familier | Compagnon attaché ; un seul par porteur, le suivant remplace le précédent. Conditions d’accès selon la carte. |
+| Théurgie | Réservée aux Prêtres ; sous-types Foi, Colère divine, Destin. Dégâts magiques contre Esprit, sans remplacer la frappe du Prêtre. |
+| Extensions et cas historiques | Les Runes Cor/Nox/Yr de la Légion Runique sont des **ressources** gagnées et utilisées par certaines cartes ; l’annonce distingue aussi des cartes Rune liées à une mécanique historique d’évolution. La base cite des cartes d’Aventure et la maquette du wiki montre des cartes Destinée liées à l’XP. Je n’ai pas trouvé de preuve suffisante que « Lieu » soit une famille standard du duel, ni que les règles spéciales de tournoi (ex. Charge) soient des règles de base. |
+
+**Mots déterminants :** *joué/non joué* peut désigner l’état incliné/redressé d’un personnage ; *attacher* crée un état sur le porteur et *permanent* n’est pas synonyme d’indestructible ; *temporaire* a une durée et *éphémère* se résout sans rester par défaut. *Immunité* ignore un type d’effet, y compris une carte bénéfique si elle tombe dans ce type. *Dégât direct* est distinct de *sort à dégâts directs* (ce dernier peut être magique et réduit par l’Esprit) et de *perte de PV* (hors score). *Unique* limite la construction ; *Enragé* active la Rage si elle n’est pas déjà active. Les cartes appelées/rappelées peuvent résoudre hors des deux emplacements habituels selon leur texte ; ne pas supposer qu’elles sont jouées de la main. [R1, R3–R5]
+
+**Ce qu’on voit sur les scans.** Bandeau nom/couleur de guilde ; badges d’affiliation et de restrictions à gauche (classe/race, à compléter par le texte), numéro d’évolution en haut à droite quand applicable ; illustration centrale, texte d’effet et parfois narration en italique sous l’image. Les personnages affichent à droite, de haut en bas sur les références : Esprit (bleu), Attaque min/max (violet), Défense (bouclier), PV (cœur). Les objets remplacent ces stats par un sous-type et leurs restrictions/effets. Le symbole de série/rareté est en bas à gauche : blanc = commune, gris = peu commune, or = rare ; or sur maquette argent pour légendaire selon la FAQ, code rouge pour collector/exploit/mythique avec variantes de symbole et maquette. **Foil** n’est pas un taux de rareté distinct. Ne pas confondre couleur d’affiliation du bandeau et type de carte/rareté. [R4, R6]
+
+### 1.4 Trois guildes, trois manières de gagner
+
+Stats vérifiées sur les scans cités, de **cette version historique** uniquement ; notation **Attaque / Défense / Esprit / PV**. Les listes de deck des joueurs illustrent un archétype, elles ne prouvent pas la composition d’un produit officiel. [R6–R9]
+
+| Guilde | Personnages et implications |
+| --- | --- |
+| **Envoyés de Noz’Dingard** (bleu) | **Pilkim v1** : 3–6 / 2 / 2 / 11 ; Esprit +1 T1, T5. Défend mieux contre la magie aux tours fixes mais son physique est secondaire. **Moîra la sorcelame v2** : 4–8 / 2 / 2 / 13, Combattant–Mage, caste Sorcelame ; Défense +2 si Églantyne est dans le trio et vivante, Défense +1 T3, T5. Peut servir de pivot physique contrairement au Mage pur. **Anryéna v2** : 4–6 / 2 / 2 / 12 ; bonus de Défense pour les autres Noz, Esprit +2 T3, T6. Ce trio d’exemples montre le rôle du blast, du duelliste hybride et du soutien d’équipe, pas une guilde avec trois copies du même Mage. |
+| **Kotoba** (rouge) | **Iro le duelliste v4** : 7–9 / 3 / 1 / 13 ; ouvre un Enchaînement avec épée à une main, Attaque +1 si Gakyusha est vivant, Attaque et Défense +1 T1/T3/T5. **Seigneur impérial Gakyusha v4** : 6–10 / 4 / 1 / 13 ; même ouverture à l’épée, améliore l’Attaque des alliés Kotoba ; Attaque +1 T1/T5. **Asajiro** : le Codex décrit ses bonus d’Attaque/Défense pour les autres du trio impérial ; la liste du joueur utilise v4, sans établir laquelle des variantes v4 du catalogue est utilisée. La synergie peut donc commencer avant de poser le premier équipement. |
+| **Cœur de Sève** (vert) | **Parlesprit v4** : 2–5 / 2 / 2 / 14 ; Esprit +2 T2/T4 ; sa mort inflige 1 dégât direct à chacun des adversaires. **Ancien Maïlandar v3** : 6–9 / 3 / 0 / 14 ; ouvre avec une lance, Attaque +1 T2/T5, ses alliés de guilde gagnent +2 Attaque quand il est mort. Le vert n’est pas qu’une guilde de soigneurs : sacrifier une pièce modifie les prochains duels. Le lore relie le groupe à l’Arbre-Monde, aux tribus Eltarites, aux chasseurs Elfines et à plusieurs peuples, pas à une troisième armée humaine en vert. |
+
+- **Bleu : gagner en changeant l’axe de défense.** *Flèche incandescente* (5 dégâts magiques bruts dans l’exemple des règles), *Boule de feu*, *Éclairs* et *Reflets illusoires* apparaissent dans le starter d’inscription publié par un joueur en 2010. Sa liste est **Aez, Pilkim, Moîra + 20 cartes** : 11 Actions, un Fléau et huit Sortilèges (dont deux Flèches et deux Reflets). Le joueur bleu veut forcer le Kotoba à Esprit faible à encaisser des sorts, mais ne peut pas simplement enchaîner du blast contre un adversaire à fort Esprit. Les spécialisations draconiques et les profils de soutien du guide tactique évitent le mono-plan.
+- **Rouge : investir pour mieux frapper au prochain passage du porteur.** Le *Katana v1* est permanent, actif après le combat, donne Attaque +2 et Défense +1, et permet d’enchaîner exactement *Wakizashi*. Ce dernier donne Attaque +2 et permet l’Ambidextrie avec certaines épées nommées. *Flammefer* fait croître l’Attaque avec les objets équipés. Une liste communautaire aligne Asajiro, Gakyusha et Iro avec Wakizashi/Flammefer, Randori et armes ; ce n’est pas le starter Kotoba. L’adversaire peut prendre de l’avance avant activation, choisir un autre porteur ou attaquer son Esprit.
+- **Vert : tirer avantage de la composition et de toute la ligne.** *Bouclier Totémique* donne Esprit +2 après combat, immédiatement pour un Hom’Chaï. *Arc elfine v1* redistribue les dégâts physiques entre les adversaires en fin de combat. Le sort Unique *Nature vivante* varie par race : Attaque pour Hom’Chaï/Bête, magie liée à l’Esprit et à la diversité du trio pour Daïs, Défense liée à l’Esprit pour Guémélite. Le deck communautaire Mylad/Keï’zan/Parlesprit emploie notamment *Nature vivante*, *Poison* et *Esprit des bois* ; c’est une variante Mage/Courtisan, non le starter officiel. Le vert n’est donc pas simplement le bleu avec des feuilles : il combine chasse, totems, diversité du vivant, soutien et dégâts répartis/différés.
+
+**Limite sur les starters.** La base du wiki liste Noz et Kotoba parmi les anciens starters, puis les trois guildes parmi les nouveaux starters du 16 août 2012. L’annonce officielle confirme le remplacement (3 → 8 produits, achat unique par deck). La composition intégrale de la gamme 2012, et celle du starter historique Kotoba, ne sont pas vérifiées ; on ne les remplace pas par des listes communautaires présentées comme officielles. [R6, R8, R9]
+
+### 1.5 Direction artistique observée
+
+1. **Illustration 2D fantasy stylisée, pas photoréaliste.** Contours dessinés, aplats saturés et ombres peintes par grandes masses, gestes théâtraux, mains/armures/accessoires légèrement exagérés. Un regard, un objet tenu ou un geste donne à lire le rôle. Maïlandar et Gakyusha sont identifiables de loin sans lire un chiffre.
+2. **Figure en couleur séparée d’un fond peu contrasté.** Les portraits de référence utilisent un décor traité comme une vignette grisée ; les objets sont isolés sur texture parchemin et orientés en diagonale. Des scènes de sort sont plus saturées et dynamiques (par exemple les courbes de *Nature vivante*). La magie dessine des rubans ou des volumes translucides, pas des effets photoréalistes.
+3. **Langage des factions.** Bleu : cobalt, violet et or, cristaux, plaques écailleuses et VFX lumineux ; rouge : laque vermillon, noir, or, banderoles et silhouettes martiales ; vert : bois et fibres, ocres et verts saturés, totems sculptés, feuilles et esprits. L’affiliation reste visible dans le bandeau et le badge, pas seulement dans le costume. Les références montrent plusieurs illustrateurs ; on transpose ces choix généraux sans reproduire leurs personnages, leurs compositions ou leurs emblèmes. [R6, R10]
+
+### 1.6 Sources et niveau de preuve
+
+- **R1** : [Règles FR](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ARegles), [règles EN](http://wiki.eredan.com/index.php?title=The_Rules) (redressement explicite), [site officiel FR](https://itcg.eredan.com/fr) (page publique ; pas de partie jouée pour l’étude).
+- **R2** : *Codex Atlanticus*, guide communautaire par étapes [début/paires](https://codexatlanticus-eredan.blogspot.com/2011/09/deroulement-du-tour-avance-partie-1.html), [engagement/résolution](https://codexatlanticus-eredan.blogspot.com/2011/09/deroulement-du-tour-avance-partie-2.html), [fin/score](https://codexatlanticus-eredan.blogspot.com/2011/09/deroulement-du-tour-avance-partie-3.html). Guide historique, non arbitre officiel.
+- **R3** : [Lexique](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ALexique), [effets permanents, temporaires et éphémères](https://codexatlanticus-eredan.blogspot.com/2011/09/permanent-temporaire-et-ephemere.html).
+- **R4** : wiki [Personnage](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ACartes%3APersonnage), [Attaque](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ACartes%3AAttaque), [Classe](http://wiki.eredan.com/index.php?title=FR%3AITCG%3AClasse), [Sort](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ACartes%3ASort), [Objet](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ACartes%3AObjet), [FAQ](http://wiki.eredan.com/index.php?title=FR%3AITCG%3AFAQ).
+- **R5** : annonces Feerik [Elfes de glace/Berserkers, 28/12/2011](https://blogus.eredan.com/index.php/2011/12), [Légion Runique, 18/04/2012](https://blogus.eredan.com/index.php/2012/04/18/469-the-runic-legion).
+- **R6** : [Base FR](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ABase_de_donn%C3%A9es_des_cartes), [visuels wiki](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ACartes) ; inventaires et liens directs vers les scans Feerik pour [Noz](https://eredan-database.blogspot.com/2011/01/les-envoyes-de-nozdingard-toutes-les.html), [Kotoba](https://eredan-database.blogspot.com/2010/12/kotoba-toutes-les-cartes.html), [Cœur de Sève](https://eredan-database.blogspot.com/2010/12/coeur-de-seve-actions.html). Voir inventaire des six planches locales en note de recherche.
+- **R7** : [Guide tactique communautaire](http://wiki.eredan.com/index.php?title=The_Tactical_Guide), wiki [catalogue Cœur de Sève](http://wiki.eredan.com/index.php?title=FR%3AITCG%3ALa_Coeur_de_S%C3%A8ve), [lore Cœur de Sève](http://wiki.eredan.com/index.php?title=FR%3AUnivers%3ACoeur_de_S%C3%A8ve).
+- **R8** : listes de joueurs [Noz initial](https://eredan.forumactif.org/t300-deck-noz-initial), [Kotoba/Combattant](https://eredan.forumactif.org/t381-deck-kotoba-combattant), [Cœur de Sève Mage](https://eredan-database.blogspot.com/2011/08/presentation-dun-deck-coeur-de-seve_02.html).
+- **R9** : [annonce officielle des nouveaux starters](https://blogus.eredan.com/index.php/2012/08/16/607-new-starters).
+- **R10** : [aperçu de l’artbook Eredan](https://static.eredan.com/artbook/artworks_from_eredan_itcg-preview.pdf) et [portfolio Action d’Emmanuel Bouley](https://kahouetmb.myportfolio.com/eredan-itcg-action-cards). L’analyse visuelle ci-dessus se fonde sur les scans inspectés (13 cartes). Le wiki a été consulté via index web (accès HTTP direct 401), et la requête d’archive a expiré ; ses annexes non récupérées ne sont pas des sources vérifiées.
+
+## 2. FACTION : proposition de bêta
+
+### 2.1 Le périmètre jouable
+
+| Faction | Identité et plan A | Faille et plan B |
+| --- | --- | --- |
+| **La Tour d’Ophir** · bleu | Mages gardiens du savoir. Menacer l’Esprit par deux Sortilèges et exploiter les ouvertures de l’initiative. | Fragile en physique. Sorts de protection, bijoux et attaque physique d’un Mage qui n’a pas lancé de Sortilège offensif ce tour. |
+| **Skald** · rouge | Clans nordiques des fjords volcaniques. Équiper une arme, l’enchaîner avec une Action, puis faire revenir le porteur prêt au bon moment. | Moins d’Esprit ; l’arme ne donne rien au premier affrontement si elle s’active après les coups. La Maraudeuse peut frapper sans attendre l’arme. |
+| **Xibalba** · vert | Gardiens du seuil, liés aux esprits et aux bêtes de la jungle. Soutenir la ligne, menacer les bancs et choisir entre Armure, Familier et Théurgie. | Dégâts explosifs plus faibles ; multiplier les soins sans pression fait perdre au deck. Le Mage ou la Combattante forcent le duel pendant que le Prêtre tient la ligne. |
+
+**La Tour d’Ophir.** La première salle est une bibliothèque ordinaire. Les suivantes poussent à chaque découverte, jusqu’à former une tour dont personne n’a vu le dernier étage. Les livres vivants qui y sont conservés déposent des glyphes sur les mains de leurs gardiens : ces signes sont à la fois des sorts et des clefs. Les mages patrouillent pour qu’aucun savoir ne sorte sans témoin, même quand le livre veut s’enfuir.
+
+**Skald.** Sur les fjords de cendre, les clans parviennent à se reconnaître grâce aux chants que leurs skalds composent pour les vivants et les disparus. Les forges volcaniques trempent des haches runiques ; les corbeaux portent les serments d’un rivage à l’autre. Les berserkers du lore gravent leurs colères dans le fer pour ne pas les ramener au foyer (pas de classe Rage dans le catalogue bêta).
+
+**Xibalba.** Une jungle de kapoks et d’avens cache des passages vers le monde des esprits. Au bord des cénotes, les chamans-jaguars marchent entre les deux rives ; les totems serpent-plume indiquent le chemin du retour. Les offrandes ne paient pas un péage : elles rappellent aux vivants les noms de ceux qui leur ont ouvert la voie. Le nom Xibalba vient du monde souterrain de la tradition maya k’iche’ ; la faction FACTION est une fiction et ses motifs mésoaméricains ne prétendent pas décrire une culture unique.
+
+**60 cartes distinctes** : 18 personnages (3 de base + 3 de booster par faction), 24 cartes de base affiliées, 6 neutres de base, 12 cartes non-personnage de booster. Tout compte possède dès le départ les **9 personnages de base** et **3 exemplaires de chacune des 30 autres cartes de base**. Les boosters ajoutent des options, pas des upgrades de personnages. Aucune XP, aucun niveau, aucune évolution, même cosmétique sous forme de niveau. Aucun nouveau personnage hors booster pour ce lot de 9 ultra rares.
+
+**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Chaque carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, caste, multi-affiliation ou multiclassage à ce stade ; l’origine narrative d’un personnage est visuelle, sans restriction raciale cachée. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+
+### 2.2 Règles de combat bêta
+
+1. **Préparer.** Les six personnages commencent vivants, à leurs PV max et redressés. Le serveur mélange les deux pioches indépendamment, tire l’initiative à 50/50 et démarre T1. L’initiative alterne ensuite ; aucune carte bêta ne modifie le tirage ou l’alternance.
+2. **Début du tour.** Chaque côté redresse tous ses survivants si et seulement si aucun survivant de ce côté n’est redressé. Chacun complète sa main à 5 (y compris la main initiale de T1). Une pioche insuffisante marque la fatigue **pour ce tour**, les cartes restantes sont quand même piochées. Une pioche à zéro avec déjà 5 cartes en main ne déclenche rien.
+3. **Choisir la paire.** L’actif choisit un personnage redressé vivant de chaque ligne ; pas de riposte par changement de cible. L’Ordre des deux personnages et les effets « début du combat » de leur fiche s’appliquent dans l’ordre actif puis passif. L’Ordre est public et n’agit que pour ce combat.
+4. **Engager.** Chacun verrouille en secret 0 ou 1 carte plus éventuellement une seconde autorisée par la première. Le choix est définitif au verrouillage ; on ne voit ni les cartes ni leurs cibles ni leur nombre avant la révélation. Les cibles explicites sont choisies à l’engagement parmi les cibles légales, sauf choix automatique indiqué. Si plusieurs motifs d’Enchaînement s’appliquent, un seul emplacement bonus, avec une carte autorisée par au moins un motif. Aucune Zone dans les deux emplacements d’un Enchaînement. Classe, faction, possession en main et cibles sont contrôlées côté serveur. L’emplacement d’équipement peut être remplacé : il n’est pas une condition de légalité.
+5. **Résoudre.** Une fois les deux choix verrouillés, déclencheurs de Familier/Objets déjà attachés « au début du combat », actif puis passif, plus anciens d’abord. Révélation, puis **A1 → B1 → A2 → B2** en ignorant les vides. Une carte ciblée sans cible légale à la résolution est défaussée sans effet, sans annuler la seconde carte déjà engagée. La plupart des effets sont immédiats et durent ce combat ; seuls les permanents et durées explicitement indiquées persistent. Un Objet peut être défaussé dès qu’il est attaché, y compris avant son activation différée ; une carte permanente écrasée perd ses bonus immédiatement.
+6. **Frapper.** Tirer l’Attaque physique entière uniforme entre ses deux bornes incluses, puis appliquer `max(0, jet − Défense adverse)`. Appliquer d’abord le coup du joueur actif, puis celui du passif, même si ce dernier n’a déjà plus de PV. Un Mage dont un Sortilège à dégâts magiques immédiats a résolu ne frappe pas ce combat, même si la réduction ramène ce sort à 0 ; un Prêtre garde sa frappe. La magie fait `max(0, puissance − Esprit de la cible)` ; les dégâts directs ne passent ni par la Défense ni par l’Esprit. Défense et Esprit minimum 0 ; un modificateur d’Attaque change les deux bornes, chacune bornée à 0. Les dégâts et les soins sont appliqués dans l’ordre du journal, pas rétroactivement.
+7. **Clore le combat.** Appliquer les effets de fin de combat, actif puis passif : pour chaque joueur, d’abord l’effet de sa fiche de personnage, s’il existe, puis les effets des attaches et cartes jouées dans leur ordre de pose/résolution. Les bonus permanents à activation différée prennent effet ici, après les coups. Ne déclarer les morts qu’après ces effets : les PV peuvent devenir négatifs pendant la résolution, un soin peut les faire remonter au-dessus de 0 avant ce contrôle, sans jamais dépasser les PV max. À 0 ou moins le personnage meurt, ses attaches vont en défausse ; les morts sont hors cible. Incliner les combattants survivants. Les attaches des autres personnages restent en place.
+8. **Victoire ou défausse.** Priorités : une seule ligne vivante gagne ; aucune ligne vivante, score ; deux lignes vivantes et un seul joueur fatigué, son adversaire gagne ; deux fatigués, score. Garde-fou bêta : à la clôture du combat T30, si aucune fin précédente ne s’applique, départage au score. Sinon, chacun peut défausser autant de cartes qu’il veut (main max 5) et on passe au tour suivant. Score = dégâts réellement retirés aux **PV positifs** adverses + PV positifs effectivement restaurés à ses alliés (de −2 à +1, le soin compte pour 1 ; pas de PV au-delà du maximum) ; égalité = nul. Abandon = victoire adverse. Pas de déclencheurs « fin de tour » séparés dans ce catalogue.
+
+**Classes.** Mage : par défaut un Sortilège hors Zone ouvre un autre Sortilège hors Zone, sauf si le texte retire ce droit. Combattant : le déclencheur d’Enchaînement est imprimé sur la fiche, il ouvre une Action dans la bêta. Prêtre : Théurgie → Théurgie. Maraudeur : Attaque +1 dans le duel contre la classe indiquée sur sa fiche, déclenché au début du combat ; pas d’Enchaînement automatique.
+
+**Équipement.** Quatre emplacements indépendants par personnage : Arme, Armure, Bijou, Familier. Une nouvelle carte du même emplacement défausse l’ancienne ; les objets consommables n’occupent aucun emplacement. Aucun double armement, Rune, Artisan, Berserker, immunité ou rappel dans ce lot. La distinction arme/armure et l’activation différée suffisent à différencier l’investissement d’un bonus instantané.
+
+**Exemple du N et du score.** À T2, le Mage bleu actif joue B01 puis B03 face à une Combattante à Esprit 1 qui joue N03. B01 (puissance 5) inflige 4 avant la protection. N03 donne Esprit +2 : B03 (puissance 3) inflige ensuite 0 et baisse l’Attaque rouge de 1. Le Mage ne frappe pas, la Combattante frappe avec son Attaque réduite. Chacun incline son survivant. Si la cible n’avait plus que 3 PV avant B01, le score bleu ne gagne que 3 points sur cette carte et elle peut encore jouer N03 ou être sauvée avant le contrôle de mort.
+
+### 2.3 Catalogue : 18 personnages
+
+**Lecture :** Attaque / Défense / Esprit / PV ; Ordre et capacités ne valent que pendant le combat sauf indication contraire. B = Tour d’Ophir, R = Skald, V = Xibalba. Les ultra rares ont une distribution de stats et un rôle différents, sans ligne complète de stats supérieure à leur équivalent de base.
+
+| ID | Personnage | Acquisition | Classe | A / D / E / PV | Capacité et Ordre |
+| --- | --- | --- | --- | --- | --- |
+| BP1 | Ilyr | Base | Mage | 3–5 / 2 / 2 / 12 | T1/T4 : Esprit +1. *Chaque page qu’il tourne fait cliqueter une serrure de la Tour.* |
+| BP2 | Miren | Base | Mage | 4–6 / 1 / 2 / 13 | T2/T5 : Attaque +2. *Elle restaure les grimoires que l’encre a commencé à dévorer.* |
+| BP3 | Oris | Base | Mage | 3–4 / 2 / 3 / 12 | En défense, au début du combat : Défense +1. T3/T6 : Attaque +1. *Il escorte les lecteurs jusque dans les étages qui n’existent pas encore.* |
+| BP4 | Sygil | Booster | Mage | 4–5 / 1 / 3 / 12 | T2/T5 : sa première carte offensive du combat gagne +1 puissance magique contre l’adversaire du duel uniquement. *Il écrit les signes à la pointe d’un orage enfermé dans une fiole.* |
+| BP5 | Veyra | Booster | Mage | 3–5 / 3 / 1 / 12 | En défense, au début du combat : Esprit +1. T3/T6 : Défense +1. *Elle garde le livre qui prédit la mort de son lecteur.* |
+| BP6 | Aster | Booster | Mage | 3–5 / 1 / 2 / 14 | T1/T4 : en fin de combat, se soigne de 2 PV si aucun Sortilège à dégâts immédiats n’a résolu pour elle ce combat. *Il écoute les livres rêver dans le silence des combles.* |
+| RP1 | Hald | Base | Combattant | 5–7 / 2 / 1 / 14 | Arme → Action. T1/T4 : Attaque +1. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
+| RP2 | Brynja | Base | Combattant | 4–6 / 3 / 1 / 14 | Armure → Action. T2/T5 : Défense +1. *Son bouclier porte un serment pour chaque équipage qu’elle a ramené.* |
+| RP3 | Yrsa | Base | Maraudeur | 5–7 / 2 / 1 / 13 | Maraudeur contre Mage. T3/T6 : Esprit +1. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
+| RP4 | Styr | Booster | Combattant | 6–8 / 1 / 0 / 14 | Arme → Action. T3/T6 : Défense +2. *On l’entend rire quand une rune de fureur mord sa peau.* |
+| RP5 | Runa | Booster | Combattant | 4–5 / 3 / 2 / 13 | Armure → Action. T1/T4 : Attaque +2. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
+| RP6 | Ulfr | Booster | Maraudeur | 4–7 / 2 / 2 / 12 | Maraudeur contre Prêtre. T2/T5 : Défense +1. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
+| VP1 | Balam | Base | Combattant | 5–7 / 2 / 1 / 14 | Familier → Action. T1/T4 : Défense +1. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
+| VP2 | Sak | Base | Prêtre | 3–5 / 2 / 2 / 13 | T2/T5 : Esprit +1. *Il rend chaque nom offert au cénote à la famille qui l’a perdu.* |
+| VP3 | Ixïm | Base | Mage | 3–5 / 1 / 3 / 12 | T3/T6 : Défense +2. *Il parle à la forêt par les graines qu’il sème au bord des portes.* |
+| VP4 | Kaan | Booster | Combattant | 4–7 / 3 / 0 / 13 | Familier → Action. T2/T5 : sur sa frappe, inflige 1 dégât direct supplémentaire à la cible si sa frappe physique inflige au moins 1 dégât. *Les racines du kapok se replient à son passage comme devant un ancien.* |
+| VP5 | Chaak | Booster | Prêtre | 3–4 / 2 / 3 / 12 | T1/T4 : sa première Théurgie qui soigne ce combat soigne 1 PV de plus (même cible). *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
+| VP6 | Ek | Booster | Mage | 4–6 / 2 / 1 / 13 | T3/T6 : Esprit +2. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
+
+### 2.4 Catalogue : 30 cartes de base et 12 cartes de booster
+
+**Syntaxe.** L’effet vise le porteur ou l’adversaire du duel selon le texte ; « votre personnage » = votre combattant. Un « allié hors combat » est choisi à l’engagement, vivant et redressé ou incliné. « Attacher » sans autre cible désigne votre combattant ; « persistant » est permanent jusqu’à remplacement, retrait ou mort. « Après les coups » = à la clôture du combat avant les morts. Les modificateurs temporaires s’additionnent ; « première » se consomme au premier événement correspondant, non pour les suivants. Restriction non précisée pour une Action ou un Objet = toutes les classes de la faction (ou toutes pour une neutre). Puissance magique indiquée avant réduction.
+
+| ID | Neutres de base (6) | Type | Effet |
+| --- | --- | --- | --- |
+| N01 | Heurt | Action | Attaque +2. |
+| N02 | Parade | Action | Défense +2. |
+| N03 | Sang-froid | Action | Esprit +2. |
+| N04 | Baume gris | Objet consommable | Après les coups, votre personnage se soigne de 3 PV. |
+| N05 | Dénouer | Action | Choisissez un Objet ou Familier visible attaché au combattant adverse lors de l’engagement ; défaussez-le s’il est encore attaché. |
+| N06 | Contrepas | Action | En défense : Défense +1 et Attaque +1. À l’initiative : Attaque +1. |
+
+| ID | Ophir | Accès · type | Effet |
+| --- | --- | --- | --- |
+| B01 | Sceau vif | Base · Sortilège | Inflige 5 dégâts magiques à l’adversaire du duel. |
+| B02 | Folio brisé | Base · Sortilège | Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement. |
+| B03 | Encre froide | Base · Sortilège | Inflige 3 dégâts magiques à l’adversaire du duel puis lui donne Attaque −1. |
+| B04 | Aegide | Base · Sortilège | Votre personnage gagne Défense +2. |
+| B05 | Clair-signe | Base · Sortilège | Votre personnage gagne Esprit +2. |
+| B06 | Monocle | Base · Objet Bijou | Persistant, immédiat : Esprit +1. |
+| B07 | Pluie d’encre | Base · Sortilège Zone · Unique | Inflige 3 dégâts magiques à chaque adversaire vivant, y compris hors combat. |
+| B08 | Compas d’or | Base · Action | Si le personnage adverse a Esprit 2 ou plus à la résolution, Attaque +3 ; sinon Attaque +1. |
+| B09 | Glyphe pâle | Booster courant · Sortilège | Esprit adverse −1 ; votre personnage gagne Esprit +1. |
+| B10 | Biffure | Booster courant · Action | L’Attaque adverse baisse de 2 si le combattant adverse porte un Objet ou un Familier à la résolution ; sinon de 1. |
+| B11 | Page d’aube | Booster rare · Sortilège · Unique | Si vous êtes à l’initiative, 5 dégâts magiques à l’adversaire du duel ; sinon 3 et Défense +1 pour votre personnage. |
+| B12 | Lentille d’Ophir | Booster rare · Objet Bijou · Unique | Persistant après les coups : Défense +1 et, si son porteur est en défense, Esprit +1. |
+
+| ID | Skald | Accès · type | Effet |
+| --- | --- | --- | --- |
+| R01 | Hache de scorie | Base · Objet Arme | Persistant après les coups : Attaque +2. |
+| R02 | Broigne | Base · Objet Armure · Combattant | Persistant après les coups : Défense +1. À sa pose, immédiatement : Esprit +1 ce combat (indépendant de l’armure). |
+| R03 | Marteau noir | Base · Objet Arme · Combattant | Persistant après les coups : Attaque +1, Défense +1. |
+| R04 | Furie | Base · Action | À l’initiative : Attaque +3, Défense −1. En défense : Attaque +1. |
+| R05 | Retour du fer | Base · Action | En défense : Attaque +2 et Défense +1. À l’initiative : Défense +1. |
+| R06 | Plume de corbeau | Base · Objet Bijou | Persistant, immédiat : Esprit +1. |
+| R07 | Entaille | Base · Action | Attaque +1 ; après les coups, si votre frappe a infligé au moins 3 dégâts physiques, infligez 1 dégât direct à l’adversaire du duel. |
+| R08 | Nœud de guerre | Base · Action | Défense +2 si votre personnage ne porte pas d’Armure à la résolution, sinon Esprit +2. |
+| R09 | Crochet de forge | Booster courant · Objet Arme | Persistant après les coups : Attaque +1 ; pendant les combats où le porteur est à l’initiative, Défense +1. |
+| R10 | Chant de braise | Booster courant · Action | Esprit +2 ; Défense −1 ce combat si votre personnage est à l’initiative. |
+| R11 | Pas du fjord | Booster rare · Action · Unique | Attaque +2 si votre personnage porte une Arme à la résolution, même non encore activée ; sinon Défense +2. Après les coups, se soigne de 1 PV. |
+| R12 | Heaume runique | Booster rare · Objet Armure · Unique | Persistant après les coups : Esprit +2, pas de Défense. |
+
+| ID | Xibalba | Accès · type | Effet |
+| --- | --- | --- | --- |
+| V01 | Coati gardien | Base · Familier | Persistant après les coups : Défense +1. |
+| V02 | Hibou du seuil | Base · Familier | Persistant après les coups : Esprit +1. |
+| V03 | Eau du cénote | Base · Théurgie | Après les coups, soigne de 3 PV votre personnage ou un allié hors combat, désigné à l’engagement. |
+| V04 | Voix d’obsidienne | Base · Théurgie | Inflige 3 dégâts magiques à l’adversaire du duel. |
+| V05 | Sève sacrée | Base · Sortilège | Inflige 4 dégâts magiques à l’adversaire du duel puis ce dernier perd 1 Défense. |
+| V06 | Peau de kapok | Base · Sortilège | Défense +2 ; après les coups, votre personnage se soigne de 1 PV. |
+| V07 | Lianes | Base · Action | Attaque +1 ; inflige 1 dégât direct à un adversaire hors combat, choisi à l’engagement. Sans adversaire hors combat vivant, ce second effet est ignoré ; la carte reste jouable. |
+| V08 | Vœu de jade | Base · Action | Défense +1 ; après les coups, votre personnage se soigne de 2 PV s’il porte toujours un Familier. |
+| V09 | Souffle du dieu | Booster courant · Théurgie | L’adversaire du duel gagne Attaque −1 ; votre personnage Esprit +1. |
+| V10 | Lichen parlant | Booster courant · Sortilège | Inflige 3 dégâts magiques à l’adversaire du duel ; s’il est le seul adversaire vivant, inflige 4 à la place. |
+| V11 | Serpent-plume | Booster rare · Familier · Unique | Persistant après les coups : au début des combats suivants où le porteur est en défense, il gagne Défense +1 et se soigne de 1 PV. |
+| V12 | Veille du jaguar | Booster rare · Action · Unique | Attaque +1 à l’initiative ou Défense +1 en défense ; après les coups, soigne de 2 PV un allié hors combat choisi à l’engagement. L’effet de soin est ignoré s’il n’y en a pas ; la carte reste jouable. |
+
+**Starters FACTION** : chacun utilise les trois personnages BP1–BP3, RP1–RP3 ou VP1–VP3 de sa faction et **2 exemplaires par ID** ci-dessous (10 IDs × 2 = 20). Tous possèdent aussi les cartes de base absentes de ces listes et peuvent les échanger dans leurs propres decks.
+
+| Starter | 6 IDs affiliés | 4 IDs neutres |
+| --- | --- | --- |
+| Ophir | B01, B02, B03, B04, B05, B08 | N01, N02, N04, N05 |
+| Skald | R01, R02, R03, R04, R05, R06 | N01, N03, N04, N05 |
+| Xibalba | V01, V03, V04, V05, V06, V07 | N01, N02, N04, N05 |
+
+**Hypothèses d’équilibrage.** Total de PV des trois trios de base : bleu 37, rouge 41, vert 39. Référence : un jet physique moyen 6 contre Défense 2 fait 4 ; deux B01 contre Esprit 1 font 8, contre Esprit 3 ils font 4, mais remplacent la frappe et consomment deux cartes. Ces écarts rendent l’appariement et N03 importants. Rouge ne cumule pas plusieurs armes et les bonus majeurs attendent la clôture. Vert a du soin et du ciblage de ligne, mais pas de dégâts Zone répétables ni de résurrection. Risques à vérifier : double B01 contre le rouge, couverture V03/Théurgie enchaînée, valeur d’un équipement défensif permanent et fatigue des decks qui enchaînent. Avec 20 cartes, un deck jouant deux cartes par tour sans défausse est marqué en fatigue à T9 ; à une carte par tour, T17. Avant ouverture : tester les trois face-à-face aller/retour d’initiative, les miroirs et les remplacements par ultra rares ; compter victoire par initiative, par faction, combats sans carte légale, fatigue, et durée. Viser au départ des taux 45–55 % par matchup de starters sur un échantillon suffisant avant de conclure. Pas de promesse d’équilibrage sans playtests.
+
+### 2.5 Boosters : exactement une carte
+
+| Tirage sur 10 000 | Probabilité par ouverture | Lot |
+| --- | ---: | --- |
+| 0–7 949 | 79,50 % | Carte non-personnage courante parmi B09/B10, R09/R10, V09/V10. |
+| 7 950–9 949 | 20,00 % | Carte non-personnage rare parmi B11/B12, R11/R12, V11/V12. |
+| 9 950–9 999 | **0,50 %** | **Un personnage ultra rare** parmi les neuf BP4–6, RP4–6, VP4–6. |
+
+**Interprétation proposée :** 0,5 % pour obtenir *un* personnage ultra rare, toutes factions confondues, pas 0,5 % pour chacun (ce qui ferait 4,5 % pour en obtenir un). Après le tirage de catégorie, choisir uniformément dans ses IDs non complets s’il en reste : un ultra est obtenu une seule fois avant d’épuiser son lot, une autre carte jusqu’à sa limite en deck (3 ou 1 si Unique). Lot complet : tirer uniformément dans ce lot, ajouter une copie de collection excédentaire sans augmenter la limite de deck ; aucun reclassement du tirage, pas de craft de personnages ni de garantie cachée. Chaque ouverture donne toujours **une carte**. Tous les boosters bêta sont généraux et n’offrent pas les cartes de base.
+
+**Ce que ce taux implique :** en moyenne 200 ouvertures pour le premier personnage ; à 200 ouvertures, environ 63,3 % de chances d’en avoir au moins un, et médiane de 139 ouvertures. Si l’absence de doublons de personnages avant complétion est retenue, moyenne de 1 800 ouvertures pour les neuf. La cadence est indépendante du taux.
+
+**Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, donne 5 pièces ; un booster coûte 20 pièces. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
+
+### 2.6 Jeu en ligne : privé, « Combat », classement
+
+- **Joueur.** Connexion Supabase Auth, profil avec pseudo public, collection, decks et historique. À la première création du profil, livraison du lot de base exactement une fois. Aucune donnée d’identification n’apparaît au classement.
+- **Partie privée.** Créer un salon et copier un code ; un ami rejoint avec le code, chacun choisit et valide son deck. Démarrage à deux prêts ; un code pointe vers un seul salon actif et expire s’il n’est pas utilisé. La partie utilise exactement les mêmes règles de combat que la file.
+- **Bouton « Combat ».** Entrer en file avec un deck valide, avec annulation tant que non apparié. Deux joueurs distincts compatibles suffisent : appariement du plus ancien avec le prochain disponible, sans MMR ni attente d’un troisième joueur. Le serveur crée un seul match et verrouille les deux listes pour ce match, pas le deck d’édition du joueur.
+- **Partie à distance.** Site FACTION sur Vercel ; état durable et événements de synchronisation sur Supabase. Le serveur fait autorité pour légalité, mélange, jets et résultat. Les clients n’obtiennent que leur propre main, leurs propres choix verrouillés, les informations publiques et le journal révélé. Un rafraîchissement restaure cet état ; les délais serveur continuent. Proposition : 45 s pour choisir la paire (première paire légale selon ordre de la ligne à défaut), 45 s pour engager (passe), 20 s pour défausser (garde la main), puis forfait après trois phases expirées consécutives pour un joueur ; choix validé remet son compteur à zéro. Un n° de tour et de phase empêchent une commande rejouée ou tardive de changer le résultat. Aucun combat ne vit uniquement dans un processus web en mémoire.
+- **Leaderboard.** Toutes les victoires comptent, y compris les parties privées et les forfaits après démarrage. Tri par victoires ; ex æquo partagent le rang. Nuls et défaites ne donnent aucune victoire. Un résultat final ne peut incrémenter le total qu’une fois.
+- **À faire après validation du document.** Implémentation du moteur indépendant puis jeux de test, persistance et authentification, lobby/queue/classement, enfin mise en ligne. Projet Supabase à créer quand l’utilisateur se sera connecté dans Chrome sur la VM ; aucun projet, déploiement ou compte n’a été créé pendant cette étude.
+
+### 2.7 Brief des artworks IA
+
+**Générateur.** Utiliser le même générateur d’images que pour les vidéos Ismatech, comme demandé, après identification/confirmation du workflow. Ne pas prétendre l’avoir utilisé à ce stade. Générer uniquement l’illustration, pas les textes, chiffres, icônes ou bordures ; la maquette FACTION est une couche UI séparée, avec un picto et un libellé par faction et type (pas seulement la couleur). En portrait, les stats, le type et l’Ordre restent lisibles à taille de jeu. Pas de badge de niveau.
+
+```text
+Carte de fantasy originale pour FACTION, illustration verticale 4:5 seule.
+[NOM, rôle, silhouette, âge apparent, tenue et matériaux originaux].
+[GESTE unique / OBJET lisible / EFFET magique], cadrage [plan américain ou objet isolé].
+Illustration 2D dessinée, contours nets, ombres peintes en aplats, volumes stylisés,
+visage lisible, accessoires exagérés, une grande silhouette et un point focal.
+[PALETTE DE FACTION] sur décor [LIEU] désaturé, masses simples derrière le sujet.
+Zone de respiration en haut et en bas pour la maquette séparée, sans sacrifier mains et visage.
+Pas de texte, logo, bordure de carte, signature, personnage existant, ni imitation de planche.
+```
+
+- **Ophir, Ilyr** : bleu pétrole et cyan, silhouette à col haut, grimoire animé par un glyphe triangulaire ; étagères courbes perdues dans la brume de la Tour.
+- **Skald, Brynja** : vermillon, cuivre noirci et laine sombre, bouclier rond à bord martelé, corbeau sur un fjord volcanique ; armement et ornements originaux.
+- **Xibalba, Balam** : verts froids, jade et obsidienne, masque stylisé de jaguar et cordons tressés ; végétation en contre-jour autour d’un cénote.
+- **QA** : le rôle et l’objet clé se comprennent à 120 px de large ; silhouettes distinctes dans une planche de trois, bord de cadrage propre, aucune ressemblance reconnaissable avec un scan. Conserver une fiche couleur et une version de prompt par personnage. Les scans Feerik ci-dessous sont des références internes locales, jamais des assets, des pièces jointes publiques ou des entrées du générateur.
+
+### 2.8 Décisions ouvertes avant production
+
+1. **Feu vert combat** : garder 20 cartes fixes pour la bêta ou élargir après le premier test de fatigue ? Valider le plafonnement T30 et les délais via une soirée test.
+2. **Économie** : surveiller l’inflation et les victoires arrangées en bêta ; toutes les parties continuent à compter. Confirmer le traitement des doublons, sans changer le taux personnage.
+3. **Accès Supabase** : [connexion au tableau de bord](https://supabase.com/dashboard/sign-in). Le lien public du site FACTION viendra après création du projet et déploiement.
+4. **Production** : valider la palette, puis confirmer le générateur du workflow Ismatech. Se connecter à Supabase dans Chrome avant toute création de projet.
+
+### Note de recherche : scans locaux, ne pas publier
+
+Les fichiers ci-dessous sont enregistrés sous `docs/research/refs/` sur la machine de travail pour comparer les cartes et leurs maquettes. Droits des ayants droit d’Eredan ; ne pas les ajouter à Git, les intégrer à la génération ni les inclure dans un déploiement (y compris un upload Vercel du répertoire de travail).
+
+| Fichier local | Scan source Feerik |
+| --- | --- |
+| `eredan-pilkim.png` | [Pilkim v1](https://static.eredan.com/cards/web_big/fr/ZEOvG2pk.png) |
+| `eredan-moira.png` | [Moîra v2](https://static.eredan.com/cards/web_big/fr/21COi6Ra.png) |
+| `eredan-iro.png` | [Iro v4](https://static.eredan.com/cards/web_big/fr/cs19A84r.png) |
+| `eredan-wakizashi.png` | [Wakizashi](https://static.eredan.com/cards/web_big/fr/62J7qYCU.png) |
+| `eredan-parlesprit.png` | [Parlesprit v4](https://static.eredan.com/cards/web_big/fr/PKASEq3c.png) |
+| `eredan-bouclier-totemique.png` | [Bouclier Totémique](https://static.eredan.com/cards/web_big/fr/Pt22Yoib.png) |
