@@ -274,7 +274,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .duel-plate { position: absolute; z-index: 3; display: flex; align-items: center; left: 1.5%; gap: .55rem; padding: .2rem .62rem .2rem .2rem;
   border: 1px solid #e6b966; border-radius: .36rem 1.4rem 1.4rem .36rem; background: linear-gradient(#2e281f,#14110e); font: 700 1rem Georgia,serif; }
 .duel-plate-enemy { top: 1%; }
-.duel-plate-own { left: 49%; bottom: 2%; }
+.duel-plate-own { bottom: 2%; }
 .duel-plate img { width: 2.5rem; height: 1.65rem; object-fit: cover; object-position: 50% 24%; border-radius: .2rem; }
 .duel-plate span { padding-left: .43rem; border-left: 1px solid #ac894c; }
 .arena-rail { position: absolute; inset: 43% 0 auto; z-index: 3; height: 2px; background: #e8c177; box-shadow: 0 1px 5px #3c250d; }
@@ -296,17 +296,22 @@ body:has(.hub-screen) { background: #291b2d; }
   background: #1e160fec; font: .75rem system-ui,sans-serif; }
 .arena-canvas .arena-actions .toolbar { align-items: center; margin: 0; gap: .2rem .3rem; }
 .arena-actions button { min-height: 1.75rem; padding: .15rem .48rem; font-size: .82rem; }
-.arena-canvas .hand { position: absolute; left: 1.5%; bottom: .4rem; width: 45%; height: 24dvh; gap: .34rem; z-index: 5; }
-.hand-slot { flex: 0 1 min(9.4vw, 8.9rem); }
-.hand-slot:hover { transform: translateY(-.25rem); }
+.arena-canvas .hand { position: absolute; left: 42%; bottom: 1rem; width: 46%; height: clamp(5rem,14dvh,7rem);
+  transform: translateX(-50%); z-index: 5; pointer-events: none; }
+.hand-slot { flex: 0 1 clamp(3.6rem,9.4dvh,5.1rem); pointer-events: auto; }
+.hand-slot + .hand-slot { margin-left: -.48rem; }
+.hand-slot[data-previewed] { z-index: 3; }
 .hand-slot[data-unplayable] .card { filter: saturate(.22) brightness(.68); }
-.hand-slot .card { height: 100%; border-width: 3px; }
-.hand-slot .card-name { font-size: clamp(.51rem, .93vw, .86rem); min-height: 1.55rem; padding: .12rem .86rem; line-height: 1.04; overflow-wrap: anywhere; }
-.hand-slot .card-crest { width: .84rem; left: .13rem; top: .22rem; }
-.hand-slot .card-name .gem { right: .2rem; width: .35rem; height: .35rem; }
-.hand-slot .card-picture .art { height: clamp(1.65rem, 8dvh, 5.35rem); object-fit: cover; }
-.hand-slot .card-kind { font-size: clamp(.48rem, .78vw, .73rem); padding: .04rem .15rem; }
-.hand-slot .scene-card .card-body { font-size: clamp(.46rem, .70vw, .66rem); line-height: 1.13; margin: .14rem; padding: .18rem .2rem; overflow: hidden; }
+.hand-slot .card { height: 100%; border-width: 2px; pointer-events: none;
+  transform: translateY(calc(var(--spread) * var(--spread) * 1.7px)) rotate(calc(var(--spread) * 4deg));
+  transform-origin: center 85%; transition: transform .2s ease-out; }
+.hand-slot[data-previewed] .card { transform: translateY(-.65rem) scale(1.12); }
+.hand-slot .card-picture { min-height: 0; flex: 1; }
+.hand-slot .card-name { font-size: clamp(.52rem,1.3dvh,.66rem); min-height: 1.42rem; padding: .12rem .37rem .12rem .67rem; line-height: 1.06; overflow-wrap: anywhere; }
+.hand-slot .card-crest { width: .55rem; left: .09rem; top: .24rem; }
+.hand-slot .card-picture .art { min-height: 0; flex: 1; object-fit: cover; }
+.hand-slot .card-kind { font-size: clamp(.49rem,1.2dvh,.62rem); padding: .08rem .2rem; }
+.hand-slot .card-name .gem, .hand .hand-slot .scene-card .card-body { display: none; }
 .hand-preview, .arena-detail { position: absolute; inset: 8% 53% calc(57% + 2rem) var(--duel-side); z-index: 7;
   width: auto; max-width: 13.6rem; pointer-events: none; }
 .hand-preview .card, .arena-detail .card { max-height: 100%; }

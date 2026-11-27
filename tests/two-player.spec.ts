@@ -96,7 +96,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(page.getByRole("heading", { name: "Cartes du duel" })).toBeVisible();
     await expect(page.locator(".hand .card")).toHaveCount(5);
     await expect(page.locator(".hand .card-kind").first()).toBeVisible();
-    await expect(page.locator(".hand .card-body").first()).toBeVisible();
+    await expect(page.locator(".hand .card-name").first()).toBeVisible();
     const slots = page.locator(".hand-slot");
     expect(await slots.evaluateAll(elements => elements.every(element =>
       element.hasAttribute("data-unplayable") === !element.querySelector(".hand-pick")))).toBe(true);
@@ -104,13 +104,27 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
       for (const size of [viewport, { width: 1920, height: 1080 }]) {
         await page.setViewportSize(size);
-        await slots.first().hover();
-        await expect(preview.locator(".card-name")).toHaveText(await slots.first().locator(".card-name").innerText());
-        await expect(preview.locator(".card-body")).toHaveText(await slots.first().locator(".card-body").innerText());
-        const positions = await slots.evaluateAll(elements => elements.map(element => (element as HTMLElement).offsetTop));
-        expect(new Set(positions).size).toBe(1);
-        const hoveredHandCard = (await slots.first().boundingBox())!;
-        expect(hoveredHandCard.y).toBeLessThan((await slots.nth(1).boundingBox())!.y);
+        await page.mouse.move(0, 0);
+        await expect(preview).toBeHidden();
+        const miniCards = page.locator(".hand-slot > .card");
+        await miniCards.evaluateAll(cards => Promise.allSettled(cards.flatMap(card => card.getAnimations().map(animation => animation.finished))));
+        const [left, center, right] = await Promise.all([miniCards.first(), miniCards.nth(2), miniCards.last()].map(card => card.boundingBox()));
+        expect(left!.y).toBeGreaterThan(center!.y);
+        expect(right!.y).toBeGreaterThan(center!.y);
+        expect((await miniCards.nth(1).boundingBox())!.x).toBeLessThan(left!.x + left!.width);
+        expect(center!.width).toBeLessThan(85);
+        expect(left!.y + left!.height).toBeLessThan(size.height);
+        expect(right!.y + right!.height).toBeLessThan(size.height);
+        if (evidence) {
+          await miniCards.locator(".art").evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+          await page.screenshot({ path: `${evidence}-rest-${size.height}p.png` });
+        }
+        await slots.nth(2).hover();
+        await expect(preview.locator(".card-name")).toHaveText(await miniCards.nth(2).locator(".card-name").innerText());
+        await expect(preview.locator(".card-body")).toHaveText(await miniCards.nth(2).locator(".card-body").textContent() ?? "");
+        await expect(preview.locator(".card-body")).toBeVisible();
+        await expect.poll(async () => (await miniCards.nth(2).boundingBox())!.y).toBeLessThan(center!.y);
+        const hoveredHandCard = (await miniCards.nth(2).boundingBox())!;
         const handBox = await page.locator(".hand").boundingBox();
         const portraitBox = await page.locator(".duel-champions").boundingBox();
         const rosterBox = await page.locator(".own-roster").boundingBox();
@@ -147,13 +161,16 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
           expect(box.y).toBeGreaterThanOrEqual(actionsBox!.y);
           expect(box.y + box.height).toBeLessThanOrEqual(actionsBox!.y + actionsBox!.height);
         }
-        expect(handBox!.x + handBox!.width).toBeLessThan(portraitBox!.x);
+        const plate = (await page.locator(".duel-plate-own").boundingBox())!;
+        expect(left!.x).toBeGreaterThan(plate.x + plate.width);
+        expect(right!.x + right!.width).toBeLessThan((await page.locator(".duelist-order").last().boundingBox())!.x);
         expect(previewBox!.x).toBeGreaterThan(rosterBox!.x + rosterBox!.width);
         expect(previewBox!.x).toBeGreaterThan(enemyRosterBox!.x + enemyRosterBox!.width);
         expect(previewBox!.y + previewBox!.height).toBeLessThan(actionsBox!.y);
         expect(previewBox!.y + previewBox!.height).toBeLessThan((await page.locator(".rail-cards").boundingBox())!.y);
         expect(previewBox!.x + previewBox!.width).toBeLessThan(portraitBox!.x);
         expect(previewBox!.y + previewBox!.height).toBeLessThan(handBox!.y);
+        expect(previewBox!.width).toBeGreaterThan(hoveredHandCard.width * 1.5);
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
         if (evidence) {
           await preview.locator(".art").evaluate((img: HTMLImageElement) => img.decode());

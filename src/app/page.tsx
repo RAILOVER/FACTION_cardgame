@@ -132,7 +132,8 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
-  const preview = g.hand[hoveredCard ?? focusedCard ?? pickedCard ?? -1];
+  const previewIndex = hoveredCard ?? focusedCard ?? pickedCard ?? -1;
+  const preview = g.hand[previewIndex];
   const ownDuelist = g.pair?.[side] ?? own;
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
@@ -196,6 +197,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
         const unplayable = g.phase === "play" && !g.locked ? !selected && !eligible :
           g.phase === "pair" && ownDuelist !== undefined && !canUse(heroes[g.players[side].line[ownDuelist].id], cards[id]);
         return <div key={i} className="hand-slot" data-selected={selected} data-unplayable={unplayable || undefined}
+          data-previewed={(i === previewIndex && !detail) || undefined} style={{ "--spread": i - (g.hand.length - 1) / 2 } as CSSProperties}
           tabIndex={available ? undefined : 0} onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
           <CardFace id={id} eager />
