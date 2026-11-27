@@ -38,6 +38,10 @@ test("chaque carte a un brief de production cadré et un casting issu du catalog
     if (brief.pair) assert.equal(byId.get(brief.pair)?.pair, brief.id);
   }
   assert.deepEqual(byId.get("B23")?.cast, ["BP7", "BP8"]);
+  for (const [id, cast] of Object.entries({ N02: ["RP1", "BP2"], N09: ["BP3", "RP6", "VP2"],
+    N11: ["BP2", "RP5"], R02: ["RP5"], R16: ["RP1"], V05: ["VP3", "RP3"] })) {
+    assert.deepEqual(byId.get(id)?.cast, cast);
+  }
   assert.equal(byId.get("B23")?.tone, "drôle");
 });
 

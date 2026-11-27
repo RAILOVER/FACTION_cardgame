@@ -158,14 +158,14 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 | RP4 | Styr | Booster | Nordique + Esprit | Combattant | 5–7 / 1 / 0 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 3 et 6 : gagne 2 en Défense. *On l’entend rire quand une rune de fureur mord sa peau.* |
 | RP5 | Runa | Booster | Humain + Nordique | Combattant + Prêtre | 4–5 / 3 / 2 / 13 | Peut jouer une Action en Enchaînement après une Armure. Tours 1 et 4 : gagne 2 en Attaque. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
 | RP6 | Ulfr | Booster | Nordique + Esprit | Maraudeur | 4–6 / 2 / 2 / 12 | Gagne 1 en Attaque au début du combat contre un Prêtre. Tours 2 et 5 : gagne 1 en Défense. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
-| VP1 | Balam | Base | Humain + Jaguar | Combattant + Maraudeur | 5–7 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 1 et 4 : gagne 1 en Défense. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
+| VP1 | Balam | Base | Humain + Jaguar | Combattant + Maraudeur | 4–7 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 1 et 4 : gagne 1 en Défense. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
 | VP2 | Sak | Base | Humain | Prêtre | 3–5 / 2 / 2 / 13 | Tours 2 et 5 : gagne 1 en Esprit. *Il rend chaque nom offert au cénote à la famille qui l’a perdu.* |
 | VP3 | Ixïm | Base | Sylvain | Mage | 4–5 / 1 / 3 / 12 | Tours 3 et 6 : gagne 2 en Défense. *Il parle à la forêt par les graines qu’il sème au bord des portes.* |
-| VP4 | Kaan | Booster | Jaguar + Serpentin | Combattant | 4–7 / 3 / 0 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible. *Les racines du kapok se replient à son passage comme devant un ancien.* |
+| VP4 | Kaan | Booster | Jaguar + Serpentin | Combattant | 5–7 / 3 / 0 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible. *Les racines du kapok se replient à son passage comme devant un ancien.* |
 | VP5 | Chaak | Booster | Serpentin + Esprit | Prêtre | 3–4 / 2 / 3 / 12 | Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible. *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
 | VP6 | Ek | Booster | Serpentin | Mage + Prêtre | 4–6 / 2 / 1 / 13 | Tours 3 et 6 : gagne 2 en Esprit. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
-| VP7 | Miloudi | Booster | Humain + Sylvain | Maraudeur + Prêtre | 4–5 / 2 / 2 / 12 | Tours 2 et 5 : l’adversaire du duel perd 1 en Attaque. |
-| VP8 | Arbre Zouza | Booster | Sylvain | Combattant + Prêtre | 4–5 / 2 / 1 / 14 | Tours 3 et 6 : regagne 1 PV après les coups. |
+| VP7 | Miloudi | Booster | Humain + Sylvain | Maraudeur + Prêtre | 4–5 / 2 / 2 / 10 | Tours 2 et 5 : l’adversaire du duel perd 1 en Attaque. |
+| VP8 | Arbre Zouza | Booster | Sylvain | Combattant + Prêtre | 4–5 / 1 / 1 / 10 | Tours 3 et 6 : regagne 1 PV après les coups. |
 
 ### 2.4 Catalogue : 106 cartes de pioche
 
@@ -336,22 +336,22 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 | Faction | Starter contre les deux autres starters | Variante contre les cinq autres listes de référence |
 | --- | ---: | ---: |
-| Ophir | 49,8 % | Garde de l’archive : 50,0 % |
-| Skald | 45,8 % | Raideurs du fjord : 46,5 % |
-| Xibalba | 54,3 % | Portée des jaguars : 48,4 % |
+| Ophir | 53,6 % | Garde de l’archive : 49,0 % |
+| Skald | 50,5 % | Raideurs du fjord : 47,8 % |
+| Xibalba | 45,9 % | Portée des jaguars : 55,8 % |
 
-Les trois variantes historiques sont dans la cible. Les starters sont dans la cible agrégée, mais Skald contre Xibalba tombe à 43,7 % ; Ophir donne 52,0 % face à Skald et 47,7 % face à Xibalba.
+Les starters sont dans la cible agrégée. Skald obtient 53,0 % face à Xibalba ; Ophir obtient 52,0 % face à Skald et 55,2 % face à Xibalba. La Portée des jaguars dépasse la cible de 0,8 point.
 
 | Trio mixte base / booster | Contre les six listes de référence | Contre l’ensemble des onze adversaires |
 | --- | ---: | ---: |
-| Frères de la Tour (Chudus, Chadus, Miren ; Brutal Mog) | 52,6 % | 46,2 % |
-| Équipage de Runa (Hald, Runa, Yrsa) | 53,5 % | 61,1 % |
-| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 44,3 % | 35,3 % |
-| Rien à signaler (Chudus, Chadus, Miren ; Nothing ever happens) | 47,8 % | 38,6 % |
-| Les Dormeurs (Miloudi, Ixïm, Balam) | 68,6 % | 64,8 % |
-| La Sève (Arbre Zouza, Ixïm, Balam) | 77,4 % | 78,1 % |
+| Frères de la Tour (Chudus, Chadus, Miren ; Brutal Mog) | 54,0 % | 50,0 % |
+| Équipage de Runa (Hald, Runa, Yrsa) | 56,3 % | 63,8 % |
+| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 52,1 % | 50,4 % |
+| Rien à signaler (Chudus, Chadus, Miren ; Nothing ever happens) | 48,0 % | 43,2 % |
+| Les Dormeurs (Miloudi, Ixïm, Balam) | 53,7 % | 51,6 % |
+| La Sève (Arbre Zouza, Ixïm, Balam) | 50,1 % | 48,6 % |
 
-Les Dormeurs et La Sève utilisent N17 et V23 ; leur rendement varie fortement avec la composition du trio et les cartes choisies. Ces deux listes de simulation ne sont pas distribuées aux joueurs et restent à équilibrer. Les Veilleurs du seuil sont aussi sous la cible. À confirmer entre humains avant de généraliser l’équilibre à toutes les listes.
+Les Dormeurs et La Sève utilisent N17 et V23 ; ces deux listes de simulation ne sont pas distribuées. Malgré leurs moyennes dans la cible, les confrontations individuelles contre les références vont de 38,3 à 66,7 % pour Les Dormeurs, de 40,0 à 58,3 % pour La Sève et de 27,5 à 64,2 % pour les Veilleurs du seuil. Ces résultats de simulation restent à confirmer entre humains.
 
 ### 2.5 Boosters : exactement une carte
 

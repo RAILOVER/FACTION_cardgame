@@ -408,6 +408,7 @@ export function playerView(s: State, side: Side) {
   return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined,
     players: s.players.map(({ line, deck, hand, score }) => ({ line, handCount: hand.length, deckCount: deck.length, score })),
     hand: p.hand, locked: phase === "play" ? s.committed[side] !== null : phase === "discard" ? s.discarded[side] !== null : false,
+    commitments: s.committed.map(value => value !== null),
     first: options(s, side), second: Object.fromEntries(options(s, side).map(p => [p.index, options(s, side, p)])),
   };
 }

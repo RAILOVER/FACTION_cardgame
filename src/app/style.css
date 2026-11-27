@@ -145,9 +145,6 @@ body:has(.hub-screen) { background: #291b2d; }
 .lobby-actions { display: grid; justify-items: center; gap: .45rem; }
 .lobby-actions button { min-width: 10rem; border-color: #cc9a55; background: #211820; }
 .lobby-actions .combat-launch { min-width: 12rem; color: #fff2d2; background: linear-gradient(#782823,#3f1417); font-family: Georgia, serif; font-size: 1.17rem; }
-.combat-screen .masthead { padding-block: .65rem; }
-.combat-screen .faction-logo { width: min(190px, 38vw); }
-
 .card { background: linear-gradient(150deg, #322738, #161520 75%); color: #f2dfbb; border-color: var(--f); }
 .card-picture { display: flex; flex-direction: column; position: relative; background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--f) 35%, #252130), #151520); }
 .art[data-unavailable] { visibility: hidden; }
@@ -170,16 +167,12 @@ body:has(.hub-screen) { background: #291b2d; }
 .rarity-signature .gem { background: radial-gradient(#fff7b4,#f09166,#a04bd5); }
 .signature-label { color: #f0c978; font-weight: 700; }
 
-.duel-board { display: grid; grid-template-columns: minmax(260px, 1.35fr) minmax(165px, 1fr) minmax(130px, .72fr); gap: .65rem; align-items: start; }
 .duel-roster { min-width: 0; }
 .duel-roster .line { gap: .35rem; margin: .3rem 0 .65rem; }
 .duel-roster .art { aspect-ratio: 2 / 3; object-fit: contain; }
 .duel-roster .card-body, .duel-roster .card-kind { font-size: .7rem; }
 .duel-roster .card-body em { display: none; }
 .duel-roster .card-name { font-size: .82rem; }
-.duel-center { align-self: center; min-width: 0; }
-.duel-center .duel-timeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.duel-center .duel-timeline li { font-size: .73rem; }
 .duel-champions { display: grid; gap: .5rem; }
 .duel-hero { overflow: hidden; position: relative; border: 1px solid var(--f); border-radius: .48rem; background: #1f1b22; }
 .duel-hero .art { max-height: 16rem; object-fit: contain; border: 0; }
@@ -208,19 +201,189 @@ body:has(.hub-screen) { background: #291b2d; }
 @keyframes signature-slash { 0% { transform: translate(38vw,-32vh) rotate(-25deg); } 35%, 80% { transform: translate(0) rotate(0); } 100% { transform: translate(-16vw,13vh); } }
 @keyframes signature-silence { 0% { transform: scale(3); filter: blur(12px); } 22% { transform: scale(.85); filter: blur(0); } 100% { transform: scale(.4); } }
 @keyframes signature-guard { 0% { transform: rotateY(90deg) scale(.55); } 40%, 80% { transform: rotateY(0) scale(1); } }
-@media (max-width: 740px) {
-  .duel-board { grid-template-columns: minmax(0, 1fr) minmax(65px, .33fr); }
-  .duel-center { grid-row: 2; grid-column: 1 / -1; }
-  .duel-center .duel-timeline ol { grid-template-columns: repeat(auto-fit,minmax(95px,1fr)); }
-}
-@media (max-width: 400px) {
-  .duel-board { grid-template-columns: 1fr; }
-  .duel-champions { grid-row: 2; grid-template-columns: 1fr 1fr; }
-  .duel-center { grid-row: 3; }
-  .duel-hero .art { max-height: 8rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .signature-scene { animation-duration: 1.24s !important; animation-delay: var(--signature-delay) !important; animation-timing-function: steps(1, end); animation-name: signature-static; }
 }
 @keyframes signature-static { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }
+
+.hub-clouds { background: #291b2d url(/ui/hub_bg.webp) center / cover no-repeat; }
+.hub-clouds::before, .hub-clouds::after { inset: -13%; filter: none; opacity: .46; mix-blend-mode: screen;
+  background: url(/ui/clouds_layer.webp) center / cover no-repeat;
+  animation: part-clouds 1.35s ease-out both, painted-clouds 31s ease-in-out infinite alternate; --part: 24%; }
+.hub-clouds::after { opacity: .28; animation-delay: 0s, -12s; --part: -24%; }
+@keyframes part-clouds { from { transform: translateX(var(--part)) scale(1.18); opacity: .84; } to { transform: none; } }
+@keyframes painted-clouds { to { translate: 10% -4%; scale: 1.06; } }
+.hub-screen > .masthead .faction-logo { animation: arrival-logo 1.35s ease-out both; }
+@keyframes arrival-logo { from { opacity: 0; scale: .93; filter: blur(9px); } }
+.hub-screen > .hub-clouds { animation: arrival-clouds 1.35s ease-out both; }
+@keyframes arrival-clouds { from { scale: 1.24; filter: brightness(.55) blur(5px); } }
+.hub-screen .identity, .currency { position: fixed; z-index: 4; top: 1rem; display: flex; align-items: center; gap: .55rem;
+  background: linear-gradient(150deg,#261b15,#120e0de8); border: 1px solid #d7a752; border-radius: 2rem; padding: .23rem .78rem .23rem .27rem;
+  font: 700 1rem Georgia,serif; box-shadow: 0 .1rem .4rem #000c; color: #ffe7b7; }
+.hub-screen .identity { inset: 1rem auto auto 1rem; }
+.identity .avatar { width: 3.15rem; height: 3.15rem; object-fit: cover; object-position: 44% 20%; border-radius: 50%; border: 2px solid #e3b963; }
+.identity .subtle { font-size: .7rem; padding: .2rem; min-height: 0; }
+.currency { right: 1rem; min-width: 5.3rem; justify-content: center; font-size: 1.35rem; }
+.currency img { height: 2rem; width: auto; transform: rotate(25deg); }
+.landing-screen { width: 100%; min-height: 100dvh; padding: 0 1rem 1.4rem; justify-content: start; }
+.landing-screen .masthead { min-height: 0; padding: clamp(2.9rem,10dvh,8rem) 0 0; margin: 0; }
+.landing-screen .faction-logo { width: min(58vw, 47rem); }
+.landing-screen .lobby-panel { padding: .2rem 0 .65rem; margin: 0; }
+.landing-screen .lobby-panel h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.landing-screen .lobby-panel > label { max-width: 13rem; margin: 0 auto .45rem; font-size: .68rem; color: #fff0d0; text-shadow: 0 1px 4px #150b06; }
+.landing-screen .lobby-panel select { padding: .2rem .35rem; border-color: #a98453; background: #201611d9; font: .8rem Georgia,serif; }
+.lobby-actions button { min-height: 2rem; padding: .16rem .6rem; border: 1px solid #edbb63; box-shadow: 0 2px 5px #1d0b07c9; }
+.lobby-actions .combat-launch { min-width: 10rem; display: flex; gap: .45rem; align-items: center; justify-content: center; text-transform: uppercase;
+  background: radial-gradient(ellipse at top,#9c2b0c,#3b100a); font: bold 1.13rem Georgia,serif; }
+.combat-launch img { width: 1.65rem; height: 1.65rem; object-fit: contain; }
+.lobby-actions .private-launch { display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 8.55rem; font-family: Georgia,serif; }
+.private-launch svg { width: 1.04rem; height: 1.04rem; color: #f2bb59; }
+.hub-screen .main-menu { display: flex; justify-content: center; align-items: center; gap: clamp(.25rem,2vw,1.4rem); width: min(100%, 840px); }
+.hub-screen .main-menu button { width: clamp(4rem,10vw,7.3rem); aspect-ratio: 1.1; padding: .28rem; align-content: center;
+  border: 1px solid #e4b35a; border-radius: .55rem; background: linear-gradient(150deg,#261b16,#130e0ce8); }
+.hub-screen .main-menu img { width: 58%; height: auto; max-height: 3.5rem; object-fit: contain; }
+.hub-screen .main-menu button span { font: 1rem Georgia,serif; color: #ffebc8; }
+.landing-screen:has(.lobby-panel) .main-menu { margin: auto auto .6rem; padding-top: .85rem; }
+
+.combat-screen { width: 100%; margin: 0; padding: 0; }
+.arena-canvas { position: relative; isolation: isolate; height: 100dvh; overflow: clip;
+  background: linear-gradient(90deg,#17191355,#24160825), var(--field) center / cover no-repeat; color: #fff3d2; }
+.combat-screen > .error { position: fixed; z-index: 12; top: 0; left: 28%; right: 28%; margin: .25rem; }
+.arena-canvas .duel-roster { position: absolute; z-index: 2; left: 2.4%; width: min(48%, calc(58dvh * 1.3)); height: 33%; }
+.arena-canvas .enemy-roster { top: 8%; }
+.arena-canvas .own-roster { top: 47%; }
+.arena-canvas .line { max-width: none; height: 100%; margin: 0; gap: clamp(.35rem,1vw,1rem); }
+.fighter-item { min-width: 0; min-height: 0; height: 100%; width: 100%; }
+.arena-canvas .fighter { height: 100%; width: 100%; min-height: 0; display: block; }
+.arena-canvas .fighter > small { position: absolute; z-index: 1; bottom: 1rem; left: 0; right: 0; text-shadow: 0 1px 3px black; font-size: .65rem; }
+.arena-canvas .fighter > small + small { bottom: 1.8rem; }
+.arena-canvas .fighter .card { height: 100%; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
+.arena-canvas .fighter .card-picture { min-height: 0; flex: 1; }
+.arena-canvas .fighter .card-picture .art { height: calc(100% - 1.25rem); width: 100%; position: absolute; inset: 1.25rem 0 0; object-fit: cover; object-position: 50% 0; }
+.arena-canvas .fighter .card-name { position: absolute; inset: 0 0 auto; }
+.arena-canvas .fighter .card-crest { z-index: 1; }
+.arena-canvas .fighter .card-name { background: #1c130fe8; min-height: 1.25rem; padding: .13rem .95rem; font-size: clamp(.71rem,1.2vw,1.12rem); }
+.arena-canvas .fighter .card-kind { padding: .17rem .13rem; font-size: clamp(.43rem,.82vw,.76rem); text-align: center; }
+.arena-canvas .fighter .card-body { display: none; }
+.arena-canvas .fighter .card-picture .stats small { display: none; }
+.arena-canvas .fighter .card-picture .stats b { font-size: clamp(.58rem,1vw,.96rem); }
+.arena-canvas .fighter:hover { transform: translateY(-2px); }
+.arena-canvas .duel-champions { position: absolute; inset: 0 1.5% 6% 48%; grid-template-columns: 1fr; grid-template-rows: 45% 53%; gap: 2%; }
+.arena-canvas .duel-hero { background: none; border: 0; }
+.arena-canvas .duel-hero .duelist-cutout { width: 88%; height: 158%; max-height: none; margin: 0 auto; object-fit: contain; object-position: 50% 0;
+  filter: drop-shadow(0 2px 5px #0d0a08b0); }
+.arena-canvas .duel-gems { position: absolute; top: 12%; right: 1%; display: grid; padding: 0; gap: .28rem; background: none; }
+.duel-gems b { display: grid; place-items: center; min-width: 3.2rem; min-height: 2.45rem; padding: .23rem .43rem;
+  background: radial-gradient(at top,#67a0cb,#092344); border: 2px solid #e0ba66; border-radius: .5rem; text-shadow: 0 2px 3px #000; font: bold clamp(.87rem,1.65vw,1.52rem) Georgia,serif; }
+.duel-gems b:nth-child(2) { background: radial-gradient(at top,#a878d7,#27154e); }
+.duel-gems b:nth-child(4) { background: radial-gradient(at top,#d67868,#5d1715); }
+.duelist-order { position: absolute; left: 15%; right: 13%; bottom: 1%; padding: .35rem .3rem; margin: 0; text-align: center;
+  background: linear-gradient(90deg,transparent,#160e0de8 22% 78%,transparent); font: clamp(.67rem,1.14vw,1.1rem) Georgia,serif; }
+.duel-plate { position: absolute; z-index: 3; display: flex; align-items: center; left: 1.5%; gap: .55rem; padding: .2rem .62rem .2rem .2rem;
+  border: 1px solid #e6b966; border-radius: .36rem 1.4rem 1.4rem .36rem; background: linear-gradient(#2e281f,#14110e); font: 700 1rem Georgia,serif; }
+.duel-plate-enemy { top: 1%; }
+.duel-plate-own { bottom: 2%; }
+.duel-plate img { width: 2.5rem; height: 1.65rem; object-fit: cover; object-position: 50% 24%; border-radius: .2rem; }
+.duel-plate span { padding-left: .43rem; border-left: 1px solid #ac894c; }
+.arena-rail { position: absolute; inset: 43% 0 auto; z-index: 3; height: 2px; background: #e8c177; box-shadow: 0 1px 5px #3c250d; }
+.arena-rail h2, .arena-rail time, .next-turn, .initiative { position: absolute; top: 50%; transform: translateY(-50%);
+  padding: .3rem .55rem; background: #231910; border: 1px solid #efc679; border-radius: .5rem; text-shadow: 0 1px #000; }
+.arena-rail h2 { left: 1.5%; margin: 0; font-size: 1rem; }
+.initiative { left: 7.4%; font: bold .73rem Georgia,serif; }
+.arena-rail time { right: .6%; font-size: .74rem; }
+.arena-rail .next-turn { right: 4%; border-radius: 50%; min-width: 2.55rem; font-size: 1.34rem; }
+.rail-cards { position: absolute; left: 50%; top: 0; transform: translate(-50%,-50%); display: flex; gap: .35rem; }
+.rail-card { display: grid; place-items: center; width: 2.85rem; height: 3.66rem; overflow: hidden; background: #201611; border: 2px double #d8ad68; border-radius: .3rem; }
+.rail-card .art { height: 100%; object-fit: cover; border: 0; }
+.rail-back { font-size: 1.4rem; color: #ddaf60; background: repeating-linear-gradient(26deg,#372715 0 2px,#211711 2px 8px); opacity: .48; }
+.rail-back.is-committed { opacity: 1; box-shadow: 0 0 8px #d2903e; }
+.arena-actions { position: absolute; left: 2.4%; bottom: 15%; z-index: 5; max-width: 43%; }
+.arena-actions:empty { display: none; }
+.arena-actions h3, .arena-actions p, .arena-actions .toolbar p { display: inline-block; margin: .15rem .28rem; padding: .18rem .35rem; border-radius: .2rem;
+  background: #1e160fec; font: .75rem system-ui,sans-serif; }
+.arena-actions .toolbar { display: inline-flex; margin: .12rem; gap: .22rem; }
+.arena-actions button { min-height: 1.75rem; padding: .15rem .48rem; font-size: .82rem; }
+.arena-canvas .hand { position: absolute; left: 24%; bottom: -.12rem; width: 48%; height: 15.5%; padding: 0; margin: 0; border: 0; z-index: 5; }
+.arena-canvas .hand-slot { flex: 0 1 calc(13dvh * .72); }
+.arena-canvas .hand-slot .card { height: 100%; }
+.arena-canvas .hand-slot .card-picture { min-height: 0; flex: 1; position: relative; }
+.arena-canvas .hand-slot .card-picture .art { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+@media (hover:hover) { .arena-canvas .hand-slot:hover { transform: translateY(-22%) scale(1.35); z-index: 6; } }
+.arena-canvas .hand-slot .card-name { font-size: .56rem; min-height: 1.15rem; padding: .1rem .2rem; }
+.arena-canvas .hand-slot .card-name .gem, .arena-canvas .hand-slot .card-crest, .arena-canvas .hand-slot .card-kind,
+.arena-canvas .hand-slot .card-body { display: none; }
+.arena-detail { position: absolute; z-index: 8; left: 36%; top: 5%; width: min(12rem,27vw); pointer-events: none; }
+.arena-resign, .arena-canvas .log, .compact-resolution { position: absolute; z-index: 9; right: .7rem; bottom: .25rem; margin: 0; padding: 0; }
+.arena-resign { bottom: 1.9rem; }
+.arena-canvas .log summary, .compact-resolution summary, .arena-resign button { font-size: .73rem; line-height: 1.25; color: #ffe9b9; padding: .18rem .42rem; min-height: 0; border-radius: .23rem; background: #21170eea; }
+.arena-canvas .log ol { position: absolute; bottom: 100%; right: 0; width: min(27rem,84vw); max-height: 45vh; overflow: auto; padding: .7rem 1.7rem;
+  background: #21170ff7; border: 1px solid #e0b76b; }
+.compact-resolution { right: .7rem; bottom: 3.4rem; }
+.compact-resolution .duel-timeline { position: absolute; right: 0; bottom: 100%; width: min(40rem,88vw); max-height: 58dvh; overflow: auto; margin-bottom: .3rem; }
+.compact-resolution .duel-timeline ol { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); }
+.compact-resolution .duel-timeline .card-body { display: none; }
+.arena-canvas:has(.compact-resolution[open]) .arena-rail .next-turn { z-index: 1; }
+.arena-canvas .result { position: absolute; z-index: 10; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #281912f5; border-radius: .55rem; text-align: center; }
+
+.signature-scene { width: 100%; height: 100%; border: 0; border-radius: 0; isolation: isolate; pointer-events: auto;
+  background: #160f1d !important; animation: cinema-in 4.7s ease both; overflow: clip; }
+.signature-scene::before { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(90deg,#150c15b0,transparent 52%,#150c15b0), var(--signature-art) center / cover;
+  animation: cinema-art 4.7s ease-out both; }
+.signature-scene::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5; background: radial-gradient(ellipse at 58% 45%,transparent, #0d0717 70%); }
+.signature-hero { position: absolute; z-index: -1; left: 4%; bottom: -14%; width: min(45vw,37rem); height: 105%; object-fit: contain;
+  filter: drop-shadow(0 0 1.1rem var(--accent)); animation: cinema-hero .8s cubic-bezier(.14,.66,.2,1) both; }
+.signature-scene strong { width: 78%; padding: .28rem; color: #fff0c0; text-shadow: 0 3px #350b0b, 0 0 20px #f49b46; font-size: clamp(2rem,6.5vw,6rem); }
+.signature-scene .signature-effect { font-size: clamp(3rem,15vw,12rem); line-height: .85; animation-duration: 1.24s; animation-delay: 0s; }
+.signature-scene .signature-skip { position: absolute; bottom: 5%; right: 5%; font: 1rem Georgia,serif; animation: none; }
+.signature-puff .signature-effect { animation: cinema-puff 2.8s both; }
+.signature-shock .signature-effect { animation: cinema-shock 1.9s both; }
+.signature-shock::before { animation-name: cinema-shake; }
+.signature-slash .signature-effect { animation: cinema-slash 1.45s both; }
+.signature-night::after { background: #080f40; animation: cinema-night 3s forwards; }
+.signature-night .signature-effect { animation: cinema-night-glyph 2.4s both; }
+.signature-splash .signature-effect { animation: cinema-shock 1.5s both; color: #ffad37; text-shadow: 0 0 34px #f97d20; }
+@keyframes cinema-in { 0%,100% { opacity: 0; } 6%,91% { opacity: 1; } }
+@keyframes cinema-art { from { transform: scale(1.26); filter: brightness(2.1); } to { transform: scale(1.04); filter: brightness(.7); } }
+@keyframes cinema-hero { from { transform: translateX(-56%) scale(.9); opacity: 0; } }
+@keyframes cinema-puff { 0% { transform: scale(2.5); filter: blur(5px); } 48% { transform: scale(.1); opacity: .9; } 65%,100% { transform: scale(.9); opacity: 0; filter: blur(12px); } }
+@keyframes cinema-shock { 0% { transform: scale(.08); } 34% { transform: scale(1.42); } 100% { transform: scale(3); opacity: 0; } }
+@keyframes cinema-shake { 0% { transform: scale(1.3) translateX(-1%); } 10% { transform: scale(1.34) translate(2%,-1%); } 16% { transform: scale(1.27) translateX(-1.9%); } 25% { transform: scale(1.13) translateX(.5%); } to { transform: scale(1.04); } }
+@keyframes cinema-slash { from { transform: translate(45vw,-43vh) rotate(-45deg); } 38% { opacity: 1; } to { transform: translate(-48vw,32vh) rotate(-36deg); opacity: 0; } }
+@keyframes cinema-night { from { opacity: .15; } to { opacity: .73; } }
+@keyframes cinema-night-glyph { from { transform: translateY(30%); opacity: .15; } to { transform: translateY(-35%); opacity: .93; } }
+
+.booster-pack { width: 10.4rem; aspect-ratio: .57; border: 0; padding: 0; background: none; box-shadow: none; }
+.booster-pack::before { display: none; }
+.pack-half { position: absolute; inset: 0; background: url(/ui/booster.webp) center / contain no-repeat; }
+.pack-top { clip-path: polygon(0 0,100% 0,100% 40%,0 63%); }
+.pack-bottom { clip-path: polygon(0 63%,100% 40%,100% 100%,0 100%); }
+.booster-pack.opened { animation: pack-rattle .36s both; }
+.opened .pack-top { animation: split-pack-top .65s .36s forwards; }
+.opened .pack-bottom { animation: split-pack-bottom .65s .36s forwards; }
+.pack-display .pack-sword { width: 4.5rem; height: 10rem; object-fit: contain; top: -1rem; animation: pack-sword 1.05s both; }
+.pack-flash { position: absolute; inset: 0 20%; pointer-events: none; background: radial-gradient(ellipse,#fff5c8,#f89545,transparent 58%); opacity: 0; animation: painted-pack-flash .72s .35s both; }
+.ultra-reveal .pack-flash { background: radial-gradient(ellipse,#fffde5,#ffc449 35%,#f79b3999 53%,transparent 67%); animation-duration: 1.25s; }
+.pack-display .draw { animation-delay: .83s; }
+.pack-display .draw .card-flip { animation-delay: .86s; }
+@keyframes pack-rattle { 24%,67% { transform: translateX(-.32rem) rotate(-5deg); } 45%,79% { transform: translateX(.32rem) rotate(4deg); } }
+@keyframes split-pack-top { to { translate: 5rem -3rem; rotate: 27deg; opacity: 0; } }
+@keyframes split-pack-bottom { to { translate: -6rem 3.5rem; rotate: -28deg; opacity: 0; } }
+@keyframes painted-pack-flash { 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+@media (max-width: 700px) {
+  .hub-screen .identity, .currency { top: .4rem; }
+  .identity .avatar { width: 2rem; height: 2rem; }
+  .hub-screen .main-menu { flex-wrap: wrap; }
+  .hub-screen .main-menu button span { font-size: .76rem; }
+  .landing-screen .masthead { padding-top: 4.9rem; }
+  .arena-canvas .duel-roster { width: 50%; }
+  .arena-canvas .duel-gems { gap: .1rem; }
+  .duel-gems b { min-width: 1.8rem; min-height: 1.55rem; padding: .1rem; }
+  .initiative { left: 4.55rem; }
+  .arena-rail .next-turn { right: 2.8rem; }
+  .duel-plate { font-size: .68rem; gap: .2rem; }
+  .duel-plate img { width: 1.65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signature-scene { animation: signature-static 4.7s steps(1,end) both !important; }
+}

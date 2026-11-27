@@ -47,6 +47,11 @@ async function match(db: Db, actor: string, data: Record<string, unknown>) {
       .eq("id", data.id).or(`p0.eq.${actor},p1.eq.${actor}`).maybeSingle());
     if (!row) return problem("Partie inconnue.", 404);
     const side: Side = actor === row.p0 ? 0 : 1;
+    const view = async (state: State, version: number) => {
+      const members = checked(await db.from("profiles").select("id,pseudo").in("id", [row.p0, row.p1]));
+      const names = [row.p0, row.p1].map(id => members?.find(member => member.id === id)?.pseudo ?? "Duelliste");
+      return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version, names });
+    };
     const now = Date.now();
     const state = row.state ? advanceExpired(row.state, now, randomInt) : start([row.deck0, row.deck1], now, randomInt);
     if (state !== row.state) {
@@ -60,9 +65,9 @@ async function match(db: Db, actor: string, data: Record<string, unknown>) {
       catch (err) { return problem((err as Error).message); }
       const saved = checked(await db.rpc("faction_match", { actor, match_id: row.id, expected: row.version, next_state: updated }));
       if (!saved) continue;
-      return ok({ ...playerView(updated, side), id: row.id, mode: row.mode, version: row.version + 1 });
+      return await view(updated, row.version + 1);
     }
-    return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version: row.version });
+    return await view(state, row.version);
   }
   return problem("Plusieurs actions simultanées. Réessayez.", 409);
 }
