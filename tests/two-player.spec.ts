@@ -17,13 +17,39 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(page.getByRole("heading", { name: "Arène" })).toBeVisible({ timeout: 15000 });
   }
   await Promise.all([register(first, `A${tag}`), register(second, `B${tag}`)]);
+  await expect(first.getByRole("button", { name: "Déconnexion" })).toHaveCount(0);
+  await first.getByRole("button", { name: "Profil", exact: true }).click();
   await first.getByRole("button", { name: "Déconnexion" }).click();
   await expect(first.getByRole("heading", { name: "Entrer dans l’arène" })).toBeVisible();
+  await expect(first.locator(".factions")).toHaveCount(0);
+  await expect(first.getByRole("navigation", { name: "Menu principal" })).toHaveCount(0);
+  const entryLogo = first.locator(".faction-logo");
+  const loginLogo = (await entryLogo.boundingBox())!;
+  expect(loginLogo.width / viewport.width).toBeCloseTo(.51, 1);
+  expect((await first.locator(".auth").boundingBox())!.y / viewport.height).toBeCloseTo(.44, 1);
   if (evidence) await first.screenshot({ path: `${evidence}-login.png`, fullPage: true });
   await first.getByLabel("Identifiant").fill(`a${tag}`);
   await first.getByLabel("Mot de passe").fill("local-test-password-123");
   await first.getByRole("button", { name: "Se connecter", exact: true }).click();
   await expect(first.getByRole("heading", { name: "Arène", exact: true })).toBeVisible();
+  await expect(first.getByLabel("Votre deck")).toBeHidden();
+  const combat = first.getByRole("button", { name: "Combat", exact: true });
+  const tile = first.getByRole("button", { name: "Collection", exact: true });
+  const privateGame = first.getByRole("button", { name: "Partie privée", exact: true });
+  for (const size of [viewport, { width: 1920, height: 1080 }]) {
+    await first.setViewportSize(size);
+    const logo = (await entryLogo.boundingBox())!;
+    const combatBox = (await combat.boundingBox())!;
+    const privateBox = (await privateGame.boundingBox())!;
+    const tileBox = (await tile.boundingBox())!;
+    expect(logo.width / size.width).toBeCloseTo(.51, 1);
+    expect((combatBox.y + combatBox.height / 2) / size.height).toBeCloseTo(.47, 1);
+    expect(privateBox.y).toBeGreaterThanOrEqual(combatBox.y + combatBox.height);
+    expect(tileBox.width / size.width).toBeCloseTo(.132, 2);
+    expect(tileBox.y / size.height).toBeGreaterThan(.70);
+    expect(await first.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
+  }
+  await first.setViewportSize(viewport);
   const hubAvatar = first.locator(".identity .avatar");
   await expect(hubAvatar).toHaveAttribute("src", "/cards/BP1.webp");
   await first.getByRole("button", { name: "Profil", exact: true }).click();
@@ -71,7 +97,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Enregistrer" }).click();
   await expect(first.getByRole("button", { name: "Supprimer" })).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
+  await first.getByText("Deck actif", { exact: true }).click();
   await first.getByLabel("Votre deck").selectOption({ label: "Mon équipe" });
+  await second.getByText("Deck actif", { exact: true }).click();
   await second.getByLabel("Votre deck").selectOption("R");
   await first.getByRole("button", { name: "Partie privée", exact: true }).click();
   await first.getByRole("button", { name: "Créer un salon" }).click();

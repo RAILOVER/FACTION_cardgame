@@ -34,7 +34,6 @@ function Auth({ db, report }: { db: SupabaseClient; report: (s: string) => void 
     } finally { setBusy(false); }
   }
   return <section className="panel auth">
-    <div className="auth-seal" aria-hidden="true">✧</div>
     <h2>{signup ? "Créer un compte" : "Entrer dans l’arène"}</h2>
     <form onSubmit={submit}>
       <label>Identifiant<input name="identifier" autoComplete="username" minLength={2} maxLength={signup ? 24 : 254} required /></label>
@@ -321,7 +320,7 @@ export default function Home() {
     if (!config.url || !config.key) { setReady(true); return; }
     const client = createClient(config.url, config.key);
     setDb(client);
-    const { data } = client.auth.onAuthStateChange((_, next) => { setSession(next); setReady(true); if (!next) { setProfile(null); setView(null); setLobby({}); } });
+    const { data } = client.auth.onAuthStateChange((_, next) => { setSession(next); setReady(true); if (!next) { setProfile(null); setView(null); setLobby({}); setTab("Jouer"); } });
     return () => data.subscription.unsubscribe();
   }, []);
   const call: Api = useCallback(async <T,>(data: Record<string, unknown>, quiet = false) => {
@@ -383,19 +382,20 @@ export default function Home() {
   }
   const avatar = profile?.decks[deckId]?.heroes[0] ?? starterDecks[0].heroes[0];
   const shop = !!profile && tab === "Boosters" && !view;
+  const landing = !!profile && tab === "Jouer";
+  const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
+    {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
   const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
     (filter === "all" || entry.faction === filter) &&
     (ownership === "all" || ((profile.collection[id] ?? 0) > 0) === (ownership === "owned"))) : [];
-  return <main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen ${profile && tab === "Jouer" ? "landing-screen" : ""}`}>
+  return <main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>
     {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
-      {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>
-      <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" />{profile.coins}</span></>}</header>}
+      {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>
+      <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span></>}</header>}
     {error && <p role="alert" className="error">{error}</p>}
-    {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <>
-      <Auth db={db} report={report} />
-      <section className="factions">{Object.entries(factions).map(([k, f]) => <article key={k} className={`panel f${k}`}><h3>{f.name}</h3><p>{f.theme}</p></article>)}</section>
-    </> : !profile ? <p>Chargement du profil…</p> : view ? <>
+    {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} />
+    : !profile ? <p>Chargement du profil…</p> : view ? <>
       <MatchArena key={`${view.id}-${view.turn}`} view={view} call={call} update={update}
         exit={async rematch => {
           await call({ op: "ack", id: view.id });
@@ -408,16 +408,17 @@ export default function Home() {
         {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t}</span></button>)}
       </nav>}
       {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className="panel lobby-panel">
-        <h2>Arène</h2><label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
-          {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>
+        <h2>Arène</h2>
         {tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
           <button className="primary combat-launch" disabled={busy || !!lobby.code} onClick={() => enter("queue")}><img src="/ui/combat.webp" alt="" /> Combat</button>
           <button className="private-launch" onClick={() => setTab("Partie privée")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9m1.5-1.5 2 2m0-4 2 2"/></svg>
             Partie privée
           </button>
+          <details className="landing-deck"><summary>Deck actif</summary>{deckChoice}</details>
         </div>) : <>
         <h3>Partie privée</h3>
+        {deckChoice}
         {lobby.code ? <p>Code à partager : <strong data-testid="lobby-code" className="code">{lobby.code}</strong>{" "}
           <button onClick={() => void navigator.clipboard.writeText(lobby.code!).catch(() => report("Copiez le code affiché."))}>Copier le code</button></p> : <div className="toolbar">
           <button disabled={busy || !!lobby.queued} onClick={() => enter("create")}>Créer un salon</button>
@@ -469,7 +470,8 @@ export default function Home() {
           if (file) void uploadAvatar(file);
         }} /></label>
         {uploadingAvatar && <p role="status">Envoi de la photo…</p>}
-        <h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}</section>}
+        <h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}
+        <button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></section>}
     </>}
   </main>;
 }
