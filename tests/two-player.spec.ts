@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { cards, starterDecks } from "../src/lib/catalog";
+import { cards, heroes, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
 test("deux joueurs : duel privé, file publique, classement et économie", async ({ browser }) => {
@@ -30,7 +30,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Collection", exact: true }).click();
   const art = first.locator(".catalog .art");
-  await expect(art).toHaveCount(128);
+  await expect(art).toHaveCount(149);
   const collectionHero = art.first();
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
@@ -350,6 +350,63 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
 });
 
+for (const fixture of [
+  { id: "R35", faction: 1, duelist: "RP1", prepare: { Arme: { id: "R01", active: true, serial: 1 } }, stat: "amin", delta: 1 },
+  { id: "B38", faction: 0, duelist: "BP4", spirit: 1, delta: -6 },
+  { id: "V38", faction: 2, duelist: "VP2", delta: 1 },
+]) {
+  test(`la résolution de ${fixture.id} montre sa carte et son effet`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const deck = starterDecks[fixture.faction], foe = starterDecks[1];
+    const now = Date.now(), rng = () => 0;
+    const state = start([{ ...deck, heroes: [fixture.duelist, ...deck.heroes.filter(id => id !== fixture.duelist).slice(0, 2)] }, foe], now, rng);
+    const fighter = state.players[0].line[0];
+    fighter.hp -= 2;
+    if (fixture.spirit) fighter.lastingSpirit = fixture.spirit;
+    if (fixture.prepare?.Arme) fighter.attached.Arme = fixture.prepare.Arme;
+    state.players[0].hand = [fixture.id];
+    const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
+    const played = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, now, rng);
+    const resolved = perform(played, 1, { kind: "play", picks: [] }, now, rng);
+    const step = resolved.duel!.steps.find(s => s.card === fixture.id)!;
+    if (fixture.stat) {
+      expect(step.statChanges).toContainEqual({ side: 0, hero: fixture.duelist, stat: fixture.stat, delta: fixture.delta });
+    } else if (fixture.id === "V38") {
+      expect(resolved.duel?.steps.find(s => s.label === "Fin du duel")?.impacts).toContainEqual({ side: 0, hero: fixture.duelist, delta: fixture.delta });
+    } else {
+      expect(step.impacts).toContainEqual({ side: 1, hero: "RP1", delta: fixture.delta });
+    }
+    const id = `replay-${fixture.id}`;
+    await page.route("**/api/game", route => {
+      switch (route.request().postDataJSON().op) {
+        case "lobby": return route.fulfill({ json: { match: id } });
+        case "view": return route.fulfill({ json: { ...playerView(resolved, 0), id, mode: "private", version: 1 } });
+        default: return route.continue();
+      }
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+    await page.getByLabel("Identifiant").fill(`${fixture.id}${now.toString(36)}`);
+    await page.getByLabel("Mot de passe").fill("local-test-password-123");
+    await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+    const card = page.locator(`.duel-replay-card[data-card="${fixture.id}"]`);
+    await expect(card).toBeVisible();
+    await expect(card.locator(".card-body")).toContainText(cards[fixture.id].text);
+    const evidence = process.env.FACTION_EVIDENCE;
+    if (evidence) {
+      await page.locator(".fighter .art").evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
+      await card.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
+      await card.evaluate(element => element.getAnimations().forEach(animation => { animation.pause(); animation.currentTime = 270; }));
+      await page.screenshot({ path: `${evidence}-${fixture.id}.png` });
+    }
+    if (fixture.id === "V38") {
+      const heal = page.locator(".duel-float[data-gem=hp]").filter({ hasText: "PV +1" });
+      await expect(heal).toBeVisible();
+      if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
+    }
+  });
+}
+
 test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ page }) => {
   const evidence = process.env.FACTION_EVIDENCE;
   const signatures = Object.entries(cards).filter(([, card]) => card.signature);
@@ -357,7 +414,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   const deck = starterDecks[0];
   const now = Date.now(), rng = () => 0;
   const resolutions = signatures.map(([id, card]) => {
-    const state = start([{ ...deck, heroes: [card.signature!, ...deck.heroes.filter(hero => hero !== card.signature).slice(0, 2)] }, deck], now, rng);
+    const state = start([{ ...deck, heroes: [card.signature!, ...deck.heroes.filter(hero => hero !== card.signature).slice(0, 2)] }, starterDecks[1]], now, rng);
     state.players[0].hand = [id];
     const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
     const played = perform(paired, 0, { kind: "play", picks: [playerView(paired, 0).first[0]] }, now, rng);
@@ -367,6 +424,10 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
     return { resolved, step: step! };
   });
   const arena = playerView(resolutions[0].resolved, 0);
+  Object.assign(arena.players[0].line[2], { hp: 0, dead: true });
+  arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1, charges: 1 };
+  arena.players[0].line[1].lastingSpirit = 1;
+  arena.players[1].line[1].attached.Arme = { id: "R29", active: true, serial: 2, charges: 1, forgeLevel: 2 };
   let inMatch = false;
   await page.route("**/api/game", async route => {
     switch (route.request().postDataJSON().op) {
@@ -432,6 +493,14 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await page.getByRole("button", { name: "Terminé" }).click();
   await play.click();
   await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Votre ligne" }).locator(".tombstone")).toBeVisible();
+  const lens = page.getByTitle("Lentille à facettes · 1 charge(s)");
+  await expect(lens).toBeVisible();
+  await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B12.webp");
+  await expect(page.getByTitle("Hache de revers · 1 charge(s) · Forge +2")).toContainText("1 · +2");
+  const boosted = heroes[arena.players[0].line[1].id];
+  await expect(lens.locator("..").locator("..").getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
+  if (evidence) await page.screenshot({ path: `${evidence}-equipment-tombstone.png` });
   for (const [id, card] of signatures) {
     const overlay = page.getByRole("button", { name: `${card.name} · Passer l’animation`, exact: true });
     await expect(overlay).toBeVisible();

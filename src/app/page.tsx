@@ -135,7 +135,7 @@ function MatchArena(props: ArenaProps) {
 
 function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & { replay: ReturnType<typeof useDuelReplay> }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
-  const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number }>();
+  const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number; lastingSpirit?: number }>();
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
   const [left, setLeft] = useState(0), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
@@ -156,9 +156,12 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      <CardFace id={f.id} hp={f.hp} eager /><small>{status}</small>
-      <small>{Object.values(f.attached).map(a => nameOf(a.id)).join(" · ")}</small>
-    </button>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
+      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <><CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager /><small>{status}</small></>}
+    </button><div className="fighter-markers">
+      {Object.values(f.attached).map(a => <span key={a.serial} title={`${nameOf(a.id)}${a.charges === undefined ? "" : ` · ${a.charges} charge(s)`}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
+        <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
+      </span>)}
+    </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
@@ -183,7 +186,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
     return <div className={`duel-hero f${stats.faction}`}>
       <div className="duelist-portrait"><CardArt id={hero.id} eager /></div>
-      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats} pulse={effects.map(effect => effect.gem)} large />
+      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.map(effect => effect.gem)} large />
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>
     </div>;
@@ -212,7 +215,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       <time>{left} s</time>
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
-    {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} eager /></aside>}
+    {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} eager /></aside>}
     {g.phase === "done" ? !replay.step && <MatchResult game={g} busy={busy} exit={rematch => {
       setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
     }} /> : <>

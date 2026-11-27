@@ -251,7 +251,17 @@ body:has(.hub-screen) { background: #291b2d; }
 .fighter-item { position: relative; min-width: 0; min-height: 0; height: 100%; width: 100%; }
 .arena-canvas .fighter { height: 100%; width: 100%; min-height: 0; display: block; }
 .arena-canvas .fighter > small { position: absolute; z-index: 1; bottom: 1rem; left: 0; right: 0; text-shadow: 0 1px 3px black; font-size: .65rem; }
-.arena-canvas .fighter > small + small { bottom: 1.8rem; }
+.fighter-markers { position: absolute; left: .2rem; bottom: 14%; display: grid; grid-template-columns: repeat(2, auto); gap: .13rem; }
+.arena-canvas .fighter.dead { opacity: .85; }
+.tombstone { display: grid; align-content: center; justify-items: center; gap: .3rem; height: 90%; width: 83%; margin: auto; padding: .4rem;
+  border: 3px double #8b8172; border-radius: 40% 40% .32rem .32rem; color: #eee6d5; background: linear-gradient(140deg,#605c55,#252421);
+  box-shadow: inset .23rem 0 #948b7580, 0 .35rem .5rem #130e0a; font: bold clamp(.65rem,1.2vw,1rem) Georgia,serif; }
+.tombstone b { font-size: 1.8em; }
+.fighter-markers:empty { display: none; }
+.fighter-markers > span { position: relative; display: grid; place-items: center; width: clamp(.67rem,2.2dvh,1.25rem); aspect-ratio: .86;
+  border: 1px solid #af8655; border-radius: .13rem; color: #ffdc9c; background-color: #211611; font-size: clamp(.47rem,1.45dvh,.8rem); }
+.fighter-markers .art { height: 100%; object-fit: cover; }
+.fighter-markers b { position: absolute; left: -.13rem; bottom: -.1rem; padding: 0 .12rem; color: #fff6df; background: #201611; border-radius: .25rem; white-space: nowrap; }
 .arena-canvas .fighter .card { height: 100%; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
 .arena-canvas .fighter .card-picture { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); min-height: 0; flex: 1; }
 .arena-canvas .fighter .card-picture .art { grid-area: 2 / 1; height: 100%; object-fit: cover; object-position: top; }

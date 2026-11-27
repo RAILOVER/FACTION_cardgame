@@ -9,14 +9,36 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 22);
-  assert.equal(Object.keys(cards).length, 106);
-  assert.equal(Object.keys(baseCollection).length, 76);
+  assert.equal(Object.keys(cards).length, 127);
+  assert.equal(Object.keys(baseCollection).length, 95);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
+  assert.equal(starterDecks[2].cards.filter(id => id === "V32").length, 1);
+  assert.equal(starterDecks[2].cards.filter(id => id === "N05").length, 1);
   const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP4"] };
   assert.equal(validDeck(unlocked, baseCollection), false);
   assert.equal(validDeck(unlocked, { ...baseCollection, BP4: 1 }), true);
   assert.equal(validDeck({ ...starterDecks[0], cards: Array(20).fill("B01") }, baseCollection), false);
   assert.equal(validDeck({ ...starterDecks[0], heroes: ["RP1", "BP2", "BP3"] }, baseCollection), false);
+});
+
+test("les cartes ont des noms et des effets distincts", () => {
+  const names = new Set<string>(), effects = new Map<string, string>();
+  for (const [id, card] of Object.entries(cards)) {
+    const name = card.name.normalize("NFC").toLocaleLowerCase("fr");
+    assert.ok(!names.has(name), id);
+    names.add(name);
+    const abilities = card.effects?.map(({ kind, amount, when }) => JSON.stringify([kind, amount, when])).sort();
+    const effect = abilities?.length
+      ? JSON.stringify([abilities, card.slot, card.gear, card.charges, card.artisan, card.attachAlly, card.sequel])
+      : JSON.stringify([card.text.trim(), card.slot, card.charges]);
+    assert.ok(!effects.has(effect), `${id} reproduit ${effects.get(effect)}`);
+    effects.set(effect, id);
+  }
+  for (const [id, byHero] of Object.entries({ N20: ["BP3", "VP8"], N21: ["BP1", "RP1", "VP1"] })) {
+    assert.equal(cards[id].rarity, "common");
+    assert.ok(byHero.every(hero => canUse(heroes[hero], cards[id])));
+  }
+  assert.equal(canUse(heroes.RP1, cards.N20), false);
 });
 
 test("chaque carte a un brief de production cadré et un casting issu du catalogue", () => {
@@ -297,6 +319,159 @@ const oneCardDuel = (own: string, ownCard: string, foe: string, foeCard?: string
   const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
   return perform(locked, 1, { kind: "play", picks: foeCard ? [{ index: 0 }] : [] }, 3, min);
 };
+
+test("les dégâts directs ignorent Défense et Esprit", () => {
+  const end = oneCardDuel("BP1", "B31", "RP1", "R10");
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1 }]);
+});
+
+test("Chant de braise complète Sang-froid sans le reproduire", () => {
+  const played = (s: ReturnType<typeof oneCardDuel>) =>
+    s.duel?.steps.find(step => step.card === "R10")?.statChanges?.map(({ stat, delta }) => [stat, delta]);
+  assert.deepEqual(played(oneCardDuel("RP1", "R10", "BP1")), [["spi", 1]]);
+  assert.deepEqual(played(oneCardDuel("BP1", "N03", "RP1", "R10")), [["amin", 1], ["amax", 1], ["spi", 1]]);
+});
+
+test("Le prix du raid récompense séparément Arme et Armure", () => {
+  const s = start([starterDecks[1], starterDecks[0]], 0, min);
+  s.players[0].line[0].attached = {
+    Arme: { id: "R01", serial: 1, active: true },
+    Armure: { id: "R02", serial: 2, active: true },
+  };
+  s.players[0].hand = ["R22"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "R22")?.statChanges?.map(({ stat, delta }) => [stat, delta]),
+    [["amin", 3], ["amax", 3], ["def", 1]]);
+});
+
+test("l’Immunité arrête les dégâts magiques et directs de cartes déjà protégés, pas les frappes", () => {
+  const direct = oneCardDuel("VP2", "V38", "RP1", "R34");
+  assert.deepEqual(direct.duel?.steps.find(step => step.card === "R34")?.impacts, []);
+  assert.ok(direct.duel?.steps.some(step => step.side === 1 && !step.card &&
+    step.impacts.some(impact => impact.hero === "VP2" && impact.delta < 0)));
+  const spell = oneCardDuel("VP2", "V38", "BP1", "B01");
+  assert.deepEqual(spell.duel?.steps.find(step => step.card === "B01")?.impacts, []);
+  assert.equal(spell.totals?.[1].damageDealt, 0);
+  const beforeWard = oneCardDuel("RP1", "R34", "VP2", "V38");
+  assert.equal(beforeWard.duel?.steps.find(step => step.card === "R34")?.impacts[0].delta, -1);
+});
+
+test("Chaak peut enchaîner ses soins sans dépasser les PV maximum", () => {
+  const s = start([starterDecks[2], starterDecks[0]], 0, min);
+  s.players[0].line[0].id = "VP5";
+  s.players[0].line[0].hp = heroes.VP5.hp - 2;
+  s.players[0].hand = ["V20", "V38"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(end.players[0].line[0].hp, heroes.VP5.hp);
+});
+
+test("Forge améliore l’Arme enchaînée et plafonne à trois niveaux", () => {
+  const s = start([starterDecks[1], starterDecks[0]], 0, min);
+  s.players[0].hand = ["R29", "R35"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(pair, 0), [{ index: 0 }]);
+  assert.deepEqual(options(pair, 0, { index: 0 }), [{ index: 1 }]);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(end.players[0].line[0].attached.Arme, { id: "R29", serial: 1, active: true, charges: 1, forgeLevel: 1 });
+  assert.equal(end.duel?.steps.find(step => step.card === "R35")?.statChanges?.find(change => change.stat === "amin")?.delta, 1);
+  pair.players[0].line[0].attached.Arme = { id: "R01", serial: 1, active: true, forgeLevel: 3 };
+  assert.deepEqual(options(pair, 0), [{ index: 0 }]);
+});
+
+test("les Berserkers échangent leurs propres PV contre la pression et profitent d’un faible total", () => {
+  const fury = oneCardDuel("RP1", "R36", "BP1");
+  const played = fury.duel?.steps.find(step => step.card === "R36");
+  assert.deepEqual(played?.impacts, [{ side: 0, hero: "RP1", delta: -2 }]);
+  assert.equal(played?.statChanges?.find(change => change.stat === "amin")?.delta, 3);
+  assert.equal(fury.totals?.[1].damageDealt, 1);
+  assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", 5).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -2);
+  assert.deepEqual(oneCardDuel("BP1", "B05", "RP1", "R37", 6).duel?.steps.find(step => step.card === "R37")?.impacts, []);
+});
+
+test("l’Esprit permanent améliore le sort suivant et l’ouverture d’un autre duel", () => {
+  const s = state();
+  s.players[0].line[0].id = "BP4";
+  s.players[0].hand = ["B37", "B38"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(end.players[0].line[0].lastingSpirit, 1);
+  assert.equal(end.duel?.steps.find(step => step.card === "B38")?.impacts[0].delta, heroes.RP1.spi - 7);
+  const ready = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  ready.players[0].line[0].tilted = false;
+  const next = perform(ready, 1, { kind: "pair", own: 1, enemy: 0 }, 6, min);
+  const second = perform(perform(next, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.equal(second.duel?.opening?.[0].stats.spi, heroes.BP4.spi + 1);
+});
+
+test("Page de réserve soigne uniquement après une pioche effective", () => {
+  const run = (deck: string[]) => {
+    const s = state();
+    s.players[0].line[0].hp -= 3;
+    s.players[0].deck = deck;
+    s.players[0].hand = ["B39"];
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+    return perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const withDraw = run(["B01"]), without = run([]);
+  assert.deepEqual(withDraw.players[0].hand, ["B01"]);
+  assert.equal(withDraw.players[0].line[0].hp, without.players[0].line[0].hp + 1);
+});
+
+test("un Objet Artisan ouvre une Action pour Aster, et le Bijou amplifie son Trait", () => {
+  const s = state();
+  s.players[0].line[0].id = "BP6";
+  s.players[0].hand = ["B32", "B31"];
+  const ordinary = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+  assert.deepEqual(options(ordinary, 0, { index: 0 }), []);
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(pair, 0, { index: 0 }), [{ index: 1 }]);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const resolved = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(resolved.duel?.steps.find(step => step.card === "B31")?.impacts[0].delta, -2);
+  assert.equal(resolved.players[0].line[0].attached.Bijou?.charges, 1);
+  const next = perform(perform(resolved, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  next.players[0].line[0].tilted = false;
+  const second = perform(next, 1, { kind: "pair", own: 1, enemy: 0 }, 6, min);
+  const secondPlay = perform(perform(second, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.equal(secondPlay.players[0].line[0].attached.Bijou, undefined);
+  assert.ok(secondPlay.players[0].discard.includes("B32"));
+});
+
+test("un Familier posé sur un allié conserve sa charge et renforce le duo Oris–Aster", () => {
+  const s = state();
+  s.players[0].line[1].id = "BP6";
+  s.players[0].hand = ["B36"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(pair, 0), [0, 1, 2].map(target => ({ index: 0, target })));
+  assert.throws(() => perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 3 }] }, 2, min));
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 2 }] }, 2, min);
+  const resolved = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(resolved.players[0].line[0].attached.Familier, undefined);
+  assert.equal(resolved.players[0].line[2].attached.Familier?.charges, 1);
+  const next = perform(perform(resolved, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  const second = perform(next, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
+  const end = perform(perform(second, 1, { kind: "play", picks: [] }, 7, min), 0, { kind: "play", picks: [] }, 8, min);
+  assert.equal(end.duel?.opening?.[0].stats.def, heroes.BP3.def + 2);
+  assert.equal(end.players[0].line[2].attached.Familier, undefined);
+});
+
+test("le Familier de Balam récompense la présence de Sak", () => {
+  const deck = starterDecks[2];
+  const s = start([deck, starterDecks[0]], 0, min);
+  s.players[0].hand = ["V32", "V33"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(end.duel?.steps.find(step => step.card === "V32")?.statChanges?.find(change => change.stat === "amin")?.delta, 1);
+  assert.equal(end.duel?.steps.find(step => step.card === "V33")?.impacts[0].delta, -2);
+});
 
 test("Nothing ever happens annule la carte adverse, pas celle de Chudus", () => {
   const s = oneCardDuel("BP7", "B24", "RP1", "R01");
