@@ -89,7 +89,7 @@ export function DuelReplay({ replay, side, cardCount }: { replay: ReturnType<typ
       data-phase={phase} data-origin={step.side === side ? "own" : "enemy"} data-card={id}
       style={{ "--rail-offset": `${(revealed - (cardCount - 1) / 2) * 3.2}rem`, "--accent": move?.[1] } as CSSProperties}>
       <CardFace id={id} eager artOverlay={move ? signature ? <span className="signature-effect" aria-hidden="true">{move[0]}</span> : null : undefined} />
-      {phase === "effect" && step.cancelled && <span className="duel-cancelled">Annulée</span>}
+      {phase === "effect" && step.cancelled && <span className="duel-cancelled">{step.absorbed ? "Absorbée par Chadus" : "Annulée"}</span>}
       {signature && <SignatureSound id={id} />}
     </div>}
   </>;

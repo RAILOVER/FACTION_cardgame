@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { cards, heroes, starterDecks } from "../src/lib/catalog";
+import { cards, heroes, isActiveCard, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
@@ -114,7 +114,21 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Collection", exact: true }).click();
   const art = first.locator(".catalog .art");
-  await expect(art).toHaveCount(149);
+  await expect(art).toHaveCount(Object.keys(heroes).length + Object.keys(cards).filter(isActiveCard).length);
+  await expect(first.locator('.catalog [data-card-kind="familiar"] .card-type-icon').first()).toBeVisible();
+  await expect(first.locator('.catalog [data-card-kind="equipment"] .card-type-icon').first()).toBeVisible();
+  if (evidence) {
+    for (const [name, selector] of [
+      ["equipment", '[data-card-kind="equipment"]'], ["familier", '[data-card-kind="familiar"]'],
+      ["hypergamy", '.card:has(.art[src="/cards/B40.webp"])'],
+      ["chudus", '.card:has(.art[src="/cards/BP7.webp"])'], ["chadus", '.card:has(.art[src="/cards/BP8.webp"])'],
+    ]) {
+      const face = first.locator(`.catalog ${selector}`).first();
+      await face.scrollIntoViewIfNeeded();
+      await face.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
+      await face.screenshot({ path: `${evidence}-${name}.png` });
+    }
+  }
   const collectionHero = art.first();
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
@@ -147,6 +161,18 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await first.screenshot({ path: `${evidence}-collection.png` });
   }
   await first.getByRole("button", { name: "Decks", exact: true }).click();
+  await expect(first.getByRole("heading", { name: "Choisissez votre faction" })).toBeVisible();
+  if (evidence) await first.screenshot({ path: `${evidence}-grimoire-faction.png` });
+  await first.getByRole("button", { name: "La Tour d’Ophir", exact: true }).click();
+  await expect(first.getByRole("heading", { name: "0/20 cartes" })).toBeVisible();
+  await first.getByRole("button", { name: "Utiliser le deck de départ" }).click();
+  const contents = first.getByRole("complementary", { name: "Contenu du deck" });
+  await expect(contents.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+  await first.getByLabel("Origine").selectOption("neutral");
+  await first.getByLabel("Rechercher une carte").fill("Parade");
+  await expect(first.getByRole("button", { name: "Ajouter Parade" })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Ajouter Sceau vif" })).toHaveCount(0);
+  if (evidence) await first.screenshot({ path: `${evidence}-grimoire-deck.png` });
   await first.getByLabel("Nom du deck").fill("Mon équipe");
   await first.getByRole("button", { name: "Enregistrer" }).click();
   await expect(first.getByRole("button", { name: "Supprimer" })).toBeVisible();
@@ -570,6 +596,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   Object.assign(arena.players[0].line[2], { hp: 0, dead: true });
   arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1, charges: 1 };
   arena.players[0].line[1].lastingSpirit = 1;
+  arena.players[0].line[1].regeneration = 2;
   arena.players[1].line[1].attached.Arme = { id: "R29", active: true, serial: 2, charges: 1, forgeLevel: 2 };
   let inMatch = false;
   await page.route("**/api/game", async route => {
@@ -641,6 +668,8 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await expect(lens).toBeVisible();
   await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B32.webp");
   await expect(page.getByTitle("Hache de revers · 1 charge(s) · Forge +2")).toContainText("1 · +2");
+  await expect(page.getByTitle("Esprit permanent · 1")).toContainText("1");
+  await expect(page.getByTitle("Régénération : +1 PV à la fin de chaque duel restant · 2")).toContainText("2");
   const boosted = heroes[arena.players[0].line[1].id];
   await expect(lens.locator("..").locator("..").getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
   if (evidence) await page.screenshot({ path: `${evidence}-equipment-tombstone.png` });

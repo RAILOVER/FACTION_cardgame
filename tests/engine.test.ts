@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
-import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, drawBooster, heroes, isActiveCard, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
@@ -9,8 +9,8 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 22);
-  assert.equal(Object.keys(cards).length, 127);
-  assert.equal(Object.keys(baseCollection).length, 95);
+  assert.equal(Object.keys(cards).length, 128);
+  assert.equal(Object.keys(baseCollection).length, 93);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   assert.equal(starterDecks[2].cards.filter(id => id === "V32").length, 1);
   assert.equal(starterDecks[2].cards.filter(id => id === "V08").length, 1);
@@ -373,6 +373,31 @@ test("chaque héros a une signature, unique et obligatoire dans le deck", () => 
   assert.equal(validDeck({ ...deck, cards: ["B25", ...deck.cards.slice(1)] }, baseCollection), false);
 });
 
+test("les cartes retirées restent possédées mais ne sont plus sélectionnables", () => {
+  const deck = starterDecks[0];
+  const owned = withBaseCollection({ N06: 2, N12: 1, N16: 1 });
+  const old = { ...deck, cards: [...deck.cards.slice(0, -1), "N06"] };
+  assert.equal(owned.N06, 2);
+  assert.equal(isActiveCard("N06"), false);
+  assert.equal(baseCollection.N06, undefined);
+  assert.equal(validDeck(old, owned), false);
+  assert.equal(withDeckSignature(old).cards.length, 19);
+  assert.ok(!withDeckSignature(old).cards.includes("N06"));
+  assert.equal(old.cards.at(-1), "N06");
+  for (let i = 0; i < 100; i++) {
+    const id = drawBooster(owned, max => Math.floor(i * max / 100));
+    assert.ok(Object.hasOwn(heroes, id) || isActiveCard(id));
+  }
+});
+
+test("une signature ne peut ouvrir que son Enchaînement imprimé et jamais le suivre", () => {
+  const s = state();
+  s.players[0].hand = ["B25", "B01", "B04", "N01", "B40"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(pair, 0, { index: 0 }).map(pick => pick.index), [1, 2]);
+  assert.ok(!options(pair, 0, { index: 2 }).some(pick => pick.index === 0));
+});
+
 const oneCardDuel = (own: string, ownCard: string, foe: string, foeCard?: string, foeHP?: number) => {
   const s = state();
   s.players[0].line[0] = { ...s.players[0].line[0], id: own, hp: heroes[own].hp - 4 };
@@ -592,6 +617,7 @@ test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu
   assert.equal(validDeck(brothers, withBaseCollection({ BP7: 1, BP8: 1 })), true);
   const duel = (own: number, picks: { index: number }[], supported: boolean) => {
     const s = start([brothers, starterDecks[1]], 0, min);
+    s.players[0].bonusDraws = 2;
     s.players[0].line[1 - own].dead = !supported;
     s.players[0].line[1 - own].tilted = true;
     s.players[0].hand = own === 0 ? ["B01", "B03"] : ["B01"];
@@ -604,6 +630,76 @@ test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu
   assert.deepEqual(playerView(supported, 0).hand, ["B08"]);
   assert.ok(!JSON.stringify(playerView(supported, 1)).includes("B08"));
   assert.deepEqual(duel(0, spells, false).players[0].hand, []);
-  assert.deepEqual(duel(0, [{ index: 0 }], true).players[0].hand, ["B03"]);
+  assert.deepEqual(duel(0, [{ index: 0 }], true).players[0].hand, ["B03", "B08"]);
   assert.equal(duel(1, [{ index: 0 }], false).players[1].line[0].hp - duel(1, [{ index: 0 }], true).players[1].line[0].hp, 1);
+});
+
+test("Hypergamy s’attache à Chadus et absorbe les Sortilèges des deux camps avant d’expirer", () => {
+  const s = state();
+  s.players[0].line[0].id = "BP7";
+  s.players[0].line[1].id = "BP8";
+  s.players[0].line[2].id = "BP2";
+  s.players[1].line[0].id = "RP3";
+  s.players[0].hand = ["B40"];
+  s.players[1].hand = ["N20", "B01"];
+  let pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const absent = structuredClone(pair);
+  absent.players[0].line[1].dead = true;
+  assert.deepEqual(options(absent, 0), []);
+  let end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(end.players[0].line[1].hypergamyUntil, 2);
+  end = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  end.players[1].line[1].id = "BP5";
+  end.players[0].hand = ["B01"];
+  end.players[1].hand = ["B01"];
+  pair = perform(end, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
+  end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 7, min), 1, { kind: "play", picks: [{ index: 0 }] }, 8, min);
+  assert.equal(end.duel?.steps.filter(step => step.card === "B01" && step.cancelled && step.absorbed).length, 2);
+  assert.equal(end.players[0].line[1].lastingSpirit, 2);
+  end = perform(perform(end, 0, { kind: "discard", indices: [] }, 9, min), 1, { kind: "discard", indices: [] }, 10, min);
+  assert.equal(end.players[0].line[1].hypergamyUntil, undefined);
+  assert.equal(end.players[0].line[1].lastingSpirit, 2);
+});
+
+test("les bonus ordinaires ne persistent pas, même quand ils modifient l’Esprit affiché", () => {
+  const s = state();
+  s.players[0].hand = ["N03"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  assert.ok(end.duel?.steps.find(step => step.card === "N03")?.statChanges?.some(stat => stat.stat === "spi" && stat.delta === 2));
+  const next = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  next.players[0].line[0].tilted = false;
+  const newPair = perform(next, 1, { kind: "pair", own: 1, enemy: 0 }, 6, min);
+  const result = perform(perform(newPair, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.equal(result.duel?.opening?.[0].stats.spi, heroes.BP1.spi);
+});
+
+test("Veille de la portée soigne le gardien et ses alliés accompagnés si la frappe est bloquée", () => {
+  const s = start([starterDecks[2], starterDecks[1]], 0, min);
+  const [duelist, bonded, alone] = s.players[0].line;
+  for (const fighter of [duelist, bonded, alone]) fighter.hp -= 2;
+  bonded.attached.Familier = { id: "V15", serial: 1, active: true, charges: 2 };
+  s.players[0].hand = ["V14"];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  const healing = end.duel?.steps.find(step => step.label === "Fin du duel")?.impacts.filter(impact => impact.delta > 0);
+  assert.deepEqual(healing?.map(impact => impact.hero), [duelist.id, bonded.id]);
+});
+
+test("Miloudi appelle le Familier le plus proche sans exposer la carte et supporte la pioche masquée du simulateur", () => {
+  const call = (deck: string[]) => {
+    const s = state();
+    s.players[0].line[0].id = "VP7";
+    s.players[0].line[0].hp = 10;
+    s.players[0].deck = deck;
+    s.players[0].hand = [];
+    s.players[1].line[0].id = "RP3";
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    return perform(perform(pair, 0, { kind: "play", picks: [] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const end = call(["V11", "V15", "N01"]);
+  assert.deepEqual(end.players[0].hand, ["V15"]);
+  assert.equal(end.players[0].line[0].hp, 11);
+  assert.ok(!JSON.stringify(playerView(end, 1)).includes("V15"));
+  assert.deepEqual(call(["", ""]).players[0].hand, []);
 });

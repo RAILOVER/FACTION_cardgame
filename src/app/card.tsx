@@ -3,6 +3,11 @@ import { cards, factions, heroes, type Hero } from "../lib/catalog";
 import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
+const cardKinds = {
+  Action: ["action", "✦"], Objet: ["item", "◆"], Arme: ["equipment", "⚔"],
+  Armure: ["equipment", "⛨"], Bijou: ["equipment", "◇"], Familier: ["familiar", "✿"],
+  Sortilège: ["spell", "✧"], Théurgie: ["theurgy", "☼"],
+};
 
 export function CardArt({ id, eager }: { id: string; eager?: boolean }) {
   const hero = Object.hasOwn(heroes, id);
@@ -41,6 +46,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
   const reminder = !hero && [
+    "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
     card.effects?.some(({ kind }) => kind === "immunity") && "L’Immunité ne protège pas des frappes.",
     card.charges && "L’équipement perd une charge après chaque duel de son porteur ; à zéro, il est défaussé.",
@@ -48,7 +54,8 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
     card.artisan && "Aster et Styr peuvent jouer une Action après un Objet Artisan.",
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
-  return <span className={`card ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}>
+  const kind = !hero ? cardKinds[card.slot ?? card.type] : undefined;
+  return <span className={`card ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`} data-card-kind={kind?.[0]}>
     <span className="card-picture">
       {artOverlay !== undefined ? <span className="signature-picture"><CardArt id={id} eager={eager} />{artOverlay}</span> :
         <CardArt id={id} eager={eager} />}
@@ -59,7 +66,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
     </span>
     <span className="card-kind">{hero ? <>
       <span className="hero-races">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes">{hero.classes.join(" – ")}</span>
-    </> : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
+    </> : <><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</>}</span>
     <span className="card-body">
       {!hero && card.signature && <span className="signature-label">Signature · {heroes[card.signature].name}</span>}
       {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}

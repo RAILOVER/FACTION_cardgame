@@ -2,6 +2,40 @@
 
 **Statut :** proposition de règles et de cartes, pas une spécification d’Eredan ni une bêta déjà testée. Les valeurs FACTION sont un point de départ pour des parties de test. Les noms, textes et illustrations de production de FACTION seront originaux.
 
+### Règles de FACTION : durée, Grimoire et stratégies
+
+- Les bonus et malus d’Attaque, de Défense et d’Esprit expirent à la fin du **duel en cours**. L’Esprit explicitement permanent dure jusqu’à la fin de la partie. Les équipements et familiers restent attachés jusqu’à leur retrait, leur remplacement ou l’épuisement de leurs charges. Les effets à durée indiquée ont un marqueur sous le héros : la Régénération et le Poison comptent ses prochains **duels**, Hypergamy compte les **tours de la partie**.
+- Xibalba gagne du temps par le soin et les Familiers, puis rentabilise les coups adverses avec le Renvoi. Le Poison reste une option secondaire. Miloudi appelle un Familier s’il ne subit pas de dégâts de frappe ; la Régénération d’Arbre Zouza soigne également les alliés accompagnés. Ek dévie la crue du cénote pour protéger puis soigner sa ligne.
+- Chudus transforme son premier Sortilège résolu en pioche tant que Chadus vit. Chadus transforme leurs pioches d’effet en Esprit tant que Chudus vit. Leurs signatures renforcent ce lien. Hypergamy s’attache à Chadus : il absorbe les Sortilèges des héroïnes des deux camps et les convertit en Esprit permanent. Si les deux Chadus portent l’effet, celui du camp opposé à la lanceuse prend la priorité.
+- Le Grimoire ouvre un deck existant ou demande une faction avant de montrer ses héros et ses cartes avec les neutres. À gauche : collection filtrable ; à droite : trois places de héros, nom, compteur et liste compacte cliquable. FACTION n’a pas de coût en mana à afficher : le type occupe cette colonne. Le serveur continue de contrôler les restrictions, la possession et la composition.
+
+### Lore de jeu
+
+| Héros | Ce que raconte sa mécanique |
+| --- | --- |
+| Ilyr | Le greffier renouvelle son stock de feuillets à mesure que son procès s’épaissit. |
+| Miren | La relieuse garde des pages en réserve ; chaque paire de feuillets récupérés lui apprend à stabiliser une nouvelle formule. |
+| Oris | Le veilleur confie son lanternon à l’artisan Aster et devient redoutable sous sa lumière quand la garde s’éternise. |
+| Sygil | Son orage en bouteille grossit à force d’accumuler des essais de laboratoire. |
+| Veyra | Son carnet de vigie l’aide à rester concentrée face à l’assaut et à tirer les leçons du duel. |
+| Aster | Le lunetier assemble ses talismans sur place, puis profite de l’ouverture pour agir. |
+| Chudus | L’aîné méthodique annote chaque répétition de Chadus ; son brouillon déjoue la formule d’en face et nourrit leur réserve. |
+| Chadus | L’improvisateur joue la partition de son frère de mémoire ; le travail préparatoire rend Brutal Mog plus foudroyant. |
+| Hald | Le maître de hache forge et attaque dans le même geste, avant que le fer ne refroidisse. |
+| Jarly Kyrk | Le capitaine abrite son équipage derrière son écu cabossé, puis donne le signal de l’action. |
+| Yrsa | La guetteuse au corbeau attend le mauvais appui pour frapper, surtout quand l’adversaire a l’initiative. |
+| Styr | Son bras de fer sert d’étau : il peut retremper une lame sans interrompre sa manœuvre. |
+| Runa | La graveuse donne d’abord une protection au clan, puis transforme la tenue du bouclier en occasion d’agir. |
+| Ulfr | L’éclaireur de fumée choisit le premier angle d’approche avant de refermer la distance. |
+| Balam | Le jaguar et son compagnon gardent la piste ensemble : l’un arrête la charge du regard, l’autre referme les plaies. |
+| Sak | Le passeur garde le compte des absents ; ses rites ramènent des forces à ceux qui n’étaient pas dans le duel. |
+| Ixïm | Il façonne des abris vivants et leur confie la sève qui ralentit les poursuivants. |
+| Kaan | Il défend la porte avec sa bête : le rideau d’eau restitue les coups et couvre les blessés. |
+| Chaak | La passeuse des pluies possède un rite pour empêcher les blessures avant de ramener ses compagnons à bon port. |
+| Ek | L’astronome du cénote mesure remous et pressions avec sa règle d’obsidienne ; sa vanne renvoie la crue sans abandonner les siens. |
+| Miloudi | Le gardien feint de s’assoupir pendant l’assaut ; dans le silence qui suit, les petits esprits répondent à son appel. |
+| Arbre Zouza | Son jus cicatrise lentement ; les familiers transportent la sève de branche en branche jusqu’aux autres blessés. |
+
 ## 1. Eredan iTCG : comment le jeu fonctionne
 
 ### 1.1 Tour de jeu, de la ligne à la défausse
@@ -106,9 +140,11 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Xibalba.** Une jungle de kapoks et d’avens cache des passages vers le monde des esprits. Au bord des cénotes, les chamans-jaguars marchent entre les deux rives ; les totems serpent-plume indiquent le chemin du retour. Les offrandes ne paient pas un péage : elles rappellent aux vivants les noms de ceux qui leur ont ouvert la voie. Le nom Xibalba vient du monde souterrain de la tradition maya k’iche’ ; la faction FACTION est une fiction et ses motifs mésoaméricains ne prétendent pas décrire une culture unique.
 
-**149 cartes distinctes** : 22 héros (9 de base et 13 ultra-rares), 77 autres cartes de base, 28 cartes tirées en booster (17 courantes et 11 rares), et 22 signatures. Les comptes reçoivent les 9 signatures des héros de base avec le socle ; chacune des 13 autres suit le déblocage de son héros. Les signatures ne font pas partie du tirage. Un deck personnalisé antérieur sans signature remplace sa dernière carte par celle du premier héros. Les 19 nouvelles cartes de base rejoignent le socle des comptes existants et des nouveaux comptes sans modifier automatiquement leurs decks. Les deux nouvelles neutres courantes sont tirées en booster.
+**147 cartes actives** : 22 héros (9 de base et 13 ultra-rares), 75 autres cartes de base, 28 cartes tirées en booster (17 courantes et 11 rares), et 22 signatures. Les comptes reçoivent les 9 signatures des héros de base avec le socle ; chacune des 13 autres suit le déblocage de son héros. Les signatures ne font pas partie du tirage. Un deck personnalisé antérieur de 20 cartes sans signature remplace sa dernière carte par celle du premier héros.
 
-**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Les 20 cartes comprennent exactement une signature, unique et jouable uniquement par son héros. Elle ne peut ni démarrer ni suivre un Enchaînement. Chaque autre carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Les 20 cartes comprennent exactement une signature, unique et jouable uniquement par son héros. Elle ne peut ouvrir que l’Enchaînement imprimé sur sa carte et ne peut jamais être jouée en deuxième carte. Chaque autre carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+
+**Cartes retirées.** Contrepas (N06) doublonnait la Parade et le Heurt, Écu de voyage (N12) la Cape de route, et Serment d’hospitalité (N16) les bonus de circonstance de Rempart de fortune et du Sang-froid. Leurs identifiants et exemplaires acquis sont conservés, mais ils ne sont plus distribués ni visibles dans la collection et le Grimoire. Un ancien deck qui en contient apparaît avec des places libres à compléter ; les parties déjà en cours restent compatibles.
 
 **Races et classes.** Un héros a une ou deux races et une ou deux classes ; aucune n’est principale. Les races sont indépendantes des factions et peuvent être reprises par de futures factions :
 

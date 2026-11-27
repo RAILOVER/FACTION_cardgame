@@ -158,12 +158,27 @@ body:has(.hub-screen) { background: #291b2d; }
 .booster-stage .hero-card .card-picture { flex: 1; }
 .scene-card .card-picture { background: #241a14; }
 .scene-card .card-picture .art { aspect-ratio: 744 / 600; object-fit: cover; }
+.scene-card[data-card-kind="action"] { --kind-color: #592e2a; --kind-ink: #ffdec7; }
+.scene-card[data-card-kind="item"] { --kind-color: #534233; --kind-ink: #ffe1ab; }
+.scene-card[data-card-kind="equipment"] { --kind-color: #344450; --kind-ink: #e5f4ff; }
+.scene-card[data-card-kind="familiar"] { --kind-color: #305336; --kind-ink: #e8ffca; }
+.scene-card[data-card-kind="spell"] { --kind-color: #392b62; --kind-ink: #eee1ff; }
+.scene-card[data-card-kind="theurgy"] { --kind-color: #5a4623; --kind-ink: #fff0bd; }
+.scene-card:is([data-card-kind="equipment"], [data-card-kind="familiar"]) { background: var(--kind-color); border-color: var(--kind-ink); }
+.card-type-icon { margin-inline-end: .25em; }
+.grimoire { display: grid; grid-template-columns: minmax(0,1fr) minmax(15rem,26%); gap: 1rem; align-items: start; }
+.grimoire-list { position: sticky; top: .5rem; max-height: calc(100dvh - 1rem); overflow: auto; padding: .8rem; background: #241a14; border: 1px solid #957950; border-radius: .5rem; }
+.grimoire-list :is(ul, ol) { padding: 0; list-style: none; display: grid; gap: .22rem; }
+.grimoire-list ul button { display: grid; grid-template-columns: 4rem 1fr auto; width: 100%; align-items: center; gap: .25rem; text-align: left; padding: .22rem .35rem; }
+.grimoire-heroes { grid-template-columns: repeat(3, minmax(0,1fr)); text-align: center; font-size: .75rem; }
+@media (max-width: 680px) { .grimoire { display: flex; flex-direction: column-reverse; } .grimoire-list { position: static; max-height: none; width: 100%; } }
 .booster-stage .hero-card .art { aspect-ratio: 2 / 3; object-fit: cover; border: 0; }
 .collection-panel .hero-card .art { aspect-ratio: 744 / 600; object-fit: cover; object-position: 50% 28%; border: 0; }
 :is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .card-name { background: linear-gradient(90deg,#17100cee,#3b2b19ed,#17100cee); border-color: #a38659; }
 :is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .card-kind { text-align: center; padding: .22rem .32rem; background: #241a14; border-top: 1px solid #957950; }
 .booster-stage .hero-card .card-body { display: none; }
 .collection-panel .card-kind { color: #ffdfab; border-block: 1px solid #8f6c44; margin: .12rem 0 0; }
+.scene-card[data-card-kind] .card-kind { background: var(--kind-color); color: var(--kind-ink); }
 .collection-panel .card .card-body { flex: 1; align-content: start; font-size: .86rem; margin: .3rem;
   padding: .4rem .48rem; border: 1px solid #988059; border-radius: .23rem; color: #2d2018; background: linear-gradient(130deg,#f1dfb9,#d8bf92); }
 .collection-panel .card-flavor { display: none; }
@@ -317,6 +332,7 @@ body:has(.hub-screen) { background: #291b2d; }
   border: 1px solid #af8655; border-radius: .13rem; color: #ffdc9c; background-color: #211611; font-size: clamp(.47rem,1.45dvh,.8rem); }
 .fighter-markers .art { height: 100%; object-fit: cover; }
 .fighter-markers b { position: absolute; left: -.13rem; bottom: -.1rem; padding: 0 .12rem; color: #fff6df; background: #201611; border-radius: .25rem; white-space: nowrap; }
+.fighter-markers .fighter-condition { color: #ffe3a8; background: #281c30; border-color: #d9b676; }
 .arena-canvas .fighter .card { height: 100%; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
 .arena-canvas .fighter .card-picture { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); min-height: 0; flex: 1; }
 .arena-canvas .fighter .card-picture .art { grid-area: 2 / 1; height: 100%; object-fit: cover; object-position: top; }

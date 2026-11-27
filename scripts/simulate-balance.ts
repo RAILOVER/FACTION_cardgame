@@ -6,12 +6,12 @@ const alternate = (name: string, index: number, ids: (string | [string])[]): Dec
 });
 const variants = [
   { ...alternate("Ophir · Garde de l’archive", 0, ["B01", ["B03"], "B04", "B17", "B18", "B39", ["B05"], "N04", ["B22"], "B37", "B38", "B28"]), heroes: ["BP4", "BP1", "BP3"] },
-  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", "N16", "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP6"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V17"], ["V19"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V29", ["V03"]]), heroes: ["VP4", "VP5", "VP6"] },
+  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", ["R35"], "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP6"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V14"], ["V23"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V29", ["V03"]]), heroes: ["VP4", "VP5", "VP6"] },
 ];
 const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B04", ["B13"], ["B14"], "B23", "B18", "B38", "N04", "B39", ["B07"]]);
 const mixed = [
-  { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B15", "B17"] },
+  { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B40", "B17"] },
   { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", ["N05"], "N19", ["R08"], ["R18"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
   { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V29"]), heroes: ["VP4", "VP5", "VP3"] },
 ];
@@ -24,7 +24,7 @@ function natureSignature(name: string, hero: string, signature: string): Deck {
   };
 }
 const newSignatures = [
-  { ...mixed[0], name: "Ophir · Rien à signaler", cards: mixed[0].cards.map(id => ({ B23: "B24", B13: "B17", B14: "B05", B15: "B22", B07: "B37" } as Record<string, string>)[id] ?? id) },
+  { ...mixed[0], name: "Ophir · Rien à signaler", cards: mixed[0].cards.map(id => ({ B23: "B24", B13: "B17", B14: "B05", B40: "B22", B07: "B37" } as Record<string, string>)[id] ?? id) },
   natureSignature("Xibalba · Les Dormeurs", "VP7", "V24"),
   natureSignature("Xibalba · La Sève", "VP8", "V25"),
 ];
@@ -118,10 +118,14 @@ function evaluate(before: State, after: State, side: Side, picks: Pick[], policy
       if (f.dead) return n;
       const life = Math.min(f.hp / 7, 1.4);
       const gear = Object.values(f.attached).reduce((value, a) => value +
-        Math.min(a.charges ?? 3, 3) * .35 + .5 * (a.forgeLevel ?? 0), 0);
+        Math.min(a.charges ?? 3, 3) * (cards[a.id].type === "Familier" && heroes[f.id].faction === "V" ? .5 : .35) +
+        .5 * (a.forgeLevel ?? 0), 0);
       const spirit = (f.lastingSpirit ?? 0) * (heroes[f.id].faction === "B" ? 1.05 : .6);
-      return n + life * (gear + spirit + Math.min(f.regeneration ?? 0, heroes[f.id].hp - f.hp) * .45 -
-        (f.poison ?? 0) * .55 - (f.wither ?? 0) * .28);
+      const familiarAllies = f.id === "VP8" ? player.line.filter(a => a !== f && !a.dead && a.attached.Familier && a.hp < heroes[a.id].hp).length : 0;
+      const recovery = Math.min(f.regeneration ?? 0, heroes[f.id].hp - f.hp) * (.55 + .2 * familiarAllies);
+      const opposingMages = state.players[other(i)].line.filter(a => !a.dead && heroes[a.id].woman && heroes[a.id].classes.includes("Mage")).length;
+      const hypergamy = f.hypergamyUntil !== undefined && f.hypergamyUntil > state.turn ? opposingMages * .75 : 0;
+      return n + life * (gear + spirit + recovery + hypergamy - (f.poison ?? 0) * .4 - (f.wither ?? 0) * .28);
     }, drawPayoffs);
   };
   const cost = (policy === "endurance" ? 1.5 : .85) + (remaining <= 7 ? .75 : 0);

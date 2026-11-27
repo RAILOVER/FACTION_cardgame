@@ -2,7 +2,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
+import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
@@ -50,11 +50,28 @@ function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string
 }
 
 function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; refresh: () => Promise<void> }) {
-  const [deck, setDeck] = useState<Deck>(structuredClone(starterDecks[0])), [id, setId] = useState(""), [busy, setBusy] = useState(false);
-  const [faction, setFaction] = useState<Faction>("B");
-  const compatible = Object.keys(cards).filter(k => profile.collection[k] && deck.heroes.some(h => canUse(heroes[h], cards[k])));
+  const [deck, setDeck] = useState<Deck>({ name: "", heroes: [], cards: [] }), [id, setId] = useState(""), [busy, setBusy] = useState(false);
+  const [faction, setFaction] = useState<Faction>();
+  const [search, setSearch] = useState(""), [type, setType] = useState(""), [pool, setPool] = useState("");
+  const matches = (name: string) => name.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"));
+  const compatible = Object.keys(cards).filter(k => {
+    const card = cards[k];
+    return isActiveCard(k) && profile.collection[k] && (card.faction === faction || card.faction === "N") &&
+      (!pool || (pool === "neutral") === (card.faction === "N")) &&
+      (!type || card.type === type || card.slot === type) && matches(card.name);
+  });
   const allowed = validDeck(deck, profile.collection);
   const signature = deck.cards.find(k => cards[k].signature);
+  function remove(k: string) {
+    setDeck({ ...deck, cards: deck.cards.filter((c, i) => c !== k || i !== deck.cards.indexOf(k)) });
+  }
+  function open(nextId: string) {
+    const next = profile.decks[nextId];
+    setId(nextId);
+    setDeck(next ? structuredClone(next) : { name: "", heroes: [], cards: [] });
+    setFaction(next ? heroes[next.heroes[0]].faction : undefined);
+    setPool(""); setType(""); setSearch("");
+  }
   function pickHero(h: string) {
     const list = deck.heroes.includes(h) ? deck.heroes.filter(x => x !== h) : deck.heroes.length < 3 ? [...deck.heroes, h] : deck.heroes;
     setDeck({ ...deck, heroes: list, cards: deck.cards.filter(k => list.some(x => canUse(heroes[x], cards[k]))) });
@@ -64,31 +81,59 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     try { const res = await call<{ id: string }>({ op: "deck", id, deck }); setId(res.id); await refresh(); }
     finally { setBusy(false); }
   }
-  return <section className="panel">
-    <h2>Atelier de decks</h2>
+  return <section className="panel collection-panel">
+    <h2>Grimoire</h2>
     <div className="toolbar">
-      <label>Ouvrir un deck<select value={id} onChange={e => { const next = profile.decks[e.target.value] ?? starterDecks[0]; setId(e.target.value); setDeck(structuredClone(next)); setFaction(heroes[next.heroes[0]].faction); }}>
+      <label>Ouvrir un deck<select value={id} onChange={e => open(e.target.value)}>
         <option value="">Nouveau</option>{Object.entries(profile.decks).map(([k, d]) => <option key={k} value={k}>{d.name}</option>)}</select></label>
-      <label>Faction<select value={faction} onChange={e => { setFaction(e.target.value as Faction); setDeck(structuredClone(starterDecks.find(d => d.heroes[0][0] === e.target.value)!)); if (id.length !== 36) setId(""); }}>
-        {Object.entries(factions).map(([k, f]) => <option value={k} key={k}>{f.name}</option>)}</select></label>
-      <label>Nom du deck<input value={deck.name} maxLength={40} onChange={e => setDeck({ ...deck, name: e.target.value })} /></label>
     </div>
-    <h3>{deck.heroes.length} / 3 personnages</h3>
+    {!faction ? <>
+      <h3>Choisissez votre faction</h3>
+      <div className="toolbar">{(Object.keys(factions) as Faction[]).map(key => <button key={key} className="primary" onClick={() => setFaction(key)}>{factions[key].name}</button>)}</div>
+    </> : <div className="grimoire">
+    <div>
+      <div className="toolbar">
+        <strong>{factions[faction].name}</strong>
+        <button onClick={() => open("")}>Nouveau deck</button>
+        {!id && !deck.heroes.length && <button onClick={() => setDeck(structuredClone(starterDecks.find(d => heroes[d.heroes[0]].faction === faction)!))}>Utiliser le deck de départ</button>}
+      </div>
+    <h3>Héros de la faction</h3>
     <div className="catalog">{Object.keys(heroes).filter(k => heroes[k].faction === faction && profile.collection[k]).map(h =>
       <CardTile key={h} id={h}><button aria-pressed={deck.heroes.includes(h)} onClick={() => pickHero(h)}>{deck.heroes.includes(h) ? "Retirer" : "Choisir"} {nameOf(h)}</button></CardTile>)}</div>
-    <h3>{deck.cards.length} / 20 cartes</h3><p className="signature-label">{signature ? `Signature : ${nameOf(signature)}` : "Ajoutez une signature liée à un héros du deck."}</p>
+    <h3>Cartes de la collection</h3>
+    <div className="toolbar">
+      <label>Rechercher une carte<input type="search" value={search} onChange={e => setSearch(e.currentTarget.value)} /></label>
+      <label>Type<select value={type} onChange={e => setType(e.currentTarget.value)}>
+        <option value="">Tous les types</option>{["Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"].map(t => <option key={t}>{t}</option>)}
+      </select></label>
+      <label>Origine<select value={pool} onChange={e => setPool(e.currentTarget.value)}>
+        <option value="">Faction et neutres</option><option value="faction">Faction</option><option value="neutral">Neutres</option>
+      </select></label>
+    </div>
     <div className="catalog">{compatible.map(k => {
       const count = deck.cards.filter(c => c === k).length;
+      const usable = deck.heroes.some(h => canUse(heroes[h], cards[k]));
       return <CardTile id={k} key={k} count={count}><div className="toolbar">
-        <button aria-label={`Retirer ${nameOf(k)}`} disabled={!count} onClick={() => setDeck({ ...deck, cards: deck.cards.filter((c, i) => c !== k || i !== deck.cards.indexOf(k)) })}>−</button>
-        <button aria-label={`Ajouter ${nameOf(k)}`} disabled={cards[k].signature && signature ? signature === k : deck.cards.length === 20 || count >= Math.min(deckLimit(k), profile.collection[k])}
+        <button aria-label={`Ajouter ${nameOf(k)}`} title={!usable ? "Choisissez d’abord un héros compatible" : undefined}
+          disabled={!usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), profile.collection[k]))}
           onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
       </div></CardTile>;
     })}</div>
+    </div>
+    <aside className="grimoire-list" aria-label="Contenu du deck">
+      <label>Nom du deck<input value={deck.name} maxLength={40} onChange={e => setDeck({ ...deck, name: e.target.value })} /></label>
+      <ol className="grimoire-heroes">{[0, 1, 2].map(i => <li key={i}>{deck.heroes[i] ? <button onClick={() => pickHero(deck.heroes[i])} aria-label={`Retirer ${nameOf(deck.heroes[i])}`}>{nameOf(deck.heroes[i])} ×</button> : "Emplacement libre"}</li>)}</ol>
+      <h3>{deck.cards.length}/20 cartes</h3>
+      <p className="signature-label">{signature ? `Signature : ${nameOf(signature)}` : "Ajoutez une signature liée à un héros du deck."}</p>
+      <ul>{[...new Set(deck.cards)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "fr")).map(k =>
+        <li key={k}><button aria-label={`Retirer ${nameOf(k)}`} onClick={() => remove(k)}>
+          <small>{cards[k].slot ?? cards[k].type}</small><strong>{nameOf(k)}</strong><span>×{deck.cards.filter(c => c === k).length}</span>
+        </button></li>)}</ul>
     <div className="toolbar">
       <button className="primary" disabled={!allowed || busy} onClick={() => void save().catch(() => {})}>Enregistrer</button>
-      {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { setId(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
+      {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { open(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
     </div>
+    </aside></div>}
   </section>;
 }
 
@@ -217,6 +262,14 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       {Object.values(f.attached).map(a => <span key={a.serial} title={`${nameOf(a.id)}${a.charges === undefined ? "" : ` · ${a.charges} charge(s)`}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
         <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
       </span>)}
+      {!f.dead && ([
+        ["✦", f.lastingSpirit, "Esprit permanent"],
+        ["✚", f.regeneration, "Régénération : +1 PV à la fin de chaque duel restant"],
+        ["◉", f.poison, "Poison : 1 dégât direct à la fin de chaque duel restant"],
+        ["↓", f.wither, "Affaiblissement : malus d’Attaque au prochain duel"],
+        ["☾", f.sleepTurn === g.turn ? 1 : undefined, "Sommeil : ni carte ni frappe ce tour"],
+        ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
+      ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
     </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
@@ -401,6 +454,7 @@ export default function Home() {
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
   const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
+    (Object.hasOwn(heroes, id) || isActiveCard(id)) &&
     (filter === "all" || entry.faction === filter) &&
     (ownership === "all" || ((profile.collection[id] ?? 0) > 0) === (ownership === "owned"))) : [];
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>

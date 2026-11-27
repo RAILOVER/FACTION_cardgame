@@ -1,6 +1,68 @@
 # Revue game design de FACTION
 
-Relecture critique du catalogue bêta (22 héros, 105 cartes hors signatures, 22 signatures). Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
+Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
+
+## Passe de finitions : Enchaînements et équilibrage ciblé
+
+Les cinq illustrations V19, V26, V29, V31 et B40 sont intégrées. Les notes de visionnage de Galmara Bomb Noz et Crystal Storm décrivent notamment les synergies de sorts à porteur nommé et les séquences qui jouent préparation et effet dans un même duel. FACTION donne à 16 signatures un Enchaînement de type imprimé. Les trois identifiants de cartes retirées restent dans les données historiques, sans pouvoir être ajoutés aux decks.
+
+Passe limitée à trois modifications de héros (Hald +1 PV, Ixïm −1 Défense, Arbre Zouza −1 PV) et deux remplacements de contrôle par des soins d’équipe dans Portée des jaguars. Raideurs du fjord remplace la carte retirée N16 par Trempe de guerre. Le bot utilise les Enchaînements proposés par le moteur ; la matrice reste une mesure de sa politique de jeu et non un test humain.
+
+`npx tsx scripts/simulate-balance.ts --mixed --signatures --games=48 --seed=<graine>` : 9 504 parties (3 168 par graine). Un nul vaut un demi-point.
+
+| Starters | 1729 | 2689 | 3613 |
+| --- | ---: | ---: | ---: |
+| Ophir contre Skald | 60,4 % | 52,1 % | 39,6 % |
+| Ophir contre Xibalba | 47,9 % | 58,3 % | 50,0 % |
+| Skald contre Xibalba | 56,3 % | 39,6 % | 60,4 % |
+
+| De référence contre les huit autres références | 1729 | 2689 | 3613 | Cumul |
+| --- | ---: | ---: | ---: | ---: |
+| Garde de l’archive | 35,4 % | 45,4 % | 37,8 % | 39,5 % |
+| Raideurs du fjord | 60,9 % | 60,8 % | 56,8 % | 59,5 % |
+| Portée des jaguars | 37,4 % | 38,5 % | 39,5 % | 38,5 % |
+| Frères de la Tour | 46,4 % | 51,2 % | 48,4 % | 48,7 % |
+| Équipage de Runa | 58,1 % | 58,1 % | 59,0 % | 58,4 % |
+| Veilleurs du seuil | 42,8 % | 37,6 % | 34,2 % | 38,2 % |
+| Rien à signaler | 46,1 % | 42,6 % | 46,4 % | 45,0 % |
+| Les Dormeurs | 58,1 % | 50,7 % | 59,9 % | 56,2 % |
+| La Sève | 64,8 % | 65,1 % | 68,1 % | 66,0 % |
+
+Trois scores sur neuf des starters et cinq listes de référence sur neuf rentrent dans leur cible. Xibalba ne bat plus les deux autres starters sur chaque graine. La Sève descend sous son ancien score mais reste au-dessus de la cible ; Portée des jaguars gagne peu et reste sous la cible. Les changements étant mesurés ensemble, on ne peut pas attribuer ces écarts à une carte ni un héros isolé.
+
+## Historique : Familiers, durée et Grimoire
+
+Le catalogue passe de 127 à 128 cartes hors héros. On conserve les identifiants et les collections existantes : Veille de la portée devient un soin de garde, Piste jumelle devient un soin conditionné par un Familier et Sève du revers garde un seul duel de poison. Déluge de signes, Trempe de guerre et Pluie de retour ouvrent un Enchaînement sans Ordre. Le simulateur valorise davantage la Régénération aux PV réellement manquants, les Familiers de Xibalba et la conversion en Esprit, et dévalue le poison.
+
+Signatures modifiées : Brutal Mog gagne sa pleine puissance avec Chudus ou après deux pioches d’effet ; Nothing ever happens accélère cette réserve quand Chadus vit. Chez Xibalba, Le cousin gagne un Renvoi, Le jus prolonge la Régénération à bas PV, Regard du jaguar et Morsure du seuil convertissent le Familier en soin plutôt qu’en poison. Les Vannes du Cénote protègent Ek des cartes, renvoient une partie de la frappe et soignent la ligne. Les illustrations de B40, V19, V26, V29 et V31 restent à importer.
+
+Premier contrôle : `tsx scripts/simulate-balance.ts --games=48 --card-stats --seed=<graine>`, trois graines, 2 160 parties sur les six listes du scénario de base. Un nul vaut un demi-point.
+
+| Starters | 1729 | 2689 | 3613 |
+| --- | ---: | ---: | ---: |
+| Ophir contre Skald | 58,3 % | 54,2 % | 60,4 % |
+| Ophir contre Xibalba | 39,6 % | 35,4 % | 35,4 % |
+| Skald contre Xibalba | 43,8 % | 51,0 % | 35,4 % |
+
+Deux scores sur neuf atteignent 45–55 %. Xibalba est devant les deux autres starters à chaque graine. Les trois références seules s’établissent à 30,7 % pour la Garde de l’archive, 65,5 % pour les Raideurs du fjord et 53,8 % pour Portée des jaguars contre les deux autres références. Ces résultats ne valident ni l’équilibrage de la refonte ni une attribution causale à une carte.
+
+Contrôle des 12 listes : `tsx scripts/simulate-balance.ts --games=48 --mixed --signatures --card-stats --seed=<graine>`, mêmes graines, **9 504 parties**. Les scores des starters sont identiques au premier contrôle ; **12/66** paires sont dans la bande 45–55 % au cumul. Les Frères de la Tour jouent Hypergamy à la place de B15 ; Rien à signaler conserve B22 à cet emplacement. Les agrégats suivants excluent les starters, à raison de 1 152 parties par liste :
+
+| Référence | Score contre les huit autres références |
+| --- | ---: |
+| Garde de l’archive | 36,1 % |
+| Raideurs du fjord | 58,3 % |
+| Portée des jaguars | 37,5 % |
+| Frères de la Tour | 37,8 % |
+| Équipage de Runa | 52,7 % |
+| Veilleurs du seuil | 47,4 % |
+| Rien à signaler | 43,1 % |
+| Les Dormeurs | 63,2 % |
+| La Sève | 74,0 % |
+
+Quatre listes de référence sur neuf atteignent 40–60 %. Piste prioritaire à l’itération suivante : réduire l’écart entre le starter Xibalba / La Sève et Portée des jaguars, plutôt que réduire uniformément les soins de la faction. Les chiffres ne permettent pas encore d’isoler les cartes responsables.
+
+Les sections ci-dessous décrivent les versions **antérieures** et leurs mesures historiques.
 
 ## Refonte des factions : contrôle des starters
 
@@ -93,33 +155,32 @@ Même commande et mêmes graines : 9 504 parties. Les trois paires de starters r
 
 ### Audit des 22 signatures
 
-Sur un même porteur, une signature ne peut ni ouvrir ni rejoindre un Enchaînement ; sa disponibilité ne suffit cependant pas à justifier une différence de puissance brute. Comparaison avec le rôle jouable le plus proche :
+La signature ne peut jamais suivre un Enchaînement. Les 16 signatures qui affichent un Enchaînement peuvent l’ouvrir uniquement pour le type imprimé. Le tableau compare leur plafond dans le plan du héros, et non une supériorité dans tous les états de jeu.
 
-| Signature | Comparateur | Choix de jeu |
+| Signature | Comparateur | Atout décisif et limite |
 | --- | --- | --- |
-| B23 · Brutal Mog | B01 | Puissance inférieure avant deux pioches ; passe au-dessus du sort standard ensuite, sans Enchaînement. |
-| B24 · Nothing ever happens | B03, B04 | Annule la première carte adverse ; renonce aux dégâts de B03, ou à la deuxième pioche et à l’Enchaînement de B04. |
-| B25 · Dernière annotation | B01, B04, B17 | Deux points de puissance de moins que B01, mais pioche une ou deux cartes selon les pioches déjà réussies. B04 pioche deux cartes sans préparation ; B17 est moins puissant, mais, comme B04, s’enchaîne. |
-| B26 · Couture de cuivre | B04, B39 | Monte l’Esprit de Miren avec deux pioches possibles ; n’ouvre ni Sortilège ni Bijou. |
-| B27 · La porte veille | B37, B39 | Peut gagner deux Esprit avec préparation ; sans pioche immédiate ni Enchaînement. |
-| B28 · Orage en bouteille | B22 | Plus faible hors Ordre, plus puissant pendant l’Ordre ; tous deux plafonnent le bonus de pioche. |
-| B29 · La garde du détail | B05, B16 | Pioche même à l’initiative, mais B05 protège mieux après la montée en pioche et B16 peut s’enchaîner. |
-| B30 · Mise au point | B01, B17 | Pic sous Bijou et pioche ; B01 ou B17 peuvent le dépasser avec davantage d’Esprit, sans cette condition d’équipement. |
-| R23 · Headshot | R34 | Pic de trois dégâts avec Armure et blessures ; R34 inflige au moins un dégât même intact et peut s’enchaîner. |
-| R24 · Dernier coup d’enclume | R13, R35 | Deux niveaux possibles sur une Arme déjà posée ; R13 peut ouvrir vers une Arme et R35 peut suivre la pose dans le même duel. |
-| R25 · Le corbeau d’abord | R21, R01 | Bannière d’Attaque pour le banc, plutôt que Bannière défensive ou attaque personnelle permanente. |
-| R26 · Poigne de braise | R36, R22 | Du plein de PV, R36 donne plus d’Attaque pour le même coût ; blessé, Styr dépasse R36 mais doit encore payer les PV que R22 n’exige pas. |
-| R27 · Charnière du monde | R15 | Même recharge ; meilleure Défense équipé, aucune sans Armure. |
-| R28 · Pas de témoin | R37, R17 | Amplifie la frappe et gagne du direct à bas PV ; R37 inflige du direct sans attendre ce seuil, R17 donne tout son bonus sans blessure. |
-| V24 · Le cousin | V14, V17 | Malus de frappe immédiat et futur ; ne renvoie pas de dégâts comme V14 ni ne s’enchaîne en Théurgie comme V17. |
-| V25 · Le jus | N04, V20 | Soin immédiat inférieur au baume, mais régénération pouvant durer trois duels à bas PV, sans Enchaînement. |
-| V26 · Regard du jaguar | V13, V14 | Malus immédiat plus fort et poison si Familier déjà posé ; ni dégât direct de V13 ni Renvoi de V14. |
-| V27 · Rendre le nom | V23, V03 | Soigne plus si la ligne entière est entamée ; V23 protège davantage de la frappe et V03 soigne davantage une cible unique. |
-| V28 · Sous la canopée | V05, V21 | Meilleur Renvoi si Ixïm doit subir la frappe, moins de prévention que V05 et pas d’ouverture vers un Familier comme V21. |
-| V29 · Morsure du seuil | V04, V13 | Plus longue durée de poison seule ; aucun dégât immédiat et risque que la cible ne rejoue pas assez de duels. |
-| V30 · La pluie se souvient | V20, V03 | Régénération plus longue ; V20 ouvre une Théurgie et V03 soigne plus vite une cible au choix. |
-| V31 · La dernière étoile | V38, V17 | Immunité et malus futur ; V38 soigne en plus et V17 peut ouvrir une seconde Théurgie. |
-
+| B23 · Brutal Mog | B01 | Égale Sceau vif seul ; avec Chudus ou deux pioches, l’excède de 3 puissance, sans pouvoir enchaîner. |
+| B24 · Nothing ever happens | B04 | Annule la première carte adverse et pioche trois cartes avec Chadus. Enchaîne une Action, pas un Sortilège. |
+| B25 · Dernière annotation | B01, B04 | Réunit dégâts et pioche dans un même Enchaînement ; Sceau vif frappe plus fort seul et Aegide pioche plus sans préparation. |
+| B26 · Couture de cuivre | B04, B39 | Deux pioches et de l’Esprit permanent si elles réussissent ; ouvre ensuite un Sortilège. |
+| B27 · La porte veille | B37, B39 | Jusqu’à deux Esprit permanents avec deux pioches déjà réussies ; permet un Sortilège, mais ne pioche pas elle-même. |
+| B28 · Orage en bouteille | B22 | Convertit la pioche en puissance et ouvre un Sortilège ; seule, reste moins forte hors Ordre. |
+| B29 · La garde du détail | B05, B16 | Donne simultanément Esprit, pioche et accès à un Sortilège sans dépendre de l’Ordre ; Clair-signe a un meilleur bonus d’Esprit seul. |
+| B30 · Mise au point | B01, B17 | Jusqu’à 7 puissance, une pioche et un Enchaînement Bijou ; un sort indexé sur l’Esprit garde un plafond brut plus haut. |
+| R23 · Headshot | R34 | Défense et jusqu’à 4 dégâts directs sous Armure, avec Enchaînement Armure ; Ricochet blesse même à plein PV. |
+| R24 · Dernier coup d’enclume | R13, R35 | Jusqu’à deux niveaux sur une Arme existante et Enchaînement Arme ; remplacer l’Arme renonce à ses niveaux. |
+| R25 · Le corbeau d’abord | R21, R01 | Seule Bannière de ce groupe à donner de l’Attaque au banc et à ouvrir une Action. |
+| R26 · Poigne de braise | R36, R22 | Jusqu’à 5 Attaque pour Styr blessé ; à plein PV, Furie des cicatrices reste plus efficace. |
+| R27 · Charnière du monde | R15 | Recharge et 2 Défense sous Armure, puis possibilité de poser une Armure. Sans équipement, R15 protège davantage seul. |
+| R28 · Pas de témoin | R37, R17 | Combine attaque, direct à bas PV et Enchaînement Arme ; les alternatives frappent mieux si Ulfr est intact. |
+| V24 · Le cousin | V17, V21 | Deux duels de malus et un Renvoi de 3 dans une seule carte ; le malus peut réduire le Renvoi effectivement obtenu. |
+| V25 · Le jus | N04, V20 | La Régénération atteint quatre duels à bas PV et nourrit le passif d’Arbre Zouza ; moins de soin immédiat que le baume. |
+| V26 · Regard du jaguar | V13, V14 | Combine malus, soin et Régénération avec un Familier ; sans Familier, ne fournit que le malus. |
+| V27 · Rendre le nom | V23, V03 | Jusqu’à 6 PV sur la ligne et un Enchaînement Familier ; V03 soigne mieux une cible unique et V23 protège mieux la frappe. |
+| V28 · Sous la canopée | V05, V21 | Jusqu’à 3 de Renvoi plus un soin avec le même Enchaînement Familier que V21 ; suppose de subir la frappe. |
+| V29 · Morsure du seuil | V13, V21 | Combine Renvoi de 3 et jusqu’à 6 PV de ligne sous Familier, avec Enchaînement Familier. |
+| V30 · La pluie se souvient | V20, V03 | Jusqu’à 5 PV en plusieurs duels et Enchaînement Familier ; V03 reste le meilleur soin d’urgence d’un autre héros. |
+| V31 · Les Vannes du Cénote | V38, V21 | Réunit Immunité, Renvoi de 4 et soin de ligne dans un seul engagement, sans Enchaînement. |
 ## Constats et corrections
 
 | Priorité | ID | Problème | Décision |
