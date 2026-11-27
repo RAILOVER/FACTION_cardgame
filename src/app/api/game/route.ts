@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { baseCollection, drawBooster, starterDecks, validDeck, type Deck } from "../../../lib/catalog";
+import { baseCollection, drawBooster, starterDecks, validDeck, withBaseCollection, type Deck } from "../../../lib/catalog";
 import { advanceExpired, perform, playerView, start, type State, type Side } from "../../../lib/engine";
 
 type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
@@ -20,6 +20,7 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const validId = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 const ok = (result: unknown) => NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 const problem = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+const defaultDecks = Object.fromEntries(starterDecks.map(d => [d.heroes[0][0], d]));
 
 function checked<T>(result: { data: T; error: unknown }): T {
   if (result.error) throw Error("Erreur de stockage.");
@@ -27,7 +28,8 @@ function checked<T>(result: { data: T; error: unknown }): T {
 }
 
 async function getProfile(db: Db, id: string): Promise<Profile | null> {
-  return checked(await db.from("profiles").select("*").eq("id", id).maybeSingle());
+  const profile = checked(await db.from("profiles").select("*").eq("id", id).maybeSingle());
+  return profile ? { ...profile, collection: withBaseCollection(profile.collection), decks: { ...profile.decks, ...defaultDecks } } : null;
 }
 
 async function lobby(db: Db, id: string, action: string, payload = {}) {
@@ -84,7 +86,7 @@ export async function POST(req: Request) {
       const pseudo = typeof raw === "string" ? raw.trim() : "";
       if (!/^[\p{L}\p{N}][\p{L}\p{N} _'-]{1,23}$/u.test(pseudo)) return problem("Pseudo invalide (2 à 24 caractères).");
       checked(await db.from("profiles").upsert({
-        id, pseudo, collection: baseCollection, decks: Object.fromEntries(starterDecks.map(d => [d.heroes[0][0], d])),
+        id, pseudo, collection: baseCollection, decks: defaultDecks,
       }, { onConflict: "id", ignoreDuplicates: true }));
       profile = await getProfile(db, id);
       if (!profile) throw Error("Impossible de créer le profil.");

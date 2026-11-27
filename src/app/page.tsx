@@ -2,7 +2,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { canUse, cards, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
+import { canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardFace, CardFlip, CardTile } from "./card";
 
@@ -126,11 +126,12 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
-    if (g.hand[p.index] === "N05") {
+    const kind = cardTarget(g.hand[p.index]);
+    if (kind === "attachment") {
       const attachment = Object.values(g.players[vs].line[g.pair![vs]].attached).find(o => o.serial === p.target);
       return `${nameOf(g.hand[p.index])} → ${attachment ? nameOf(attachment.id) : "Objet"}`;
     }
-    const targetSide = g.hand[p.index] === "V07" ? vs : side;
+    const targetSide = kind === "enemy" ? vs : side;
     return `${nameOf(g.hand[p.index])} → ${nameOf(g.players[targetSide].line[p.target].id)}`;
   };
   return <section className="panel arena">

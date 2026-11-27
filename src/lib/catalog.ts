@@ -4,8 +4,13 @@ export type Race = "Humain" | "Nordique" | "Sylvain" | "Esprit" | "Jaguar" | "Se
 export type Slot = "Arme" | "Armure" | "Bijou" | "Familier";
 export type CardType = "Action" | "Objet" | "Familier" | "Sortilège" | "Théurgie";
 export type Deck = { name: string; heroes: string[]; cards: string[] };
-export type Hero = { name: string; faction: Faction; rarity: "base" | "ultra"; races: Race[]; classes: Class[]; amin: number; amax: number; def: number; spi: number; hp: number; ability?: string; order: string; flavor: string };
-export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string };
+export type Hero = { name: string; faction: Faction; rarity: "base" | "ultra"; races: Race[]; classes: Class[]; amin: number; amax: number; def: number; spi: number; hp: number; ability?: string; order: string; orderTurns: [number, number]; flavor: string };
+export type Effect = {
+  kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw";
+  amount: number;
+  when?: "initiative" | "defense" | "armed" | "armored" | "bonded" | "foeEquipped" | "order" | "sequel";
+};
+export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string; effects?: Effect[]; gear?: { attack?: number; defense?: number; spirit?: number }; sequel?: string };
 
 export const factions: Record<Faction, { name: string; theme: string }> = {
   B: { name: "La Tour d’Ophir", theme: "Mages des livres vivants et des glyphes interdits." },
@@ -13,26 +18,31 @@ export const factions: Record<Faction, { name: string; theme: string }> = {
   V: { name: "Xibalba", theme: "Les gardiens-jaguars veillent sur les passages du monde des esprits." },
 };
 
+type CardTraits = Pick<Card, "slot" | "restriction" | "race" | "gear" | "sequel"> & Partial<Pick<Card, "unique" | "zone">>;
+const entry = (faction: Card["faction"], rarity: Card["rarity"], type: CardType, name: string, text: string, effects: Effect[], traits: CardTraits = {}): Card =>
+  ({ name, faction, rarity, type, text, effects, unique: false, zone: false, ...traits });
+const e = (kind: Effect["kind"], amount: number, when?: Effect["when"]): Effect => ({ kind, amount, when });
+
 export const heroes: Record<string, Hero> = {
 
-  BP1: {"name":"Ilyr","faction":"B","rarity":"base","races":["Humain"],"classes":["Mage"],"amin":3,"amax":5,"def":2,"spi":2,"hp":12,"order":"Tours 1 et 4 : gagne 1 en Esprit.","flavor":"Chaque page qu’il tourne fait cliqueter une serrure de la Tour."},
-  BP2: {"name":"Miren","faction":"B","rarity":"base","races":["Humain","Nordique"],"classes":["Mage","Combattant"],"amin":4,"amax":6,"def":1,"spi":2,"hp":13,"order":"Tours 2 et 5 : gagne 2 en Attaque.","flavor":"Elle restaure les grimoires que l’encre a commencé à dévorer."},
-  BP3: {"name":"Oris","faction":"B","rarity":"base","races":["Sylvain"],"classes":["Mage","Prêtre"],"amin":3,"amax":4,"def":2,"spi":3,"hp":12,"ability":"En défense, gagne 1 en Défense au début du combat.","order":"Tours 3 et 6 : gagne 1 en Attaque.","flavor":"Il escorte les lecteurs jusque dans les étages qui n’existent pas encore."},
-  BP4: {"name":"Sygil","faction":"B","rarity":"ultra","races":["Esprit"],"classes":["Mage"],"amin":4,"amax":5,"def":1,"spi":3,"hp":12,"order":"Tours 2 et 5 : son premier Sortilège offensif inflige 1 dégât magique de plus à l’adversaire du duel.","flavor":"Il écrit les signes à la pointe d’un orage enfermé dans une fiole."},
-  BP5: {"name":"Veyra","faction":"B","rarity":"ultra","races":["Humain","Esprit"],"classes":["Mage","Combattant"],"amin":3,"amax":5,"def":3,"spi":1,"hp":12,"ability":"En défense, gagne 1 en Esprit au début du combat.","order":"Tours 3 et 6 : gagne 1 en Défense.","flavor":"Elle garde le livre qui prédit la mort de son lecteur."},
-  BP6: {"name":"Aster","faction":"B","rarity":"ultra","races":["Sylvain","Esprit"],"classes":["Mage"],"amin":3,"amax":5,"def":1,"spi":2,"hp":14,"order":"Tours 1 et 4 : après les coups, se soigne de 2 PV si aucun de ses Sortilèges à dégâts magiques immédiats ne s’est résolu ce combat.","flavor":"Il écoute les livres rêver dans le silence des combles."},
-  RP1: {"name":"Hald","faction":"R","rarity":"base","races":["Humain","Nordique"],"classes":["Combattant"],"amin":5,"amax":7,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 1 et 4 : gagne 1 en Attaque.","flavor":"Il forge ses haches au-dessus du fjord où la montagne saigne."},
-  RP2: {"name":"Brynja","faction":"R","rarity":"base","races":["Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":3,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 2 et 5 : gagne 1 en Défense.","flavor":"Son bouclier porte un serment pour chaque équipage qu’elle a ramené."},
-  RP3: {"name":"Yrsa","faction":"R","rarity":"base","races":["Nordique"],"classes":["Maraudeur","Mage"],"amin":5,"amax":7,"def":2,"spi":1,"hp":13,"ability":"Gagne 1 en Attaque au début du combat contre un Mage.","order":"Tours 3 et 6 : gagne 1 en Esprit.","flavor":"Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent."},
-  RP4: {"name":"Styr","faction":"R","rarity":"ultra","races":["Nordique","Esprit"],"classes":["Combattant"],"amin":6,"amax":8,"def":1,"spi":0,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 3 et 6 : gagne 2 en Défense.","flavor":"On l’entend rire quand une rune de fureur mord sa peau."},
-  RP5: {"name":"Runa","faction":"R","rarity":"ultra","races":["Humain","Nordique"],"classes":["Combattant","Prêtre"],"amin":4,"amax":5,"def":3,"spi":2,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 1 et 4 : gagne 2 en Attaque.","flavor":"Elle sait graver la rune qui permet aux portes de tenir contre la mer."},
-  RP6: {"name":"Ulfr","faction":"R","rarity":"ultra","races":["Nordique","Esprit"],"classes":["Maraudeur"],"amin":4,"amax":7,"def":2,"spi":2,"hp":12,"ability":"Gagne 1 en Attaque au début du combat contre un Prêtre.","order":"Tours 2 et 5 : gagne 1 en Défense.","flavor":"Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau."},
-  VP1: {"name":"Balam","faction":"V","rarity":"base","races":["Humain","Jaguar"],"classes":["Combattant","Maraudeur"],"amin":5,"amax":7,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après un Familier.","order":"Tours 1 et 4 : gagne 1 en Défense.","flavor":"Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas."},
-  VP2: {"name":"Sak","faction":"V","rarity":"base","races":["Humain"],"classes":["Prêtre"],"amin":3,"amax":5,"def":2,"spi":2,"hp":13,"order":"Tours 2 et 5 : gagne 1 en Esprit.","flavor":"Il rend chaque nom offert au cénote à la famille qui l’a perdu."},
-  VP3: {"name":"Ixïm","faction":"V","rarity":"base","races":["Sylvain"],"classes":["Mage"],"amin":3,"amax":5,"def":1,"spi":3,"hp":12,"order":"Tours 3 et 6 : gagne 2 en Défense.","flavor":"Il parle à la forêt par les graines qu’il sème au bord des portes."},
-  VP4: {"name":"Kaan","faction":"V","rarity":"ultra","races":["Jaguar","Serpentin"],"classes":["Combattant"],"amin":4,"amax":7,"def":3,"spi":0,"hp":13,"ability":"Peut jouer une Action en Enchaînement après un Familier.","order":"Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible.","flavor":"Les racines du kapok se replient à son passage comme devant un ancien."},
-  VP5: {"name":"Chaak","faction":"V","rarity":"ultra","races":["Serpentin","Esprit"],"classes":["Prêtre"],"amin":3,"amax":4,"def":2,"spi":3,"hp":12,"order":"Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible.","flavor":"Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre."},
-  VP6: {"name":"Ek","faction":"V","rarity":"ultra","races":["Serpentin"],"classes":["Mage","Prêtre"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"order":"Tours 3 et 6 : gagne 2 en Esprit.","flavor":"Il compte les étoiles qu’on ne voit que depuis le fond du cénote."},
+  BP1: {"name":"Ilyr","faction":"B","rarity":"base","races":["Humain"],"classes":["Mage"],"amin":3,"amax":5,"def":2,"spi":2,"hp":13,"order":"Tours 1 et 4 : gagne 1 en Esprit.","orderTurns":[1,4],"flavor":"Chaque page qu’il tourne fait cliqueter une serrure de la Tour."},
+  BP2: {"name":"Miren","faction":"B","rarity":"base","races":["Humain","Nordique"],"classes":["Mage","Combattant"],"amin":4,"amax":6,"def":2,"spi":2,"hp":13,"order":"Tours 2 et 5 : gagne 2 en Attaque.","orderTurns":[2,5],"flavor":"Elle restaure les grimoires que l’encre a commencé à dévorer."},
+  BP3: {"name":"Oris","faction":"B","rarity":"base","races":["Sylvain"],"classes":["Mage","Prêtre"],"amin":3,"amax":5,"def":2,"spi":3,"hp":12,"ability":"En défense, gagne 1 en Défense au début du combat.","order":"Tours 3 et 6 : gagne 1 en Attaque.","orderTurns":[3,6],"flavor":"Il escorte les lecteurs jusque dans les étages qui n’existent pas encore."},
+  BP4: {"name":"Sygil","faction":"B","rarity":"ultra","races":["Esprit"],"classes":["Mage"],"amin":4,"amax":5,"def":1,"spi":3,"hp":13,"order":"Tours 2 et 5 : son premier Sortilège offensif inflige 1 dégât magique de plus à l’adversaire du duel.","orderTurns":[2,5],"flavor":"Il écrit les signes à la pointe d’un orage enfermé dans une fiole."},
+  BP5: {"name":"Veyra","faction":"B","rarity":"ultra","races":["Humain","Esprit"],"classes":["Mage","Combattant"],"amin":4,"amax":6,"def":3,"spi":1,"hp":13,"ability":"En défense, gagne 1 en Esprit au début du combat.","order":"Tours 3 et 6 : gagne 1 en Défense.","orderTurns":[3,6],"flavor":"Elle garde le livre qui prédit la mort de son lecteur."},
+  BP6: {"name":"Aster","faction":"B","rarity":"ultra","races":["Sylvain","Esprit"],"classes":["Mage"],"amin":3,"amax":5,"def":2,"spi":2,"hp":14,"order":"Tours 1 et 4 : après les coups, se soigne de 2 PV si aucun de ses Sortilèges à dégâts magiques immédiats ne s’est résolu ce combat.","orderTurns":[1,4],"flavor":"Il écoute les livres rêver dans le silence des combles."},
+  RP1: {"name":"Hald","faction":"R","rarity":"base","races":["Humain","Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 1 et 4 : gagne 1 en Attaque.","orderTurns":[1,4],"flavor":"Il forge ses haches au-dessus du fjord où la montagne saigne."},
+  RP2: {"name":"Brynja","faction":"R","rarity":"base","races":["Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 2 et 5 : gagne 1 en Défense.","orderTurns":[2,5],"flavor":"Son bouclier porte un serment pour chaque équipage qu’elle a ramené."},
+  RP3: {"name":"Yrsa","faction":"R","rarity":"base","races":["Nordique"],"classes":["Maraudeur","Mage"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"ability":"Gagne 1 en Attaque au début du combat contre un Mage.","order":"Tours 3 et 6 : gagne 1 en Esprit.","orderTurns":[3,6],"flavor":"Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent."},
+  RP4: {"name":"Styr","faction":"R","rarity":"ultra","races":["Nordique","Esprit"],"classes":["Combattant"],"amin":5,"amax":7,"def":1,"spi":0,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 3 et 6 : gagne 2 en Défense.","orderTurns":[3,6],"flavor":"On l’entend rire quand une rune de fureur mord sa peau."},
+  RP5: {"name":"Runa","faction":"R","rarity":"ultra","races":["Humain","Nordique"],"classes":["Combattant","Prêtre"],"amin":4,"amax":5,"def":3,"spi":2,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 1 et 4 : gagne 2 en Attaque.","orderTurns":[1,4],"flavor":"Elle sait graver la rune qui permet aux portes de tenir contre la mer."},
+  RP6: {"name":"Ulfr","faction":"R","rarity":"ultra","races":["Nordique","Esprit"],"classes":["Maraudeur"],"amin":4,"amax":6,"def":2,"spi":2,"hp":12,"ability":"Gagne 1 en Attaque au début du combat contre un Prêtre.","order":"Tours 2 et 5 : gagne 1 en Défense.","orderTurns":[2,5],"flavor":"Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau."},
+  VP1: {"name":"Balam","faction":"V","rarity":"base","races":["Humain","Jaguar"],"classes":["Combattant","Maraudeur"],"amin":5,"amax":7,"def":2,"spi":1,"hp":13,"ability":"Peut jouer une Action en Enchaînement après un Familier.","order":"Tours 1 et 4 : gagne 1 en Défense.","orderTurns":[1,4],"flavor":"Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas."},
+  VP2: {"name":"Sak","faction":"V","rarity":"base","races":["Humain"],"classes":["Prêtre"],"amin":3,"amax":5,"def":2,"spi":2,"hp":13,"order":"Tours 2 et 5 : gagne 1 en Esprit.","orderTurns":[2,5],"flavor":"Il rend chaque nom offert au cénote à la famille qui l’a perdu."},
+  VP3: {"name":"Ixïm","faction":"V","rarity":"base","races":["Sylvain"],"classes":["Mage"],"amin":4,"amax":5,"def":1,"spi":3,"hp":12,"order":"Tours 3 et 6 : gagne 2 en Défense.","orderTurns":[3,6],"flavor":"Il parle à la forêt par les graines qu’il sème au bord des portes."},
+  VP4: {"name":"Kaan","faction":"V","rarity":"ultra","races":["Jaguar","Serpentin"],"classes":["Combattant"],"amin":4,"amax":7,"def":3,"spi":0,"hp":13,"ability":"Peut jouer une Action en Enchaînement après un Familier.","order":"Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible.","orderTurns":[2,5],"flavor":"Les racines du kapok se replient à son passage comme devant un ancien."},
+  VP5: {"name":"Chaak","faction":"V","rarity":"ultra","races":["Serpentin","Esprit"],"classes":["Prêtre"],"amin":3,"amax":4,"def":2,"spi":3,"hp":12,"order":"Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible.","orderTurns":[1,4],"flavor":"Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre."},
+  VP6: {"name":"Ek","faction":"V","rarity":"ultra","races":["Serpentin"],"classes":["Mage","Prêtre"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"order":"Tours 3 et 6 : gagne 2 en Esprit.","orderTurns":[3,6],"flavor":"Il compte les étoiles qu’on ne voit que depuis le fond du cénote."},
 };
 
 export const cards: Record<string, Card> = {
@@ -78,17 +88,70 @@ export const cards: Record<string, Card> = {
   V10: {"name":"Lichen parlant","faction":"N","rarity":"common","type":"Sortilège","unique":false,"zone":false,"text":"Inflige 3 dégâts magiques à l’adversaire du duel. S’il est le seul adversaire vivant à la résolution, inflige 4 dégâts magiques à la place.","restriction":"Mage","race":"Sylvain"},
   V11: {"name":"Serpent-plume","faction":"V","rarity":"rare","type":"Familier","slot":"Familier","unique":true,"zone":false,"text":"Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV.","race":"Jaguar"},
   V12: {"name":"Veille du jaguar","faction":"V","rarity":"rare","type":"Action","unique":true,"zone":false,"text":"À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus.","race":"Jaguar"},
+
+  N07: entry("N", "base", "Action", "Qui sème le vent…", "Votre personnage gagne 1 en Attaque. Vous pouvez enchaîner avec « …récolte la cendre ».", [e("attack", 1)], { sequel: "N08" }),
+  N08: entry("N", "base", "Action", "…récolte la cendre", "Votre personnage gagne 1 en Défense. Si vous avez joué « Qui sème le vent… » en première carte et que votre frappe blesse l’adversaire du duel, infligez-lui 3 dégâts directs après les coups.", [e("defense", 1), e("strike", 3, "sequel")]),
+  N09: entry("N", "base", "Action", "Rempart de fortune", "Votre personnage gagne 1 en Défense et 1 en Esprit.", [e("defense", 1), e("spirit", 1)]),
+  N10: entry("N", "base", "Action", "Relève", "Votre personnage gagne 1 en Défense. Après les coups, soignez de 2 PV un allié hors du duel, choisi à l’engagement.", [e("defense", 1), e("healAlly", 2)], { race: "Humain" }),
+  N11: entry("N", "base", "Action", "Défi loyal", "Votre personnage gagne 1 en Attaque, ou 3 si son Ordre est actif.", [e("attack", 1), e("attack", 2, "order")], { restriction: "Combattant" }),
+  N12: entry("N", "base", "Objet", "Écu de voyage", "Après les coups, cette Armure s’active. Son porteur gagne 1 en Défense tant qu’il la porte.", [], { slot: "Armure", gear: { defense: 1 } }),
+  N13: entry("N", "base", "Action", "Angle mort", "Votre personnage gagne 1 en Attaque. Si son adversaire porte un Objet ou un Familier, celui-ci perd 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "foeEquipped")], { restriction: "Maraudeur" }),
+  N14: entry("N", "common", "Théurgie", "Nom retrouvé", "Votre personnage gagne 1 en Esprit. Après les coups, il se soigne de 1 PV.", [e("spirit", 1), e("heal", 1)]),
+  N15: entry("N", "common", "Objet", "Fil d’argent", "Après les coups, ce Bijou s’active. Son porteur gagne 1 en Esprit tant qu’il le porte.", [], { slot: "Bijou", gear: { spirit: 1 }, race: "Esprit" }),
+  N16: entry("N", "rare", "Action", "Serment d’hospitalité", "Votre personnage gagne 1 en Défense. Si son Ordre est actif, il gagne aussi 2 en Esprit.", [e("defense", 1), e("spirit", 2, "order")], { race: "Nordique", unique: true }),
+
+  B13: entry("B", "base", "Action", "Pas ce grimoire…", "Votre personnage gagne 1 en Esprit. Vous pouvez enchaîner avec « …il mord ».", [e("spirit", 1)], { restriction: "Mage", sequel: "B14" }),
+  B14: entry("B", "base", "Sortilège", "…il mord", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 6 si vous avez enchaîné ce sort après « Pas ce grimoire… ».", [e("magic", 4), e("magic", 2, "sequel")]),
+  B15: entry("B", "base", "Sortilège", "Marge rouge", "L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Défense.", [e("foeSpirit", -1), e("defense", 1)]),
+  B16: entry("B", "base", "Sortilège", "Paragraphe clos", "Votre personnage gagne 1 en Esprit. En défense, il gagne aussi 1 en Défense et vous piochez une carte après les coups.", [e("spirit", 1), e("defense", 1, "defense"), e("draw", 1, "defense")]),
+  B17: entry("B", "base", "Sortilège", "Glose d’acier", "Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne aussi 1 en Défense.", [e("attack", 1), e("defense", 1, "armed")]),
+  B18: entry("B", "base", "Objet", "Coupe-papier", "Après les coups, cette Arme s’active. Son porteur gagne 2 en Attaque tant qu’il la porte.", [], { slot: "Arme", gear: { attack: 2 }, restriction: "Combattant" }),
+  B19: entry("B", "base", "Action", "Garde de l’index", "Votre personnage gagne 1 en Défense. Si son Ordre est actif, il gagne aussi 1 en Esprit.", [e("defense", 1), e("spirit", 1, "order")]),
+  B20: entry("B", "common", "Sortilège", "Lecture à rebours", "L’adversaire du duel perd 1 en Attaque. Votre personnage gagne 1 en Esprit.", [e("foeAttack", -1), e("spirit", 1)]),
+  B21: entry("B", "common", "Action", "Table des sceaux", "Votre personnage gagne 1 en Esprit. S’il porte une Armure, il gagne aussi 1 en Défense.", [e("spirit", 1), e("defense", 1, "armored")]),
+  B22: entry("B", "rare", "Sortilège", "Dernier folio", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 5 si l’Ordre de votre personnage est actif.", [e("magic", 4), e("magic", 1, "order")], { unique: true }),
+
+  R13: entry("R", "base", "Action", "Fer encore chaud", "Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne 1 en Attaque supplémentaire.", [e("attack", 1), e("attack", 1, "armed")]),
+  R14: entry("R", "base", "Action", "Brèche du fjord", "Votre personnage gagne 1 en Attaque. À l’initiative, l’adversaire du duel perd aussi 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "initiative")]),
+  R15: entry("R", "base", "Action", "Serment du rempart", "Votre personnage gagne 1 en Défense. S’il porte une Armure, il gagne aussi 1 en Esprit.", [e("defense", 1), e("spirit", 1, "armored")]),
+  R16: entry("R", "base", "Objet", "Targe de basalte", "À la pose, votre personnage gagne 1 en Attaque s’il a l’initiative. Après les coups, l’Armure s’active et donne 1 en Défense à son porteur tant qu’il la porte.", [e("attack", 1, "initiative")], { slot: "Armure", gear: { defense: 1 } }),
+  R17: entry("R", "base", "Action", "Rame brisée", "Votre personnage gagne 3 en Attaque et perd 1 en Défense.", [e("attack", 3), e("defense", -1)]),
+  R18: entry("R", "base", "Objet", "Croc de lave", "Après les coups, cette Arme s’active. Son porteur gagne 1 en Esprit tant qu’il la porte.", [], { slot: "Arme", gear: { spirit: 1 } }),
+  R19: entry("R", "base", "Action", "Dettes de sel", "L’adversaire du duel perd 1 en Attaque. Si l’Ordre de votre personnage est actif, il perd aussi 1 en Défense.", [e("foeAttack", -1), e("foeDefense", -1, "order")]),
+  R20: entry("R", "common", "Action", "Fracas des rames", "Votre personnage gagne 1 en Attaque. Si l’adversaire porte un Objet ou un Familier, il perd 1 en Esprit.", [e("attack", 1), e("foeSpirit", -1, "foeEquipped")]),
+  R21: entry("R", "common", "Action", "Morsure du gel", "Votre personnage gagne 1 en Défense. S’il porte une Arme, l’adversaire du duel perd aussi 1 en Attaque.", [e("defense", 1), e("foeAttack", -1, "armed")]),
+  R22: entry("R", "rare", "Action", "Le prix du raid", "Votre personnage perd 1 en Défense. Il gagne 2 en Attaque, ou 3 s’il porte une Arme.", [e("defense", -1), e("attack", 2), e("attack", 1, "armed")], { unique: true }),
+
+  V13: entry("V", "base", "Action", "Piste jumelle", "Votre personnage gagne 1 en Attaque. S’il porte un Familier, infligez aussi 2 dégâts directs à un adversaire hors du duel, choisi à l’engagement.", [e("attack", 1), e("flank", 2, "bonded")]),
+  V14: entry("V", "base", "Action", "Veille de la portée", "Votre personnage gagne 1 en Défense. S’il porte un Familier, il gagne aussi 1 en Esprit.", [e("defense", 1), e("spirit", 1, "bonded")]),
+  V15: entry("V", "base", "Familier", "Jaguar d’argile", "Après les coups, ce Familier s’active. Son porteur gagne 1 en Attaque tant qu’il lui est attaché.", [], { slot: "Familier", gear: { attack: 1 } }),
+  V16: entry("V", "base", "Théurgie", "Rappel des noms", "Votre personnage gagne 1 en Esprit. Après les coups, soignez de 2 PV un allié hors du duel, choisi à l’engagement.", [e("spirit", 1), e("healAlly", 2)]),
+  V17: entry("V", "base", "Théurgie", "Dette du seuil", "Votre personnage perd 2 PV sans donner de points à l’adversaire. Infligez 3 dégâts directs à l’adversaire du duel.", [e("offering", 2), e("direct", 3)]),
+  V18: entry("V", "base", "Action", "Pas entre les rives", "Votre personnage gagne 1 en Défense. En défense, après les coups, il se soigne de 1 PV.", [e("defense", 1), e("heal", 1, "defense")]),
+  V19: entry("V", "base", "Sortilège", "Sève du revers", "L’adversaire du duel perd 1 en Défense. Si votre personnage porte un Familier, il gagne aussi 1 en Esprit.", [e("foeDefense", -1), e("spirit", 1, "bonded")]),
+  V20: entry("V", "common", "Théurgie", "Pluie de retour", "Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 1 PV, ou de 2 si son Ordre est actif.", [e("defense", 1), e("heal", 1), e("heal", 1, "order")]),
+  V21: entry("V", "common", "Action", "Fauve à l’affût", "Votre personnage gagne 1 en Attaque. S’il porte un Familier, l’adversaire du duel perd aussi 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "bonded")]),
+  V22: entry("V", "rare", "Théurgie", "Rançon d’obsidienne", "Votre personnage perd 2 PV sans donner de points à l’adversaire. Il gagne 1 en Défense. Après les coups, soignez de 4 PV un allié hors du duel, choisi à l’engagement.", [e("offering", 2), e("defense", 1), e("healAlly", 4)], { unique: true }),
 };
 
 export const deckLimit = (id: string) => heroes[id] || cards[id]?.unique ? 1 : 3;
+export function cardTarget(id: string) {
+  if (id === "N05") return "attachment";
+  if (id === "V07" || cards[id].effects?.some(e => e.kind === "flank")) return "enemy";
+  if (id === "V03" || id === "V12" || cards[id].effects?.some(e => e.kind === "healAlly")) return "ally";
+}
 export const baseCollection: Record<string, number> = Object.fromEntries(
   Object.entries({ ...heroes, ...cards }).filter(([, card]) => card.rarity === "base")
-    .map(([id]) => [id, heroes[id] ? 1 : 3]),
+    .map(([id]) => [id, deckLimit(id)]),
 );
+
+export function withBaseCollection(owned: Record<string, number>) {
+  return { ...owned, ...Object.fromEntries(Object.entries(baseCollection).map(([id, count]) => [id, Math.max(count, owned[id] ?? 0)])) };
+}
 const starters = {
-  B: ["B01", "B02", "B03", "B04", "B05", "B08", "N01", "N02", "N04", "N05"],
-  R: ["R01", "R02", "R03", "R04", "R05", "R06", "N01", "N03", "N04", "N05"],
-  V: ["V01", "V03", "V04", "V05", "V06", "V07", "N01", "N02", "N04", "N05"],
+  B: ["B01", "B03", "B08", "B13", "B14", "B15", "N01", "N04", "N05", "N09"],
+  R: ["R01", "R02", "R06", "R13", "R15", "N03", "N04", "N05", "N07", "N08"],
+  V: ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "N01", "N04", "N05"],
 };
 export const starterDecks = (Object.keys(starters) as Faction[]).map((f) => ({
   name: factions[f].name, heroes: [1, 2, 3].map((n) => f + "P" + n),

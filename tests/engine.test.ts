@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck, withBaseCollection } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
@@ -8,14 +8,25 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 18);
-  assert.equal(Object.keys(cards).length, 42);
-  assert.equal(Object.keys(baseCollection).length, 39);
+  assert.equal(Object.keys(cards).length, 82);
+  assert.equal(Object.keys(baseCollection).length, 67);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP4"] };
   assert.equal(validDeck(unlocked, baseCollection), false);
   assert.equal(validDeck(unlocked, { ...baseCollection, BP4: 1 }), true);
   assert.equal(validDeck({ ...starterDecks[0], cards: Array(20).fill("B01") }, baseCollection), false);
   assert.equal(validDeck({ ...starterDecks[0], heroes: ["RP1", "BP2", "BP3"] }, baseCollection), false);
+});
+
+test("le nouveau socle est acquis sans écraser les boosters ni les exemplaires existants", () => {
+  const old = { BP1: 1, N01: 5, B09: 2 };
+  const collection = withBaseCollection(old);
+  assert.equal(collection.N01, 5);
+  assert.equal(collection.B09, 2);
+  assert.equal(collection.B14, 3);
+  assert.equal(collection.R22, undefined);
+  assert.deepEqual(old, { BP1: 1, N01: 5, B09: 2 });
+  assert.ok(starterDecks.every(deck => validDeck(deck, collection)));
 });
 
 test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra prématuré", () => {
@@ -90,8 +101,8 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.deepEqual(duel, playerView(end, 1).duel);
   assert.deepEqual(duel?.steps.flatMap(step => step.card ? [step.card] : []), ["B01", "N03", "B03"]);
   assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -4 }]);
-  assert.equal(end.players[0].line[0].hp, 10);
-  assert.equal(end.players[1].line[0].hp, 10);
+  assert.equal(end.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin - 1 - heroes.BP1.def));
+  assert.equal(end.players[1].line[0].hp, heroes.RP1.hp - 4);
   assert.deepEqual(end.log.slice(2, 6), ["Ilyr joue Sceau vif.", "Hald subit 4 dégât(s).", "Hald joue Sang-froid.", "Ilyr joue Encre froide."]);
   assert.equal(end.phase, "discard");
   const next = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
@@ -107,8 +118,68 @@ test("une arme ouvre une Action, mais son bonus attend la fin du combat", () => 
   s.players[1].hand = ["R01", "N01"];
   const p = perform(s, 1, { kind: "pair", own: 0, enemy: 0 }, 1, min);
   const both = perform(perform(p, 1, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min), 0, { kind: "play", picks: [] }, 3, min);
-  assert.equal(both.players[0].line[0].hp, 6);
+  assert.equal(both.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin + 3 - heroes.BP1.def));
   assert.equal(both.players[1].line[0].attached.Arme?.active, true);
+});
+
+test("un diptyque n’ouvre que sa suite ; le bonus magique ne subit qu’une réduction", () => {
+  const s = state();
+  s.players[0].hand = ["B13", "B14", "B01"];
+  s.players[1].hand = ["N03"];
+  const p = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(p, 0, { index: 0 }), [{ index: 1 }]);
+  const resolve = (picks: { index: number }[]) => perform(perform(p, 0, { kind: "play", picks }, 2, min), 1, { kind: "play", picks: [{ index: 0 }] }, 3, min);
+  const impact = (end: ReturnType<typeof state>) => end.duel?.steps.find(x => x.card === "B14")?.impacts[0].delta;
+  assert.equal(impact(resolve([{ index: 1 }])), -3);
+  assert.equal(impact(resolve([{ index: 0 }, { index: 1 }])), -3);
+  assert.equal(impact(resolve([{ index: 2 }, { index: 1 }])), -1);
+});
+
+test("la cendre demande son préfixe, ce combat, et une frappe qui blesse", () => {
+  const s = state();
+  s.players[1].hand = ["N07", "N08"];
+  const p = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const resolve = (picks: { index: number }[]) => perform(perform(p, 1, { kind: "play", picks }, 2, min), 0, { kind: "play", picks: [] }, 3, min);
+  const closing = (end: ReturnType<typeof state>) => end.duel?.steps.at(-1)?.impacts;
+  assert.deepEqual(closing(resolve([{ index: 1 }])), []);
+  assert.deepEqual(closing(resolve([{ index: 0 }, { index: 1 }])), [{ side: 0, hero: "BP1", delta: -3 }]);
+  s.players[0].hand = ["N02"];
+  s.players[1].line[0].id = "RP2";
+  s.active = 1;
+  s.turn = 3;
+  const blocked = perform(s, 1, { kind: "pair", own: 0, enemy: 2 }, 1, min);
+  const half = perform(blocked, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  const end = perform(half, 1, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 3, min);
+  assert.deepEqual(closing(end), []);
+});
+
+test("une Offrande n’accorde pas de score adverse et reste visible à la résolution", () => {
+  const s = start([starterDecks[2], starterDecks[1]], 0, min);
+  s.players[0].hand = ["V17", "V16"];
+  s.players[0].line[0].hp = 5;
+  const p = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+  assert.deepEqual(options(p, 0, { index: 0 }), [{ index: 1, target: 0 }, { index: 1, target: 2 }]);
+  const half = perform(p, 0, { kind: "play", picks: [{ index: 0 }, { index: 1, target: 0 }] }, 2, min);
+  const end = perform(half, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "V17")?.impacts, [
+    { side: 0, hero: "VP2", delta: -2 }, { side: 1, hero: "RP1", delta: -3 },
+  ]);
+  assert.equal(end.players[0].line[0].hp, 7);
+  assert.equal(end.players[1].score, heroes.RP1.amin + 1 - heroes.VP2.def);
+});
+
+test("le Paragraphe clos révèle la pioche au seul joueur, avant sa défausse", () => {
+  const s = state();
+  s.active = 1;
+  s.players[0].hand = ["B16", "B17"];
+  s.players[0].deck = ["B18", "B19"];
+  const p = perform(s, 1, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(p, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(playerView(end, 0).hand, ["B17", "B19"]);
+  assert.equal(playerView(end, 1).players[0].handCount, 2);
+  assert.ok(!JSON.stringify(playerView(end, 1)).includes("B19"));
+  assert.equal(end.players[0].deck.length, 1);
 });
 
 test("un soin peut éviter la mort, la fatigue attend la clôture et les délais font forfait", () => {
@@ -119,7 +190,7 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   const p = perform(s, 0, { kind: "pair", own: 0, enemy: 1 }, 1, min);
   const end = perform(perform(p, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
   assert.equal(end.players[0].line[0].hp, 2);
-  assert.equal(end.players[0].score, 2);
+  assert.equal(end.players[0].score, 2 + Math.max(0, heroes.BP1.amin - heroes.RP2.def));
   assert.equal(end.winner, 1);
   assert.equal(end.reason, "Pioche épuisée");
   const expired = advanceExpired(state(), 110_000, min);
