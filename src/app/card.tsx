@@ -63,7 +63,9 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={{ ...hero, spi: hero.spi + spiritBonus }} />}
     </span>
-    <span className="card-kind">{hero ? [hero.races.join(" – "), hero.classes.join(" – ")].join(" · ") : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
+    <span className="card-kind">{hero ? <>
+      <span className="hero-races">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes">{hero.classes.join(" – ")}</span>
+    </> : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
     <span className="card-body">
       {!hero && card.signature && <span className="signature-label">Signature · {heroes[card.signature].name}</span>}
       {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}

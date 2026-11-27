@@ -473,7 +473,7 @@ function resolve(s: State, rng: Random) {
 export function matchSummary(s: State) {
   if (s.phase !== "done") return;
   const remaining = s.players.map(player => player.line.filter(hero => !hero.dead).length);
-  const perfect = typeof s.winner === "number" && remaining[s.winner] === 3;
+  const perfect = s.reason !== "Abandon" && typeof s.winner === "number" && remaining[s.winner] === 3;
   return { perfect, turns: s.turn, players: sides.map(side => ({ ...s.totals?.[side], remaining: remaining[side],
     swords: s.winner === side ? (perfect ? 10 : 5) : 0 })) };
 }

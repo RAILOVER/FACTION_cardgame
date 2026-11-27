@@ -109,18 +109,30 @@ function DuelTimeline({ duel }: { duel: NonNullable<GameView["duel"]> }) {
 function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (replay: boolean) => void }) {
   const won = game.winner === game.side;
   const summary = game.summary;
-  const own = summary?.players[game.side], foe = summary?.players[game.side === 0 ? 1 : 0];
-  return <section className="result match-result" aria-label="Bilan du combat">
+  const points = game.players[game.side].score, swords = summary?.players[game.side].swords ?? 0;
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setProgress(1);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    function advance(now: number) {
+      const next = Math.min(1, Math.max(0, (now - start) / 1500));
+      setProgress(next);
+      if (next < 1) frame = requestAnimationFrame(advance);
+    }
+    frame = requestAnimationFrame(advance);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const displayedSwords = Math.floor(swords * progress);
+  return <section className="result match-result" aria-label="Bilan du combat" data-counting={progress < 1}
+    data-outcome={game.winner === "draw" ? "draw" : won ? "win" : "loss"}>
     <h2>{game.winner === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h2>
     {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
-    <p>{game.reason} · {summary?.turns ?? game.turn} tour(s)</p>
-    <table><thead><tr><th scope="col">Bilan</th><th scope="col">Vous</th><th scope="col">Adversaire</th></tr></thead>
-      <tbody>{([["damageDealt", "Dégâts infligés"], ["damageTaken", "Dégâts reçus"], ["cardsPlayed", "Cartes jouées"],
-        ["remaining", "Héros restants"]] as const).map(([key, label]) =>
-        <tr key={key}><th scope="row">{label}</th><td>{own?.[key] ?? "—"}</td><td>{foe?.[key] ?? "—"}</td></tr>)}</tbody>
-    </table>
-    <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{own?.swords ?? 0} épées
-      {won && summary?.perfect && <small> dont +5 pour le Perfect</small>}</p>
+    <p className="match-points"><span>Points totaux</span><strong>{Math.floor(points * progress).toLocaleString("fr-FR")}</strong></p>
+    <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{displayedSwords} épée{displayedSwords === 1 ? "" : "s"}</p>
     <footer><button className="primary" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
       <button disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
   </section>;
@@ -156,7 +168,9 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <><CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager /><small>{status}</small></>}
+      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager>
+        {status && <small className="fighter-status">{status}</small>}
+      </CardFace>}
     </button><div className="fighter-markers">
       {Object.values(f.attached).map(a => <span key={a.serial} title={`${nameOf(a.id)}${a.charges === undefined ? "" : ` · ${a.charges} charge(s)`}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
         <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
@@ -188,7 +202,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       <div className="duelist-portrait"><CardArt id={hero.id} eager /></div>
       <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.map(effect => effect.gem)} large />
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
-      <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>
+      {g.phase !== "done" && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>

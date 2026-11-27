@@ -249,12 +249,25 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(first.getByRole("heading", { name: "Victoire" })).toBeVisible();
     await expect(second.getByRole("heading", { name: "Défaite" })).toBeVisible();
     const result = first.getByRole("region", { name: "Bilan du combat" });
-    await expect(result.getByText("PERFECT", { exact: true })).toBeVisible();
-    await expect(result.getByText(/\+10 épées/)).toBeVisible();
-    if (evidence && !firstVictoryCaptured) {
+    await expect(result.getByText("PERFECT", { exact: true })).toHaveCount(0);
+    await expect(result.getByText("Points totaux", { exact: true })).toBeVisible();
+    await expect(result.getByRole("table")).toHaveCount(0);
+    if (!firstVictoryCaptured) {
+      await expect(result).toHaveAttribute("data-counting", "true");
+      const reward = result.locator(".match-reward");
+      await expect(reward).toHaveText(/\+[1-4] épées?/);
+      if (evidence) await first.screenshot({ path: `${evidence}-abandon-compteur.png` });
+    }
+    await expect(result).toHaveAttribute("data-counting", "false");
+    await expect(result.getByText(/\+5 épées/)).toBeVisible();
+    if (!firstVictoryCaptured) {
       firstVictoryCaptured = true;
-      await expect(result.getByRole("row", { name: "Cartes jouées 1 1" })).toBeVisible();
-      await first.screenshot({ path: `${evidence}-perfect.png` });
+      await expect(result.locator(".match-points strong")).toHaveText(/^\d+$/);
+      if (evidence) await first.screenshot({ path: `${evidence}-abandon.png` });
+      const defeat = second.getByRole("region", { name: "Bilan du combat" });
+      await expect(defeat).toHaveAttribute("data-counting", "false");
+      await expect(defeat.locator(".match-reward")).toHaveText("+0 épées");
+      if (evidence) await second.screenshot({ path: `${evidence}-defaite.png` });
     }
     await Promise.all([first, second].map(page => page.getByRole("button", { name: "Menu", exact: true }).click()));
   }
@@ -263,7 +276,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Classement", exact: true }).click();
   await expect(first.getByRole("row").filter({ hasText: `A${tag}` })).toContainText("1");
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByRole("status", { name: "1 booster(s) gratuit(s) · 10 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "1 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
   await expect(first.locator(".booster-pack.opened .pack-half")).toHaveCount(2);
   await expect(first.getByRole("heading", { name: "Carte obtenue" })).toHaveCount(0);
@@ -283,7 +296,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await first.screenshot({ path: `${evidence}-booster.png` });
   }
   await first.getByRole("button", { name: "Terminé" }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 10 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   for (let i = 0; i < 3; i++) {
     await first.getByRole("button", { name: "Combat", exact: true }).click();
@@ -292,11 +305,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await finish();
   }
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 40 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 20 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Acheter et ouvrir · 20 épées" }).click();
   await first.getByRole("button", { name: "Retourner la carte" }).click();
   await first.getByRole("button", { name: "Terminé" }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 20 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await second.getByRole("button", { name: "Boutique", exact: true }).click();
   await expect(second.getByRole("status", { name: "1 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await Promise.all([a.close(),b.close()]);
@@ -391,7 +404,18 @@ for (const fixture of [
     await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
     const card = page.locator(`.duel-replay-card[data-card="${fixture.id}"]`);
     await expect(card).toBeVisible();
+    await expect(page.locator(".duelist-order")).toHaveCount(0);
     await expect(card.locator(".card-body")).toContainText(cards[fixture.id].text);
+    if (fixture.id === "R35") {
+      const hald = page.getByRole("group", { name: "Votre ligne" }).locator(".fighter").first();
+      await expect(hald.locator(".hero-races")).toHaveText("Humain – Nordique");
+      await expect(hald.locator(".hero-classes")).toHaveText("Combattant");
+      await expect(hald.locator(".fighter-status")).toHaveText("Incliné");
+      expect(await hald.locator(".card-kind").evaluate(kind => {
+        const status = kind.parentElement!.querySelector<HTMLElement>(".fighter-status")!;
+        return (kind as HTMLElement).offsetTop + (kind as HTMLElement).offsetHeight <= status.offsetTop;
+      })).toBe(true);
+    }
     const evidence = process.env.FACTION_EVIDENCE;
     if (evidence) {
       await page.locator(".fighter .art").evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
@@ -403,6 +427,11 @@ for (const fixture of [
       const heal = page.locator(".duel-float[data-gem=hp]").filter({ hasText: "PV +1" });
       await expect(heal).toBeVisible();
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
+    }
+    if (fixture.id === "R35") {
+      await page.getByRole("button", { name: "Trempe de guerre · Passer l’animation" }).click();
+      await expect(card).toHaveCount(0);
+      await expect(page.locator(".duelist-order")).toHaveCount(2);
     }
   });
 }

@@ -67,7 +67,7 @@ L’Équipage de Runa est une liste de test avec Hald, Runa et Yrsa, pas une fac
 
 Commande : `npx tsx scripts/simulate-balance.ts --starter-games=160 --games=48 --mixed --signatures --card-stats --seed=1729` ; répéter avec `--seed=2027` et `--seed=31415`. **3 504 parties par graine, 10 512 au total.** Les sièges et les politiques alternent. L’option `--card-stats` détaille les résolutions et les scores par carte.
 
-#### Matrice finale sur les trois graines
+#### Matrice initiale sur les trois graines
 
 Mêmes numéros de listes que dans la première matrice. Score de la ligne contre la colonne en pourcentage, cumulé sur trois graines ; le score inverse est le complément à 100 avant arrondi. Chaque cellule regroupe 480 parties entre starters, 144 sinon.
 
@@ -120,3 +120,30 @@ Agrégats de référence hors bande par graine : 1729 : La Tour d’Ophir 56,9 %
 Sur les onze adversaires, R21 (Morsure du gel) s’est résolue dans 962 des 1 312 parties où elle a été vue : 57,0 % de score lorsqu’elle se résout, contre 60,7 % lorsqu’elle ne se résout pas. R34 (Ricochet de forge) s’est résolue dans 1 246 des 1 312 parties où elle a été vue : 59,8 % contre 50,0 % dans les 66 autres. Cela indique que les bots utilisent régulièrement les deux cartes, pas qu’elles causent la hausse du score. L’agrégat de Runa masque des extrêmes, notamment 14,6 % contre Portée des jaguars et 74,3 % contre Rien à signaler.
 
 **Suite recommandée.** Les sous-échantillons de 48 parties donnent une marge d’échantillonnage importante, les deux politiques restent des variantes d’un même bot et les trois graines ont servi à sélectionner la liste. Refaire le test avec de nouvelles graines ; regarder d’abord les starters hors bande et les références les plus éloignées, puis tester le choix des duellistes, le délai avant que les synergies paient et les réactions aux signatures en duel humain.
+
+### Troisième passe : Équipage, Portée et Raideurs
+
+Trois exécutions complètes avec `npx tsx scripts/simulate-balance.ts --starter-games=160 --games=48 --mixed --signatures --seed=1729`, puis les graines 2027 et 31415 : 66 duels par graine, 10 512 parties au total. Ajustements limités aux trois listes de simulation, sans changement de carte ni de starter : un exemplaire de R04 devient R08 chez les Raideurs ; Portée réduit V17 et N05 au profit de V38 et V06 ; l’Équipage remplace N07 et N08 par N19 et R08.
+
+| Duel ou agrégat | Avant (cumul) | 1729 | 2027 | 31415 | Après (cumul) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Équipage contre Portée des jaguars | 14,6 % | 51,0 % | 33,3 % | 30,2 % | 38,2 % |
+| Raideurs contre les listes de référence | 56,4 % | 55,6 % | 56,0 % | 55,8 % | 55,8 % |
+| Équipage contre les listes de référence | 50,0 % | 54,3 % | 51,0 % | 50,3 % | 51,9 % |
+
+**Cible de 50/66 non atteinte.** Les deux écarts prioritaires diminuent, mais **20/66** duels sont dans la bande 45–55 % au cumul, contre 24/66 avant cet ajustement. Par graine : 16/66, 16/66 et 17/66 ; 2/66 sont dans la bande sur chacune des trois graines. L’écart absolu moyen à 50 % descend de 11,3 à 10,5 points. Les starters restent inchangés. Les plus gros écarts restants comprennent Tour d’Ophir–Veilleurs (77,1 % côté Ophir), Équipage–La Sève (76,4 % côté Équipage) et Skald–Rien à signaler (75,7 % côté Skald). Ce résultat n’est pas une validation de l’équilibrage.
+
+| Liste | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | — | 48,5 | 52,7 | 66,0 | 43,1 | 59,0 | 37,5 | 53,5 | 77,1 | 35,4 | 41,7 | 41,7 |
+| 2 | — | — | 54,5 | 62,5 | 25,0 | 31,2 | 75,0 | 53,8 | 49,3 | 75,7 | 72,9 | 55,6 |
+| 3 | — | — | — | 46,5 | 52,1 | 43,8 | 54,5 | 31,2 | 47,2 | 48,6 | 44,8 | 62,2 |
+| 4 | — | — | — | — | 42,4 | 62,5 | 41,7 | 32,3 | 58,3 | 46,5 | 51,4 | 57,6 |
+| 5 | — | — | — | — | — | 41,7 | 62,2 | 55,9 | 30,6 | 62,8 | 52,1 | 67,4 |
+| 6 | — | — | — | — | — | — | 40,3 | 61,8 | 44,4 | 42,0 | 56,2 | 52,8 |
+| 7 | — | — | — | — | — | — | — | 26,4 | 71,5 | 60,8 | 43,1 | 46,5 |
+| 8 | — | — | — | — | — | — | — | — | 57,6 | 74,7 | 74,7 | 76,4 |
+| 9 | — | — | — | — | — | — | — | — | — | 27,8 | 49,7 | 63,9 |
+| 10 | — | — | — | — | — | — | — | — | — | — | 50,0 | 52,1 |
+| 11 | — | — | — | — | — | — | — | — | — | — | — | 52,8 |
+| 12 | — | — | — | — | — | — | — | — | — | — | — | — |

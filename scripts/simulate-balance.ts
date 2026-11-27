@@ -6,13 +6,13 @@ const alternate = (name: string, index: number, ids: (string | [string])[]): Dec
 });
 const variants = [
   { ...alternate("Ophir · Garde de l’archive", 0, ["B01", "B11", "B16", "B17", "B18", "B39", ["B32"], "N04", "N05", ["B08"], ["B37"], ["B38"], "B28"]), heroes: ["BP4", "BP5", "BP6"] },
-  { ...alternate("Skald · Raideurs du fjord", 1, ["R04", "R02", ["R09"], ["R29"], "R05", "R30", ["R34"], "R21", ["N11"], ["R35"], "N14", "N16", "R22", "R26"]), heroes: ["RP4", "RP5", "RP6"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["N18"], "V13", "V15", "V16", "V17", "V19", "V20", "V21", "N05", ["V04"], "V29"]), heroes: ["VP4", "VP5", "VP6"] },
+  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], "R02", ["R09"], ["R29"], "R05", "R30", ["R34"], "R21", ["N11"], ["R35"], "N14", "N16", "R22", "R26"]), heroes: ["RP4", "RP5", "RP6"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["N18"], "V13", "V15", "V16", ["V17"], "V19", "V20", "V21", ["N05"], ["V38"], ["V06"], ["V04"], "V29"]), heroes: ["VP4", "VP5", "VP6"] },
 ];
 const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B23", "B18", "B20", "N04", "N09"]);
 const mixed = [
   { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B15"] },
-  { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", "N05", "N07", ["N08"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
+  { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", "N05", "N19", ["R08"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
   { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V29"]), heroes: ["VP4", "VP5", "VP3"] },
 ];
 function natureSignature(name: string, hero: string, signature: string): Deck {

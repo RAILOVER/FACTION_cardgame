@@ -165,8 +165,8 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.equal(end.phase, "discard");
   const summary = playerView(perform(end, 1, { kind: "resign" }, 4, min), 0).summary;
   const returnedDamage = heroes.RP1.amin - 1 - heroes.BP1.def;
-  assert.deepEqual(summary, { perfect: true, turns: 2, players: [
-    { damageDealt: 4, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 10 },
+  assert.deepEqual(summary, { perfect: false, turns: 2, players: [
+    { damageDealt: 4, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 5 },
     { damageDealt: returnedDamage, damageTaken: 4, cardsPlayed: 1, remaining: 3, swords: 0 },
   ] });
   const wounded = structuredClone(end);
@@ -179,6 +179,21 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.equal(next.turn, 3);
   assert.equal(playerView(next, 0).duel, undefined);
   assert.throws(() => perform(next, 1, { kind: "pair", own: 0, enemy: 0 }, 6, min));
+});
+
+test("une élimination sans héros perdu reste une victoire Perfect", () => {
+  const s = state();
+  s.players[0].hand = ["B01"];
+  const [last, ...defeated] = s.players[1].line;
+  last.hp = 1;
+  defeated.forEach(fighter => Object.assign(fighter, { hp: 0, dead: true }));
+  const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const played = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  const won = perform(played, 1, { kind: "play", picks: [] }, 3, min);
+  assert.equal(won.reason, "Ligne adverse éliminée");
+  const summary = playerView(won, 0).summary;
+  assert.equal(summary?.perfect, true);
+  assert.equal(summary?.players[0].swords, 10);
 });
 
 test("une arme ouvre une Action, mais son bonus attend la fin du combat", () => {

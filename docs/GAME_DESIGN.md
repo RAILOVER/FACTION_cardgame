@@ -363,9 +363,9 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Ce que ce taux implique :** en moyenne 100 ouvertures pour le premier personnage ; à 100 ouvertures, environ 63,4 % de chances d’en avoir au moins un, et médiane de 69 ouvertures. Avant complétion, chaque ultra obtenu est nouveau : moyenne de 1 300 ouvertures pour les treize. La cadence est indépendante du taux.
 
-**Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées. Une victoire **Perfect**, avec les trois héros encore en vie, en rapporte 10. Un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
+**Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées. Une victoire **Perfect**, avec les trois héros encore en vie, en rapporte 10, sauf en cas d’abandon adverse : la victoire rapporte alors 5 épées, sans badge. Un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
 
-**Bilan.** Le plateau rejoue les cartes dans l’ordre de résolution, puis les frappes. Le bilan affiche le nombre de tours, les héros restants et les totaux enregistrés par le moteur : dégâts de combat infligés et reçus (hors coûts en PV) et cartes jouées non annulées.
+**Bilan.** Le plateau rejoue les cartes dans l’ordre de résolution, puis les frappes. Le bilan annonce le résultat et fait monter deux compteurs : le score de combat calculé par le moteur (dégâts adverses et soins effectifs) et les épées reçues. Il n’affiche pas de tableau de détail.
 
 ### 2.6 Jeu en ligne : privé, « Combat », classement
 
