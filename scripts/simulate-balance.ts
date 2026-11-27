@@ -5,15 +5,15 @@ const alternate = (name: string, index: number, ids: (string | [string])[]): Dec
   name, heroes: starterDecks[index].heroes, cards: ids.flatMap(id => typeof id === "string" ? Array.from({ length: Math.min(2, deckLimit(id)) }, () => id) : id),
 });
 const variants = [
-  { ...alternate("Ophir · Garde de l’archive", 0, ["B01", ["B03"], "B04", "B17", "B18", "B39", ["B05"], "N04", ["B22"], "B37", "B38", "B28"]), heroes: ["BP4", "BP1", "BP3"] },
-  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", ["R35"], "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP6"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V14"], ["V23"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V29", ["V03"]]), heroes: ["VP4", "VP5", "VP6"] },
+  alternate("Ophir · Garde de l’archive", 0, ["B01", ["B03"], "B04", "B17", "B18", "B39", ["B05"], "N04", ["B22"], "B37", "B38", "B27"]),
+  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", ["R35"], "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP3"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V14"], ["V23"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V26", ["V03"]]), heroes: ["VP1", "VP7", "VP3"] },
 ];
 const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B04", ["B13"], ["B14"], "B23", "B18", "B38", "N04", "B39", ["B07"]]);
 const mixed = [
   { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B40", "B17"] },
   { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", ["N05"], "N19", ["R08"], ["R18"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
-  { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V29"]), heroes: ["VP4", "VP5", "VP3"] },
+  { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V28"]), heroes: ["VP8", "VP2", "VP3"] },
 ];
 function natureSignature(name: string, hero: string, signature: string): Deck {
   const deck = starterDecks[2];

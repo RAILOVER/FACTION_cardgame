@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { cards, heroes, isActiveCard, starterDecks } from "../src/lib/catalog";
+import { cards, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
@@ -11,6 +11,11 @@ test("le code de récupération affiché à l’inscription permet une seule ré
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
   const panel = page.getByLabel("Votre code de récupération");
   await expect(panel).toBeVisible();
+  expect(await panel.evaluate(el => el.matches(":modal"))).toBe(true);
+  const box = (await panel.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
   const originalCode = (await panel.locator("output").textContent())!;
   const evidence = process.env.FACTION_EVIDENCE;
   if (evidence) await page.screenshot({ path: `${evidence}-recovery-code.png`, mask: [panel.locator("output")] });
@@ -59,6 +64,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await page.getByLabel("Identifiant").fill(label);
     await page.getByLabel("Mot de passe").fill("local-test-password-123");
     await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+    await page.getByRole("button", { name: "J’ai noté ce code" }).click();
     await expect(page.getByRole("heading", { name: "Arène" })).toBeVisible({ timeout: 15000 });
   }
   await Promise.all([register(first, `A${tag}`), register(second, `B${tag}`)]);
@@ -114,18 +120,35 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Collection", exact: true }).click();
   const art = first.locator(".catalog .art");
-  await expect(art).toHaveCount(Object.keys(heroes).length + Object.keys(cards).filter(isActiveCard).length);
+  await expect(art).toHaveCount(Object.keys(heroes).filter(isActiveHero).length + Object.keys(cards).filter(isActiveCard).length);
   await expect(first.locator('.catalog [data-card-kind="familiar"] .card-type-icon').first()).toBeVisible();
   await expect(first.locator('.catalog [data-card-kind="equipment"] .card-type-icon').first()).toBeVisible();
+  const displayedCards = first.locator(".catalog .card");
+  expect(await displayedCards.evaluateAll(faces => faces.every(face => {
+    const { width, height } = face.getBoundingClientRect();
+    return Math.abs(width / height - 5 / 7) < .01 && face.querySelector(".gem[aria-label]") &&
+      getComputedStyle(face, "::after").borderImageSource.includes("frame-");
+  }))).toBe(true);
+  const signatureCard = displayedCards.filter({ has: first.locator(".signature-seal") }).first();
+  await expect(signatureCard).toHaveAttribute("data-signature", /P\d/);
+  expect(await signatureCard.evaluate(face => getComputedStyle(face, "::after").borderImageSource)).toContain("frame-signature.webp");
   if (evidence) {
     for (const [name, selector] of [
+      ["action", '[data-card-kind="action"]'],
+      ["spell", '[data-card-kind="spell"]:not([data-signature])'],
+      ["theurgy", '[data-card-kind="theurgy"]:not([data-signature])'],
       ["equipment", '[data-card-kind="equipment"]'], ["familier", '[data-card-kind="familiar"]'],
+      ["signature-card", '[data-signature]'],
       ["hypergamy", '.card:has(.art[src="/cards/B40.webp"])'],
       ["chudus", '.card:has(.art[src="/cards/BP7.webp"])'], ["chadus", '.card:has(.art[src="/cards/BP8.webp"])'],
     ]) {
       const face = first.locator(`.catalog ${selector}`).first();
       await face.scrollIntoViewIfNeeded();
-      await face.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
+      await expect(face.locator(".art")).toBeVisible();
+      await face.locator(".art").evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
       await face.screenshot({ path: `${evidence}-${name}.png` });
     }
   }
@@ -141,7 +164,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByLabel("Possession").selectOption("unowned");
   await expect(first.locator(".catalog .card-tile").first()).toHaveAttribute("data-unowned", "true");
   await expect(first.locator(".catalog .card-tile .card").first()).toHaveClass(/\bfB\b/);
-  expect(await first.locator(".catalog .card-tile .card").first().evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(1)");
+  const unownedCard = first.locator(".catalog .card-tile .card").first();
+  expect(await unownedCard.locator(".art").evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(0.85)");
+  expect(await unownedCard.evaluate(e => getComputedStyle(e).filter)).toBe("none");
   await first.getByLabel("Possession").selectOption("all");
   await first.getByLabel("Faction").selectOption("V");
   const fresco = first.locator('.catalog .art[src="/cards/V23.webp"]');
@@ -171,6 +196,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByLabel("Origine").selectOption("neutral");
   await first.getByLabel("Rechercher une carte").fill("Parade");
   await expect(first.getByRole("button", { name: "Ajouter Parade" })).toBeVisible();
+  const parade = first.locator(".grimoire .card-tile").filter({ hasText: "Parade" });
+  await expect(parade).not.toHaveAttribute("data-unowned");
+  await expect(parade.locator(".deck-card-count")).toHaveText(/^0\/\d$/);
   await expect(first.getByRole("button", { name: "Ajouter Sceau vif" })).toHaveCount(0);
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-deck.png` });
   await first.getByLabel("Nom du deck").fill("Mon équipe");
@@ -182,6 +210,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await second.getByText("Deck actif", { exact: true }).click();
   await second.getByLabel("Votre deck").selectOption("R");
   await first.getByRole("button", { name: "Partie privée", exact: true }).click();
+  if (evidence) await first.locator(".private-lobby-panel").screenshot({ path: `${evidence}-lobby.png` });
   await first.getByRole("button", { name: "Créer un salon" }).click();
   const code = await first.getByTestId("lobby-code").innerText();
   await second.getByRole("button", { name: "Partie privée", exact: true }).click();
@@ -212,6 +241,17 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.setViewportSize(viewport);
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
+  await first.locator(".own-roster .fighter-item").first().hover();
+  const heroPreview = first.locator(".arena-detail");
+  await expect(heroPreview.locator(".art")).toBeVisible();
+  const previewSize = (await heroPreview.boundingBox())!;
+  expect(previewSize.width / previewSize.height).toBeCloseTo(5 / 7, 2);
+  for (const gem of await heroPreview.locator(".stat-gem").all()) {
+    const gemSize = (await gem.boundingBox())!;
+    expect(gemSize.y + gemSize.height).toBeLessThan(previewSize.y + previewSize.height);
+  }
+  await expect(heroPreview.locator(".stat-gem")).toHaveCount(4);
+  if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
   await active.getByRole("button", { name: "Confirmer le duel" }).click();
@@ -253,6 +293,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const enemyRosterBox = await page.locator(".enemy-roster").boundingBox();
         const actionsBox = await page.locator(".arena-actions").boundingBox();
         const previewBox = await preview.boundingBox();
+        expect(previewBox!.width / previewBox!.height).toBeCloseTo(5 / 7, 2);
+        expect((await preview.locator(".art").boundingBox())!.height).toBeGreaterThan(30);
         const ownHeroes = page.locator(".own-roster .fighter .card");
         const enemyHeroes = page.locator(".enemy-roster .fighter .card");
         for (let i = 0; i < 3; i++) {
@@ -621,6 +663,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await page.getByLabel("Identifiant").fill(`Art${Date.now().toString(36)}`);
   await page.getByLabel("Mot de passe").fill("local-test-password-123");
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
   await page.getByRole("button", { name: "Boutique", exact: true }).click();
   const play = page.getByRole("button", { name: "Jouer", exact: true });
   await expect(page.getByRole("region", { name: /1 % de chance de tirer un personnage ultra rare/ })).toBeVisible();

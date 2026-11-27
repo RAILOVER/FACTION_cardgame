@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const send = async (body: object, token?: string) => {
   const response = await fetch("/api/recovery", {
@@ -45,7 +45,13 @@ export function RecoveryForm({ close }: { close: () => void }) {
 
 export function RecoveryCode({ code, dismiss }: { code: string; dismiss: () => void }) {
   const [copied, setCopied] = useState(false);
-  return <aside className="panel recovery-code" aria-label="Votre code de récupération">
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const panel = dialog.current;
+    panel?.showModal();
+    return () => panel?.close();
+  }, []);
+  return <dialog ref={dialog} className="panel recovery-code" aria-label="Votre code de récupération" onCancel={e => e.preventDefault()}>
     <h2>Code de récupération</h2>
     <p>Conservez ce code en lieu sûr. Il n’est affiché qu’une fois et remplace tout ancien code.</p>
     <output className="code">{code}</output>
@@ -53,5 +59,5 @@ export function RecoveryCode({ code, dismiss }: { code: string; dismiss: () => v
       <button type="button" onClick={() => void navigator.clipboard.writeText(code).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? "Copié" : "Copier le code de récupération"}</button>
       <button type="button" onClick={dismiss}>J’ai noté ce code</button>
     </div>
-  </aside>;
+  </dialog>;
 }

@@ -37,10 +37,11 @@ type CardProps = {
   spiritBonus?: number;
   eager?: boolean;
   artOverlay?: ReactNode;
+  compact?: boolean;
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, children }: CardProps) {
+export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, compact, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
@@ -55,7 +56,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
   const kind = !hero ? cardKinds[card.slot ?? card.type] : undefined;
-  return <span className={`card ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`} data-card-kind={kind?.[0]}>
+  return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
       {artOverlay !== undefined ? <span className="signature-picture"><CardArt id={id} eager={eager} />{artOverlay}</span> :
         <CardArt id={id} eager={eager} />}
@@ -68,7 +69,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
       <span className="hero-races">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes">{hero.classes.join(" – ")}</span>
     </> : <><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</>}</span>
     <span className="card-body">
-      {!hero && card.signature && <span className="signature-label">Signature · {heroes[card.signature].name}</span>}
+      {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
@@ -79,8 +80,14 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
   </span>;
 }
 
-export function CardTile({ id, count, children }: CardProps) {
-  return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}><CardFace id={id} count={count} />{children}</article>;
+export function CardTile({ id, count, deckCount, deckMax, children }: CardProps & { deckCount?: number; deckMax?: number }) {
+  return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}>
+    <CardFace id={id} count={deckCount === undefined ? count : undefined} />
+    {deckCount !== undefined && deckMax !== undefined && <span className="deck-card-count" title={`${count} exemplaire(s) possédé(s)`}>
+      {deckCount >= deckMax ? "MAX" : `${deckCount}/${deckMax}`}
+    </span>}
+    {children}
+  </article>;
 }
 
 export function CardFlip({ id, count }: CardProps) {

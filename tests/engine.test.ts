@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
-import { baseCollection, canUse, cards, drawBooster, heroes, isActiveCard, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
@@ -15,9 +15,9 @@ test("le catalogue et les trois starters sont complets, compatibles et possédé
   assert.equal(starterDecks[2].cards.filter(id => id === "V32").length, 1);
   assert.equal(starterDecks[2].cards.filter(id => id === "V08").length, 1);
   assert.equal(starterDecks[2].cards.filter(id => id === "N05").length, 0);
-  const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP4"] };
+  const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP7"] };
   assert.equal(validDeck(unlocked, baseCollection), false);
-  assert.equal(validDeck(unlocked, { ...baseCollection, BP4: 1 }), true);
+  assert.equal(validDeck(unlocked, { ...baseCollection, BP7: 1 }), true);
   assert.equal(validDeck({ ...starterDecks[0], cards: Array(20).fill("B01") }, baseCollection), false);
   assert.equal(validDeck({ ...starterDecks[0], heroes: ["RP1", "BP2", "BP3"] }, baseCollection), false);
 });
@@ -86,13 +86,13 @@ test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra 
   }
   const seen = { ...baseCollection };
   const unlocks = new Set<string>();
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 6; i++) {
     const id = drawBooster(seen, n => n === 10000 ? 9900 : 0);
     assert.equal(seen[id], undefined);
     seen[id] = 1;
     unlocks.add(id);
   }
-  assert.deepEqual(unlocks, new Set(Object.keys(heroes).filter(id => heroes[id].rarity === "ultra")));
+  assert.deepEqual(unlocks, new Set(["BP7", "BP8", "RP4", "RP5", "VP7", "VP8"]));
   assert.ok(seen[drawBooster(seen, n => n === 10000 ? 9900 : 0)]);
 });
 
@@ -386,8 +386,32 @@ test("les cartes retirées restent possédées mais ne sont plus sélectionnable
   assert.equal(old.cards.at(-1), "N06");
   for (let i = 0; i < 100; i++) {
     const id = drawBooster(owned, max => Math.floor(i * max / 100));
-    assert.ok(Object.hasOwn(heroes, id) || isActiveCard(id));
+    assert.ok(isActiveHero(id) || isActiveCard(id));
   }
+});
+
+test("les 15 héros actifs gardent leurs signatures et les anciens decks peuvent être réparés sans retirer les acquisitions", () => {
+  assert.deepEqual(Object.keys(heroes).filter(isActiveHero), [
+    "BP1", "BP2", "BP3", "BP7", "BP8", "RP1", "RP2", "RP3", "RP4", "RP5", "VP1", "VP2", "VP3", "VP7", "VP8",
+  ]);
+  assert.equal(Object.keys(cards).filter(id => isActiveCard(id) && cards[id].signature).length, 15);
+  const old = {
+    name: "Ancienne archive", heroes: ["BP4", "BP8", "BP6"],
+    cards: starterDecks[0].cards.map(id => id === "B25" ? "B28" : id),
+  };
+  const collection = withBaseCollection({ BP4: 1, BP6: 1, BP8: 1, B29: 1 });
+  assert.equal(collection.BP4, 1);
+  assert.equal(collection.B28, 1);
+  assert.equal(collection.B29, 1);
+  assert.equal(validDeck(old, collection), false);
+  const repaired = withDeckSignature(old, collection);
+  assert.equal(repaired.name, old.name);
+  assert.deepEqual(repaired.heroes, ["BP8", "BP1", "BP2"]);
+  assert.equal(repaired.cards.includes("B28"), false);
+  assert.ok(old.cards.filter(id => id !== "B28").every(id => repaired.cards.includes(id)));
+  assert.equal(validDeck(repaired, collection), true);
+  assert.deepEqual(old.heroes, ["BP4", "BP8", "BP6"]);
+  assert.equal(withDeckSignature(repaired, collection), repaired);
 });
 
 test("une signature ne peut ouvrir que son Enchaînement imprimé et jamais le suivre", () => {

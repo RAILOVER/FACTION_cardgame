@@ -2,7 +2,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
+import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
@@ -98,7 +98,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
         {!id && !deck.heroes.length && <button onClick={() => setDeck(structuredClone(starterDecks.find(d => heroes[d.heroes[0]].faction === faction)!))}>Utiliser le deck de départ</button>}
       </div>
     <h3>Héros de la faction</h3>
-    <div className="catalog">{Object.keys(heroes).filter(k => heroes[k].faction === faction && profile.collection[k]).map(h =>
+    <div className="catalog">{Object.keys(heroes).filter(k => isActiveHero(k) && heroes[k].faction === faction && profile.collection[k]).map(h =>
       <CardTile key={h} id={h}><button aria-pressed={deck.heroes.includes(h)} onClick={() => pickHero(h)}>{deck.heroes.includes(h) ? "Retirer" : "Choisir"} {nameOf(h)}</button></CardTile>)}</div>
     <h3>Cartes de la collection</h3>
     <div className="toolbar">
@@ -113,7 +113,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     <div className="catalog">{compatible.map(k => {
       const count = deck.cards.filter(c => c === k).length;
       const usable = deck.heroes.some(h => canUse(heroes[h], cards[k]));
-      return <CardTile id={k} key={k} count={count}><div className="toolbar">
+      return <CardTile id={k} key={k} count={profile.collection[k]} deckCount={count} deckMax={Math.min(deckLimit(k), profile.collection[k])}><div className="toolbar">
         <button aria-label={`Ajouter ${nameOf(k)}`} title={!usable ? "Choisissez d’abord un héros compatible" : undefined}
           disabled={!usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), profile.collection[k]))}
           onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
@@ -255,7 +255,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager>
+      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
@@ -372,7 +372,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null), [tab, setTab] = useState<Tab>("Jouer"), [error, report] = useState("");
   const [lobby, setLobby] = useState<Lobby>({}), [view, setView] = useState<View | null>(null), [deckId, setDeckId] = useState("B"), [code, setCode] = useState("");
   const [filter, setFilter] = useState<Faction | "N" | "all">("all"), [leaders, setLeaders] = useState<Leader[]>([]), [history, setHistory] = useState<History[]>([]);
-  const [ownership, setOwnership] = useState<"all" | "owned" | "unowned">("all");
+  const [ownership, setOwnership] = useState<"all" | "owned" | "unowned" | "archive">("all");
   const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -453,10 +453,11 @@ export default function Home() {
   const landing = !!profile && tab === "Jouer";
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
-  const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
-    (Object.hasOwn(heroes, id) || isActiveCard(id)) &&
-    (filter === "all" || entry.faction === filter) &&
-    (ownership === "all" || ((profile.collection[id] ?? 0) > 0) === (ownership === "owned"))) : [];
+  const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) => {
+    if (filter !== "all" && entry.faction !== filter) return false;
+    const active = isActiveHero(id) || isActiveCard(id), owned = (profile.collection[id] ?? 0) > 0;
+    return ownership === "archive" ? !active && owned : active && (ownership === "all" || owned === (ownership === "owned"));
+  }) : [];
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>
     {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
@@ -477,7 +478,7 @@ export default function Home() {
         {tab !== "Jouer" && <button onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" />Jouer</button>}
         {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t}</span></button>)}
       </nav>}
-      {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className="panel lobby-panel">
+      {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className={`panel lobby-panel${tab === "Partie privée" ? " private-lobby-panel" : ""}`}>
         <h2>Arène</h2>
         {tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
           <button className="primary combat-launch" disabled={busy || !!lobby.code} onClick={() => enter("queue")}><img src="/ui/combat.webp" alt="" /> Combat</button>
@@ -501,7 +502,7 @@ export default function Home() {
         <option value="all">Toutes</option><option value="B">Ophir</option><option value="R">Skald</option>
         <option value="V">Xibalba</option><option value="N">Neutre</option></select></label>
         <label>Possession<select value={ownership} onChange={e => setOwnership(e.target.value as typeof ownership)}>
-          <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option>
+          <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option><option value="archive">Archives possédées</option>
         </select></label></div>
         {collection.length ? <div className="catalog">{collection.map(([id]) =>
           <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div> : <p>Aucune carte pour ces filtres.</p>}

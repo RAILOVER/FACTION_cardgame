@@ -194,22 +194,26 @@ export const cards: Record<string, Card> = {
 
 export const deckLimit = (id: string) => heroes[id] || cards[id]?.unique ? 1 : 3;
 const retiredCards = new Set(["N06", "N12", "N16"]);
-export const isActiveCard = (id: string) => Object.hasOwn(cards, id) && !retiredCards.has(id);
+const retiredHeroes = new Set(["BP4", "BP5", "BP6", "RP6", "VP4", "VP5", "VP6"]);
+export const isActiveHero = (id: string) => Object.hasOwn(heroes, id) && !retiredHeroes.has(id);
+export const isActiveCard = (id: string) => Object.hasOwn(cards, id) && !retiredCards.has(id) &&
+  (!cards[id].signature || isActiveHero(cards[id].signature!));
 export function cardTarget(id: string) {
   if (id === "N05") return "attachment";
   if (id === "V07" || cards[id].effects?.some(e => e.kind === "flank")) return "enemy";
   if (id === "V03" || id === "V12" || cards[id].attachAlly || cards[id].effects?.some(e => e.kind === "healAlly")) return "ally";
 }
 export const baseCollection: Record<string, number> = Object.fromEntries(
-  Object.entries({ ...heroes, ...cards }).filter(([id, card]) => !retiredCards.has(id) && (card.rarity === "base" || heroes[cards[id]?.signature ?? ""]?.rarity === "base"))
+  Object.entries({ ...heroes, ...cards }).filter(([id, card]) => (isActiveHero(id) || isActiveCard(id)) &&
+    (card.rarity === "base" || heroes[cards[id]?.signature ?? ""]?.rarity === "base"))
     .map(([id]) => [id, deckLimit(id)]),
 );
 
 export function withBaseCollection(owned: Record<string, number>) {
   const collection = { ...owned, ...Object.fromEntries(Object.entries(baseCollection).map(([id, count]) => [id, Math.max(count, owned[id] ?? 0)])) };
   for (const [id, card] of Object.entries(cards)) if (card.signature) {
-    if (collection[card.signature] > 0) collection[id] = 1;
-    else delete collection[id];
+    if (collection[card.signature] > 0) collection[id] = isActiveCard(id) ? 1 : Math.max(1, collection[id] ?? 0);
+    else if (isActiveCard(id)) delete collection[id];
   }
   return collection;
 }
@@ -222,13 +226,33 @@ export const starterDecks = (Object.keys(starters) as Faction[]).map(f => ({
   name: factions[f].name, heroes: [1, 2, 3].map(n => f + "P" + n), cards: starters[f],
 }));
 
-export function withDeckSignature(deck: Deck): Deck {
-  const remaining = deck.cards.filter(id => !retiredCards.has(id));
+export function withDeckSignature(deck: Deck, collection = baseCollection): Deck {
+  if (deck.heroes.some(id => retiredHeroes.has(id))) {
+    const starter = starterDecks.find(candidate => heroes[candidate.heroes[0]].faction === heroes[deck.heroes[0]]?.faction);
+    if (starter) {
+      const ids = [...new Set([...deck.heroes.filter(id => isActiveHero(id) && collection[id] >= 1), ...starter.heroes])].slice(0, 3);
+      const signature = [...deck.cards, ...Object.keys(cards)].find(id => isActiveCard(id) && cards[id].signature &&
+        ids.includes(cards[id].signature!) && collection[id] >= 1);
+      const list = signature ? [signature] : [];
+      const counts: Record<string, number> = {};
+      for (const id of [...deck.cards, ...starter.cards]) {
+        if (list.length === 20) break;
+        if (!isActiveCard(id) || cards[id].signature || !ids.some(hero => canUse(heroes[hero], cards[id]))) continue;
+        const count = counts[id] ?? 0;
+        if (count >= deckLimit(id) || !(collection[id] > count)) continue;
+        counts[id] = count + 1;
+        list.push(id);
+      }
+      const repaired = { ...deck, heroes: ids, cards: list };
+      if (validDeck(repaired, collection)) return repaired;
+    }
+  }
+  const remaining = deck.cards.filter(isActiveCard);
   if (remaining.length < deck.cards.length) deck = { ...deck, cards: remaining };
   if (deck.cards.length !== 20) return deck;
   const legacy = deck.cards.findIndex(id => cards[id]?.signature);
   if (legacy !== -1 && deck.heroes.includes(cards[deck.cards[legacy]].signature!)) return deck;
-  const id = Object.keys(cards).find(id => cards[id].signature === deck.heroes[0]);
+  const id = Object.keys(cards).find(id => isActiveCard(id) && cards[id].signature === deck.heroes[0]);
   if (!id) return deck;
   const list = [...deck.cards];
   list[legacy === -1 ? list.length - 1 : legacy] = id;
@@ -250,7 +274,7 @@ export function validDeck(deck: unknown, owned: Record<string, number>): deck is
   if (typeof name !== "string" || !name.trim() || name.length > 40 ||
       !Array.isArray(ids) || ids.length !== 3 || new Set(ids).size !== 3 ||
       !Array.isArray(list) || list.length !== 20 ||
-      !ids.every((id) => typeof id === "string" && Object.hasOwn(heroes, id) && owned[id] >= 1)) return false;
+      !ids.every((id) => typeof id === "string" && isActiveHero(id) && owned[id] >= 1)) return false;
   const faction = heroes[ids[0]].faction;
   if (!ids.every((id) => heroes[id].faction === faction)) return false;
   const counts: Record<string, number> = {};
@@ -270,7 +294,7 @@ export function drawBooster(owned: Record<string, number>, randomInt: (max: numb
   const roll = randomInt(10000);
   const ultraThreshold = 10000 - boosterHeroPercent * 100;
   const tier = roll < ultraThreshold - 2000 ? "common" : roll < ultraThreshold ? "rare" : "ultra";
-  const pool = Object.entries({ ...heroes, ...cards }).filter(([id, item]) => item.rarity === tier && !retiredCards.has(id)).map(([id]) => id);
+  const pool = Object.entries({ ...heroes, ...cards }).filter(([id, item]) => item.rarity === tier && (isActiveHero(id) || isActiveCard(id))).map(([id]) => id);
   const missing = pool.filter((id) => (owned[id] ?? 0) < deckLimit(id));
   const choices = missing.length ? missing : pool;
   return choices[randomInt(choices.length)];

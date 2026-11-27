@@ -29,8 +29,10 @@ function checked<T>(result: { data: T; error: unknown }): T {
 
 async function getProfile(db: Db, id: string): Promise<Profile | null> {
   const profile = checked(await db.from("profiles").select("*").eq("id", id).maybeSingle());
-  return profile ? { ...profile, collection: withBaseCollection(profile.collection),
-    decks: { ...Object.fromEntries(Object.entries(profile.decks).map(([key, deck]) => [key, withDeckSignature(deck)])), ...defaultDecks } } : null;
+  if (!profile) return null;
+  const collection = withBaseCollection(profile.collection);
+  const decks = Object.fromEntries(Object.entries(profile.decks).map(([key, deck]) => [key, withDeckSignature(deck, collection)]));
+  return { ...profile, collection, decks: { ...decks, ...defaultDecks } };
 }
 
 async function lobby(db: Db, id: string, action: string, payload = {}) {
