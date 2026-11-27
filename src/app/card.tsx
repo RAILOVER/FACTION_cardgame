@@ -9,13 +9,19 @@ const cardKinds = {
   Armure: ["equipment", "⛨"], Bijou: ["equipment", "◇"], Familier: ["familiar", "✿"],
   Sortilège: ["spell", "✧"], Théurgie: ["theurgy", "☼"],
 };
+const artCrops: Record<string, { inset?: string; position?: string; fit?: "contain" | "cover" }> = {
+  B23: { inset: "16% 2% auto", position: "center", fit: "contain" },
+  B40: { inset: "17% 4% auto", position: "center", fit: "contain" },
+  V23: { position: "center 42%" },
+  V39: { position: "center 36%" },
+};
 
-export function CardArt({ id, eager, arena }: { id: string; eager?: boolean; arena?: boolean }) {
+export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
   const art = arena && isActiveHero(id) ? `${id}-arena` : id;
   return <img key={id} className="art" src={`/cards/${art}.webp`}
     width={hero ? 640 : 744} height={hero ? 960 : 600} alt="" loading={eager ? "eager" : "lazy"}
-    decoding="async" onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
+    decoding="async" style={position || fit ? { objectPosition: position, objectFit: fit } : undefined} onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
 }
 
 export type Gem = "defense" | "attack" | "spirit" | "hp";
@@ -40,10 +46,12 @@ type CardProps = {
   eager?: boolean;
   artOverlay?: ReactNode;
   compact?: boolean;
+  expanded?: boolean;
+  pulse?: Gem[];
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, compact, children }: CardProps) {
+export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, compact, expanded, pulse, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
@@ -58,20 +66,27 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, co
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
   const kind = !hero ? cardKinds[card.slot ?? card.type] : undefined;
-  return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`} data-wide-art={id === "B40" || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
+  const requirements = !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
+    card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
+  const crop = artCrops[id];
+  return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
+    data-expanded={expanded ? (effect?.length ?? 0) > 250 ? "dense" : "true" : undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
-      {artOverlay !== undefined ? <span className="signature-picture"><CardArt id={id} eager={eager} />{artOverlay}</span> :
-        <CardArt id={id} eager={eager} />}
+      <span className={`card-art-window${artOverlay !== undefined ? " signature-picture" : ""}`} style={crop && { inset: crop.inset }}>
+        <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
+        {artOverlay}
+      </span>
       <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
-      {hero && <HeroStats hero={hero} hp={hp} values={{ ...hero, spi: hero.spi + spiritBonus }} />}
+      {hero && <HeroStats hero={hero} hp={hp} values={{ ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     </span>
     <span className="card-kind">{hero ? <>
-      <span className="hero-races">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes">{hero.classes.join(" – ")}</span>
+      <span className="hero-races" title="Nature">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes" title="Classe">{hero.classes.join(" – ")}</span>
     </> : <><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</>}</span>
     <span className="card-body">
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
-      {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}
+      {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
+      {hero?.origin && expanded && <span>Origine : {hero.origin}.</span>}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
       {hero && <em className="card-flavor">{hero.flavor}</em>}

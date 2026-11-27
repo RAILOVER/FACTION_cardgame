@@ -457,6 +457,17 @@ const oneCardDuel = (own: string, ownCard: string, foe: string, foeCard?: string
   return perform(locked, 1, { kind: "play", picks: foeCard ? [{ index: 0 }] : [] }, 3, min);
 };
 
+test("Page d’aube se joue par un Mage d’Ophir, sans exiger une nature Esprit", () => {
+  assert.equal(canUse(heroes.BP1, cards.B11), true);
+  assert.equal(canUse({ ...heroes.BP1, classes: ["Combattant"] }, cards.B11), false);
+  assert.equal(canUse(heroes.RP3, cards.B11), false);
+  const s = state();
+  s.players[0].line[0].id = "BP1";
+  s.players[0].hand = ["B11"];
+  const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.deepEqual(options(paired, 0), [{ index: 0 }]);
+});
+
 test("l’attrition plafonne les PV de toute la ligne sans gonfler les dégâts ni le score", () => {
   assert.deepEqual([10, 11, 12, 13, 14, 30].map(attritionHpLimit), [Infinity, 7, 4, 1, 1, 1]);
   const duel = (turn: number) => {
@@ -483,6 +494,7 @@ test("l’attrition plafonne les PV de toute la ligne sans gonfler les dégâts 
   assert.equal(decisive.players[1].line[0].dead, true);
   assert.equal(decisive.players[0].line[0].hp, 1);
   assert.ok(decisive.duel?.steps.some(step => step.label.startsWith("Duel décisif")));
+  assert.deepEqual(decisive.duel?.steps.at(-1)?.defeated, [{ side: 0, hero: "VP2" }, { side: 1, hero: "BP1" }]);
   assert.deepEqual(decisive.totals, before.totals);
 });
 
@@ -814,6 +826,7 @@ test("Hypergamy s’attache à Chadus et attire la première carte, quel que soi
   assert.equal(end.players[0].line[1].lastingSpirit, 1);
   assert.equal(end.players[0].line[1].chudusDrawSpirit, 1);
   assert.equal(end.duel?.steps.find(step => step.card === "R06")?.absorbed, true);
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "R06")?.absorption, { side: 0, hero: "BP8" });
   end = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   end.players[1].line[1].id = "BP5";
   end.players[0].hand = ["B01"];

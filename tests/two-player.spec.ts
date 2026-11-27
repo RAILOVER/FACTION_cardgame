@@ -263,9 +263,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(heroPreview.locator(".art")).toBeVisible();
   const previewSize = (await heroPreview.boundingBox())!;
   expect(previewSize.width / previewSize.height).toBeCloseTo(5 / 7, 2);
+  const previewBody = (await heroPreview.locator(".card-body").boundingBox())!;
   for (const gem of await heroPreview.locator(".stat-gem").all()) {
     const gemSize = (await gem.boundingBox())!;
     expect(gemSize.y + gemSize.height).toBeLessThan(previewSize.y + previewSize.height);
+    expect(gemSize.y + gemSize.height).toBeLessThan(previewBody.y);
   }
   await expect(heroPreview.locator(".stat-gem")).toHaveCount(4);
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
@@ -382,7 +384,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(card).toHaveAttribute("data-origin", origin === "own" ? "enemy" : "own");
     await expect(card.locator(".card-body")).toBeVisible();
     const secondCard = await card.getAttribute("data-card");
-    const damage = page.locator(".duel-float[data-gem=hp][data-negative]").first();
+    const damage = page.locator('.duel-float[data-effect="damage"][data-gem=hp][data-negative]').first();
     await expect(damage).toBeVisible();
     await expect(damage).toContainText(/PV −\d+/);
     if (page === first && evidence) await page.screenshot({ path: `${evidence}-damage.png` });
@@ -558,10 +560,53 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
 });
 
+test("Hypergamy relie la carte à Chadus en réserve et les éliminations suivent la résolution", async ({ page }) => {
+  const now = Date.now(), rng = () => 0;
+  const state = start([{ ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] }, starterDecks[1]], now, rng);
+  state.turn = 14;
+  state.players[0].hand = ["B40"];
+  state.players[1].hand = ["R06"];
+  const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 2 }, now, rng);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, now, rng);
+  const resolved = perform(locked, 1, { kind: "play", picks: [{ index: 0 }] }, now, rng);
+  await page.route("**/api/game", route => {
+    switch (route.request().postDataJSON().op) {
+      case "lobby": return route.fulfill({ json: { match: "replay-hypergamy" } });
+      case "view": return route.fulfill({ json: { ...playerView(resolved, 0), id: "replay-hypergamy", mode: "private", version: 1 } });
+      default: return route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Hyper${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  const chadus = page.locator('[data-fighter="0-BP8"]');
+  await expect(chadus.locator(".stat-gem").nth(2)).toHaveAttribute("title", "Esprit : 3");
+  const beam = page.locator(".duel-absorption-link path");
+  await expect(beam).toHaveAttribute("d", /^M .+ Q /, { timeout: 12000 });
+  await expect(chadus.locator(".stat-gem").nth(2)).toHaveAttribute("data-pulse", "true");
+  await expect(chadus.getByText("+1 Esprit permanent")).toBeVisible();
+  await expect(page.getByText("Absorbée par Chadus", { exact: true })).toHaveCount(0);
+  const evidence = process.env.FACTION_EVIDENCE;
+  if (evidence) {
+    await beam.evaluate(element => element.getAnimations().forEach(animation => { animation.pause(); animation.currentTime = 470; }));
+    await page.screenshot({ path: `${evidence}-absorption.png` });
+  }
+  const fallen = page.locator('.duel-hero[data-falling="true"]');
+  await expect(fallen).toHaveCount(2, { timeout: 12000 });
+  await expect(fallen.locator('[data-effect="death"]')).toHaveCount(2);
+  if (evidence) await page.screenshot({ path: `${evidence}-death.png` });
+  await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
+  await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toBeVisible();
+  if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
+});
+
 for (const fixture of [
   { id: "R35", faction: 1, duelist: "RP1", prepare: { Arme: { id: "R01", active: true, serial: 1 } }, stat: "amin", delta: 1 },
   { id: "B38", faction: 0, duelist: "BP4", spirit: 1, delta: -8 },
   { id: "V38", faction: 2, duelist: "VP2", delta: 1 },
+  { id: "V17", faction: 2, duelist: "VP2", condition: "Affaiblissement" },
 ]) {
   test(`la résolution de ${fixture.id} montre sa carte et son effet`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -577,7 +622,10 @@ for (const fixture of [
     const played = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, now, rng);
     const resolved = perform(played, 1, { kind: "play", picks: [] }, now, rng);
     const step = resolved.duel!.steps.find(s => s.card === fixture.id)!;
-    if (fixture.stat) {
+    if (fixture.condition) {
+      expect(resolved.duel?.steps.find(s => s.label === "Fin du duel")?.conditions)
+        .toContainEqual({ side: 1, hero: "RP1", label: fixture.condition });
+    } else if (fixture.stat) {
       expect(step.statChanges).toContainEqual({ side: 0, hero: fixture.duelist, stat: fixture.stat, delta: fixture.delta });
     } else if (fixture.id === "V38") {
       expect(resolved.duel?.steps.find(s => s.label === "Fin du duel")?.impacts).toContainEqual({ side: 0, hero: fixture.duelist, delta: fixture.delta });
@@ -601,13 +649,14 @@ for (const fixture of [
     await expect(card).toBeVisible();
     await expect(page.locator(".duelist-order")).toHaveCount(0);
     await expect(card.locator(".card-body")).toContainText(cards[fixture.id].text);
+    if (fixture.id === "B38") await expect(card.getByText("Réservé : Mage.", { exact: true })).toHaveCount(1);
     expect(await card.locator(".art").evaluate(async (img: HTMLImageElement) => {
       await img.decode();
       return [img.naturalWidth, img.naturalHeight];
     })).toEqual([744, 600]);
     if (fixture.id === "R35") {
       const hald = page.getByRole("group", { name: "Votre ligne" }).locator(".fighter").first();
-      await expect(hald.locator(".hero-races")).toHaveText("Humain – Nordique");
+      await expect(hald.locator(".hero-races")).toHaveText("Humain");
       await expect(hald.locator(".hero-classes")).toHaveText("Combattant");
       await expect(hald.locator(".fighter-status")).toHaveText("Incliné");
       expect(await hald.locator(".card-kind").evaluate(kind => {
@@ -623,9 +672,14 @@ for (const fixture of [
       await page.screenshot({ path: `${evidence}-${fixture.id}.png` });
     }
     if (fixture.id === "V38") {
-      const heal = page.locator(".duel-float[data-gem=hp]").filter({ hasText: "PV +1" });
+      const heal = page.locator('.duel-float[data-effect="heal"][data-gem=hp]').filter({ hasText: "PV +1" });
       await expect(heal).toBeVisible();
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
+    }
+    if (fixture.condition) {
+      const condition = page.locator('.duel-float[data-effect="debuff"]').filter({ hasText: fixture.condition });
+      await expect(condition).toBeVisible();
+      if (evidence) await page.screenshot({ path: `${evidence}-debuff.png` });
     }
     if (fixture.id === "R35") {
       await page.getByRole("button", { name: "Trempe de guerre · Passer l’animation" }).click();

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-type Cue = "play" | "boost" | "damage" | "heal" | "debuff" | "draw" | "win" | "loss";
+type Cue = "play" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "win" | "loss";
 const level = createContext(.4);
 export const useSoundLevel = () => useContext(level);
 let audio: AudioContext | undefined, master: GainNode | undefined;
@@ -22,9 +22,10 @@ function voice(notes: number[], gap: number, length: number, gain: number, type:
 const cues: Record<Cue, [number[], number, number, number, OscillatorType]> = {
   play: [[52, 59], .035, .17, .16, "triangle"],
   boost: [[64, 69, 76], .063, .33, .17, "sine"],
-  damage: [[43, 31], .044, .19, .24, "triangle"],
-  heal: [[62, 65, 69, 74], .075, .42, .15, "sine"],
-  debuff: [[63, 57, 50], .055, .36, .15, "triangle"],
+  damage: [[39, 29], .028, .14, .21, "sawtooth"],
+  heal: [[60, 67, 72, 76], .053, .48, .13, "sine"],
+  debuff: [[67, 61, 54], .082, .24, .11, "triangle"],
+  death: [[48, 42, 36], .12, .56, .16, "triangle"],
   draw: [[69, 73], .07, .27, .14, "triangle"],
   win: [[50, 57, 62, 66, 74], .12, .74, .17, "triangle"],
   loss: [[65, 60, 57, 50], .14, .72, .15, "sine"],

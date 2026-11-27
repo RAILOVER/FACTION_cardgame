@@ -8,10 +8,12 @@ type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTu
   regeneration?: number; poison?: number; delayedDamage?: number; wither?: number; attached: Partial<Record<Slot, Attachment>> };
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; fatigue?: number; missed: number; bonusDraws?: number };
-type Impact = { side: Side; hero: string; delta: number };
+type DuelTarget = { side: Side; hero: string };
+type Impact = DuelTarget & { delta: number; rule?: "attrition" | "decisive" };
 export type DuelStats = { amin: number; amax: number; def: number; spi: number };
 export type StatChange = { side: Side; hero: string; stat: keyof DuelStats; delta: number };
-export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; absorbed?: boolean; impacts: Impact[]; statChanges?: StatChange[]; draws?: number };
+export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; absorbed?: boolean; impacts: Impact[]; statChanges?: StatChange[]; draws?: number;
+  absorption?: DuelTarget; defeated?: DuelTarget[]; conditions?: (DuelTarget & { label: string })[] };
 type Duel = { turn: number; steps: DuelStep[]; opening?: { hero: string; hp: number; stats: DuelStats }[] };
 type Totals = { damageDealt: number; damageTaken: number; cardsPlayed: number };
 export type State = {
@@ -242,6 +244,7 @@ function resolve(s: State, rng: Random) {
   const immune = new Set<Fighter>();
   const active = (i: Side) => i === s.active;
   const inOrder = (i: Side) => h[i].orderTurns.includes(s.turn);
+  const condition = (side: Side, label: string) => (stage.conditions ??= []).push({ side, hero: f[side].id, label });
   const livingAlly = (i: Side, id: string) => s.players[i].line.some(q => q.id === id && !q.dead);
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
   function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card") {
@@ -439,7 +442,12 @@ function resolve(s: State, rng: Random) {
       }); break;
       case "reflect": reflections[i] += amount; break;
       case "finishAttack": attack(i, openingHP[j] <= amount ? 5 : 2); break;
-      case "sleep": foe.sleepTurn = s.turn + amount; break;
+      case "sleep": {
+        const turn = s.turn + amount;
+        if (foe.sleepTurn !== turn) condition(j, "Sommeil");
+        foe.sleepTurn = turn;
+        break;
+      }
       case "healLine":
         for (const target of s.players[i].line) if (!target.dead) queueHeal(i, target, amount, false);
         break;
@@ -503,6 +511,7 @@ function resolve(s: State, rng: Random) {
     if (redirect) {
       stage.cancelled = true;
       stage.absorbed = true;
+      stage.absorption = { side: j, hero: redirect.id };
       stage.label += " · Absorbée par Chadus";
       redirect.lastingSpirit = (redirect.lastingSpirit ?? 0) + 1;
       (redirect.hypergamyCaptured ??= []).push(f[i].id);
@@ -555,7 +564,11 @@ function resolve(s: State, rng: Random) {
     if (f[i].id === "VP7" && !stats[other(i)].dealt) heal(i, f[i], 1);
     if (f[i].id === "BP6" && inOrder(i) && f[i].attached.Bijou?.active) draws[i]++;
     for (const effect of later[i]) effect();
-    f[i].poison = Math.max(0, (f[i].poison ?? 0) - 1, pendingPoison[i]) || undefined;
+    const poisonRemaining = Math.max(0, (f[i].poison ?? 0) - 1);
+    if (pendingPoison[i] > poisonRemaining) condition(i, "Poison");
+    if (pendingDamage[i]) condition(i, "Dégâts différés");
+    if (pendingWither[i]) condition(i, "Affaiblissement");
+    f[i].poison = Math.max(poisonRemaining, pendingPoison[i]) || undefined;
     f[i].delayedDamage = pendingDamage[i] || undefined;
     f[i].regeneration = Math.max(0, (f[i].regeneration ?? 0) - 1, pendingRegen[i]) || undefined;
     f[i].wither = pendingWither[i] || undefined;
@@ -612,14 +625,14 @@ function resolve(s: State, rng: Random) {
     const limit = attritionHpLimit(s.turn);
     stage = step(`Attrition · plafond de ${limit} PV`);
     for (const i of sides) for (const q of s.players[i].line) if (!q.dead && q.hp > limit) {
-      stage.impacts.push({ side: i, hero: q.id, delta: limit - q.hp });
+      stage.impacts.push({ side: i, hero: q.id, delta: limit - q.hp, rule: "attrition" });
       q.hp = limit;
     }
   }
   if (s.turn >= decisiveTurn && f.every(q => q.hp > 0)) {
     stage = step("Duel décisif · élimination des deux duellistes");
     for (const i of sides) {
-      stage.impacts.push({ side: i, hero: f[i].id, delta: -f[i].hp });
+      stage.impacts.push({ side: i, hero: f[i].id, delta: -f[i].hp, rule: "decisive" });
       f[i].hp = 0;
     }
   }
@@ -636,8 +649,10 @@ function resolve(s: State, rng: Random) {
   }
   recordChanges(beforeWear);
   if (!stage.statChanges) steps.pop();
+  const defeated: DuelTarget[] = [];
   sides.forEach(i => s.players[i].line.forEach(q => {
     if (!q.dead && q.hp <= 0) {
+      defeated.push({ side: i, hero: q.id });
       q.dead = true; q.hp = 0;
       const sak = alive(s.players[i], "VP2");
       if (q.attached.Familier && sak && !sak.attached.Familier) {
@@ -650,8 +665,9 @@ function resolve(s: State, rng: Random) {
       announce(s, `${heroes[q.id].name} tombe au combat.`);
     }
   }));
+  if (defeated.length) step("Éliminations").defeated = defeated;
   f.forEach(q => { if (!q.dead) q.tilted = true; });
-  s.duel = { turn: s.turn, opening, steps: steps.filter((entry, i) => entry.side !== undefined || entry.impacts.length || entry.statChanges?.length || i === steps.length - 1) };
+  s.duel = { turn: s.turn, opening, steps: steps.filter((entry, i) => entry.side !== undefined || entry.impacts.length || entry.statChanges?.length || entry.conditions?.length || entry.defeated?.length || i === steps.length - 1) };
 }
 
 export function matchSummary(s: State) {

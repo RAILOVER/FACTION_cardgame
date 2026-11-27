@@ -168,7 +168,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
       {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { open(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
     </div>
     </aside>
-    {preview && <div className="grimoire-preview"><CardFace id={preview} eager /></div>}
+    {preview && <div className="grimoire-preview"><CardFace id={preview} eager expanded /></div>}
     </div>}
   </section>;
 }
@@ -284,14 +284,17 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => {}).finally(() => setBusy(false));
   }
   const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) => {
-    const status = f.dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
-    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} onPointerEnter={() => setDetail(f)} onPointerLeave={() => setDetail(undefined)} onFocus={() => setDetail(f)} onBlur={() => setDetail(undefined)}>
-      <button type="button" className={`fighter f${heroes[f.id].faction} ${f.dead ? "dead" : f.tilted ? "tilted" : ""}`}
-      aria-label={[nameOf(f.id), f.dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
+    const effects = replay.effects.filter(effect => effect.side === s && effect.hero === f.id);
+    const spiritBonus = (f.lastingSpirit ?? 0) - replay.pendingAbsorptions.filter(target => target.side === s && target.hero === f.id).length;
+    const dead = f.dead && !replay.pendingDefeats.some(target => target.side === s && target.hero === f.id);
+    const status = dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
+    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={`${s}-${f.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined} onPointerEnter={() => setDetail(f)} onPointerLeave={() => setDetail(undefined)} onFocus={() => setDetail(f)} onBlur={() => setDetail(undefined)}>
+      <button type="button" className={`fighter f${heroes[f.id].faction} ${dead ? "dead" : f.tilted ? "tilted" : ""}`}
+      aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      {f.dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <CardFace id={f.id} hp={f.hp} spiritBonus={f.lastingSpirit} eager compact>
+      {dead ? <span className="tombstone"><b aria-hidden="true">†</b>{nameOf(f.id)}</span> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
@@ -299,7 +302,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
       </span>)}
       {!f.dead && ([
-        ["✦", f.lastingSpirit, "Esprit permanent"],
+        ["✦", spiritBonus, "Esprit permanent"],
         ["✚", f.regeneration, "Régénération : +1 PV à la fin de chaque duel restant"],
         ["◉", f.poison, "Poison : 1 dégât direct à la fin de chaque duel restant"],
         ["◉", f.delayedDamage, "Sève du revers : dégâts directs à la fin du prochain duel"],
@@ -308,7 +311,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
         ["◇", f.chudusDrawSpirit, "Il prend tout : Esprit réservé pour le prochain duel de Chadus"],
       ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
-    </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
+    </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={effects} />}</div>;
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
@@ -331,11 +334,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     const stats = heroes[hero.id];
     const values = replay.values?.[s];
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
-    return <div className={`duel-hero f${stats.faction}`}>
-      <div className={`duelist-portrait${s !== side ? " opposing" : ""}`}><CardArt id={hero.id} eager arena /></div>
-      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.map(effect => effect.gem)} large />
+    const dead = hero.dead && !replay.pendingDefeats.some(target => target.side === s && target.hero === hero.id);
+    return <div className={`duel-hero f${stats.faction}`} data-duelist={`${s}-${hero.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
+      {dead ? <span className="tombstone"><b aria-hidden="true">†</b>{stats.name}</span> :
+        <div className={`duelist-portrait${s !== side ? " opposing" : ""}`} style={{ "--portrait-setting": `url(/cards/${hero.id}.webp)` } as CSSProperties}><CardArt id={hero.id} eager arena /></div>}
+      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
-      {g.phase !== "done" && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
+      {g.phase !== "done" && !dead && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>
@@ -365,7 +370,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       <time>{left} s</time>
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
-    {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} eager /></aside>}
+    {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} eager expanded /></aside>}
     {g.phase !== "done" && <>
       <div className="arena-actions">
       {g.phase === "pair" && <div className="toolbar"><p>{active ? "Sélectionnez un personnage sur chaque ligne." : "L’adversaire choisit le duel."}</p>
@@ -379,7 +384,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       </>}
       {g.phase === "discard" && g.locked && <p>En attente de l’adversaire.</p>}
       </div>
-      {preview && !detail && <aside className="hand-preview" aria-label="Aperçu de la carte"><CardFace id={preview} eager /></aside>}
+      {preview && !detail && <aside className="hand-preview" aria-label="Aperçu de la carte"><CardFace id={preview} eager expanded /></aside>}
       <div className="hand" role="group" aria-label="Votre main">{g.hand.map((id, i) => {
         const eligible = choices.some(p => p.index === i);
         const available = !busy && !g.locked && (g.phase === "discard" || eligible);

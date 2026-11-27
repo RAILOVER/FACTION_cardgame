@@ -146,10 +146,9 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Archives.** Sygil, Veyra, Aster, Ulfr, Kaan, Chaak, Ek et leurs signatures ne font plus partie du roster actif. Contrepas (N06), Écu de voyage (N12) et Serment d’hospitalité (N16) restent retirés. Les rôles de Monocle (B06), Furie (R04) et Eau du cénote (V03) sont repris par d’autres cartes ; eux aussi sont archivés. Les exemplaires acquis sont consultables dans « Archives possédées », mais ne peuvent plus être tirés ni ajoutés au Grimoire. Un deck touché par le changement de roster ou l’une des trois fusions conserve ses héros actifs et cartes compatibles ; le jeu le complète avec le starter de sa faction lorsque le résultat est valide. Les identifiants sont conservés pour les parties enregistrées.
 
-**Races et classes.** Un héros a une ou deux races et une ou deux classes ; aucune n’est principale. Les races sont indépendantes des factions et peuvent être reprises par de futures factions :
+**Nature, origine, faction et classe.** Un héros a une ou deux natures et une ou deux classes ; aucune n’est principale. La nature est indépendante de la faction. Nordique désigne l’origine des peuples des fjords de cendre et de leurs descendants, chez Skald ou à Ophir :
 
 - **Humain** : mortels, présents dans les trois factions.
-- **Nordique** : peuples des fjords de cendre et leurs descendants, chez Skald ou à Ophir.
 - **Sylvain** : êtres liés aux forêts et au bois vivant, à Ophir et Xibalba.
 - **Esprit** : êtres du seuil ou incarnations de forces anciennes, dans les trois factions.
 - **Jaguar** : lignées félines de Xibalba.
@@ -180,22 +179,22 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 
 **Lecture :** Attaque / Défense / Esprit / PV ; Ordre et capacités ne valent que pendant le combat sauf indication contraire. B = Tour d’Ophir, R = Skald, V = Xibalba. Les ultra rares ont une distribution de stats et un rôle différents, sans ligne complète de stats supérieure à leur équivalent de base.
 
-| ID | Personnage | Acquisition | Races | Classes | A / D / E / PV | Capacité et Ordre |
+| ID | Personnage | Acquisition | Nature (origine) | Classes | A / D / E / PV | Capacité et Ordre |
 | --- | --- | --- | --- | --- | --- | --- |
 | BP1 | Ilyr | Base | Humain | Mage | 3–5 / 2 / 2 / 13 | Tours 1 et 4 : gagne 1 en Esprit. *Chaque page qu’il tourne fait cliqueter une serrure de la Tour.* |
-| BP2 | Miren | Base | Humain + Nordique | Mage + Combattant | 4–6 / 2 / 2 / 13 | Tours 2 et 5 : gagne 2 en Attaque. *Elle restaure les grimoires que l’encre a commencé à dévorer.* |
+| BP2 | Miren | Base | Humain (Nordique) | Mage + Combattant | 4–6 / 2 / 2 / 13 | Tours 2 et 5 : gagne 2 en Attaque. *Elle restaure les grimoires que l’encre a commencé à dévorer.* |
 | BP3 | Oris | Base | Sylvain | Mage + Prêtre | 3–5 / 2 / 3 / 12 | En défense, gagne 1 en Défense au début du combat. Tours 3 et 6 : gagne 1 en Attaque. *Il escorte les lecteurs jusque dans les étages qui n’existent pas encore.* |
 | BP4 | Sygil | Booster | Esprit | Mage | 4–5 / 2 / 3 / 13 | Tours 2 et 5 : son premier Sortilège offensif inflige 1 dégât magique de plus à l’adversaire du duel. *Il écrit les signes à la pointe d’un orage enfermé dans une fiole.* |
 | BP5 | Veyra | Booster | Humain + Esprit | Mage + Combattant | 4–6 / 3 / 1 / 13 | En défense, gagne 1 en Esprit au début du combat. Tours 3 et 6 : gagne 1 en Défense. *Elle garde le livre qui prédit la mort de son lecteur.* |
 | BP6 | Aster | Booster | Sylvain + Esprit | Mage | 4–5 / 2 / 2 / 13 | Tours 1 et 4 : après les coups, se soigne de 2 PV si aucun de ses Sortilèges à dégâts magiques immédiats ne s’est résolu ce combat. *Il écoute les livres rêver dans le silence des combles.* |
 | BP7 | Chudus | Booster | Humain | Mage | 3–4 / 0 / 4 / 13 | Ignoré : tant que Chadus vit, les cartes adverses ne peuvent pas cibler Chudus hors du duel. Tours 2 et 5 : gagne 1 en Esprit. *Il a annoté le règlement des annotations. Deux fois.* |
 | BP8 | Chadus | Booster | Humain | Mage + Combattant | 4–5 / 1 / 3 / 13 | Il prend tout : chaque carte piochée par Chudus réserve 1 Esprit au prochain duel de Chadus (max. +3). Tours 1 et 4 : gagne 1 en Esprit. *Il appelle « improviser » le fait de suivre les notes de son frère sans les regarder.* |
-| RP1 | Hald | Base | Humain + Nordique | Combattant | 4–6 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 1 et 4 : gagne 1 en Attaque. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
-| RP2 | Jarly Kyrk | Base | Nordique | Combattant | 4–6 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 2 et 5 : gagne 1 en Défense. *Il promet de tenir le rempart. Pour le reste, il demande du café.* |
-| RP3 | Yrsa | Base | Nordique | Maraudeur + Mage | 3–5 / 2 / 1 / 13 | Gagne 1 en Attaque au début du combat contre un Mage. Tours 3 et 6 : gagne 1 en Esprit. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
-| RP4 | Styr | Booster | Nordique + Esprit | Combattant | 5–7 / 1 / 0 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 3 et 6 : gagne 2 en Défense. *On l’entend rire quand une rune de fureur mord sa peau.* |
-| RP5 | Runa | Booster | Humain + Nordique | Combattant + Prêtre | 4–5 / 2 / 2 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 1 et 4 : gagne 2 en Attaque. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
-| RP6 | Ulfr | Booster | Nordique + Esprit | Maraudeur | 4–6 / 2 / 2 / 12 | Gagne 1 en Attaque au début du combat contre un Prêtre. Tours 2 et 5 : gagne 1 en Défense. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
+| RP1 | Hald | Base | Humain (Nordique) | Combattant | 4–6 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 1 et 4 : gagne 1 en Attaque. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
+| RP2 | Jarly Kyrk | Base | Humain (Nordique) | Combattant | 4–6 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 2 et 5 : gagne 1 en Défense. *Il promet de tenir le rempart. Pour le reste, il demande du café.* |
+| RP3 | Yrsa | Base | Humain (Nordique) | Maraudeur + Mage | 3–5 / 2 / 1 / 13 | Gagne 1 en Attaque au début du combat contre un Mage. Tours 3 et 6 : gagne 1 en Esprit. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
+| RP4 | Styr | Booster | Esprit (Nordique) | Combattant | 5–7 / 1 / 0 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 3 et 6 : gagne 2 en Défense. *On l’entend rire quand une rune de fureur mord sa peau.* |
+| RP5 | Runa | Booster | Humain (Nordique) | Combattant + Prêtre | 4–5 / 2 / 2 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 1 et 4 : gagne 2 en Attaque. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
+| RP6 | Ulfr | Booster | Esprit (Nordique) | Maraudeur | 4–6 / 2 / 2 / 12 | Gagne 1 en Attaque au début du combat contre un Prêtre. Tours 2 et 5 : gagne 1 en Défense. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
 | VP1 | Balam | Base | Humain + Jaguar | Combattant + Maraudeur | 4–7 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 1 et 4 : gagne 1 en Défense. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
 | VP2 | Sak | Base | Humain | Prêtre | 2–4 / 4 / 2 / 15 | Tours 2 et 5 : gagne 1 en Esprit. *Il rend chaque nom offert au cénote à la famille qui l’a perdu.* |
 | VP3 | Ixïm | Base | Sylvain | Mage | 4–5 / 1 / 3 / 12 | Tours 3 et 6 : gagne 2 en Défense. *Il parle à la forêt par les graines qu’il sème au bord des portes.* |
@@ -253,7 +252,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | B08 | Compas d’or | Base · Action | — | Votre personnage gagne 3 en Attaque si l’adversaire du duel a au moins 2 en Esprit à la résolution. Sinon, il gagne 1 en Attaque. |
 | B09 | Glyphe pâle | Booster courant · Sortilège · Neutre | Mage | L’adversaire du duel perd 1 en Esprit et votre personnage gagne 1 en Esprit. |
 | B10 | Biffure | Booster courant · Action · Neutre | Maraudeur | L’adversaire du duel perd 2 en Attaque s’il porte un Objet ou un Familier à la résolution. Sinon, il perd 1 en Attaque. |
-| B11 | Page d’aube | Booster rare · Sortilège · Unique | Esprit + Mage | À l’initiative, inflige 5 dégâts magiques à l’adversaire du duel. En défense, inflige 3 dégâts magiques à la place et donne 1 en Défense à votre personnage. |
+| B11 | Page d’aube | Booster rare · Sortilège · Unique | Mage d’Ophir | À l’initiative, inflige 5 dégâts magiques à l’adversaire du duel. En défense, inflige 3 dégâts magiques à la place. |
 | B12 | Lentille d’Ophir | Booster rare · Objet Bijou · Unique | Sylvain | Après les coups, ce Bijou s’active et donne 1 en Défense à son porteur tant qu’il le porte. En défense, il lui donne aussi 1 en Esprit. |
 
 | ID | Série Skald | Accès · type | Réservé à | Effet |
