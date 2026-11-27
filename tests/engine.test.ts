@@ -10,7 +10,7 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 22);
   assert.equal(Object.keys(cards).length, 129);
-  assert.equal(Object.keys(baseCollection).length, 93);
+  assert.equal(Object.keys(baseCollection).length, 90);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   assert.equal(starterDecks[2].cards.filter(id => id === "V32").length, 1);
   assert.equal(starterDecks[2].cards.filter(id => id === "V08").length, 1);
@@ -156,17 +156,21 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   const firstSpellDamage = 4 + heroes.BP1.spi - heroes.RP1.spi;
   assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -firstSpellDamage }]);
   assert.equal(duel?.opening?.[1].hp, heroes.RP1.hp);
-  assert.deepEqual(duel?.steps[1].statChanges, [{ side: 1, hero: "RP1", stat: "spi", delta: 2 }]);
+  assert.deepEqual(duel?.steps[1].statChanges, [
+    { side: 1, hero: "RP1", stat: "amin", delta: -1 },
+    { side: 1, hero: "RP1", stat: "amax", delta: -1 },
+    { side: 1, hero: "RP1", stat: "spi", delta: 2 },
+  ]);
   assert.deepEqual(duel?.steps[2].statChanges, [
     { side: 1, hero: "RP1", stat: "amin", delta: -1 },
     { side: 1, hero: "RP1", stat: "amax", delta: -1 },
   ]);
-  assert.equal(end.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin - 1 - heroes.BP1.def));
+  assert.equal(end.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin - 2 - heroes.BP1.def));
   assert.equal(end.players[1].line[0].hp, heroes.RP1.hp - firstSpellDamage);
   assert.deepEqual(end.log.slice(2, 6), ["Ilyr joue Sceau vif.", `Hald subit ${firstSpellDamage} dégât(s).`, "Hald joue Sang-froid.", "Ilyr joue Encre froide."]);
   assert.equal(end.phase, "discard");
   const summary = playerView(perform(end, 1, { kind: "resign" }, 4, min), 0).summary;
-  const returnedDamage = heroes.RP1.amin - 1 - heroes.BP1.def;
+  const returnedDamage = heroes.RP1.amin - 2 - heroes.BP1.def;
   assert.deepEqual(summary, { perfect: false, turns: 2, players: [
     { damageDealt: firstSpellDamage, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 5 },
     { damageDealt: returnedDamage, damageTaken: firstSpellDamage, cardsPlayed: 1, remaining: 3, swords: 0 },
@@ -392,6 +396,19 @@ test("les cartes retirées restent possédées mais ne sont plus sélectionnable
   }
 });
 
+test("les cartes fusionnées restent en archives et les anciens decks sont complétés", () => {
+  const collection = withBaseCollection({ B06: 1, R04: 2, V03: 3 });
+  for (const [id, count] of [["B06", 1], ["R04", 2], ["V03", 3]] as const) {
+    assert.equal(isActiveCard(id), false);
+    assert.equal(collection[id], count);
+  }
+  const old = { ...starterDecks[2], cards: starterDecks[2].cards.map(id => id === "V01" || id === "V02" ? "V03" : id) };
+  assert.equal(validDeck(old, collection), false);
+  const repaired = withDeckSignature(old, collection);
+  assert.equal(validDeck(repaired, collection), true);
+  assert.ok(repaired.cards.includes("V01") && repaired.cards.includes("V02"));
+});
+
 test("les 15 héros actifs gardent leurs signatures et les anciens decks peuvent être réparés sans retirer les acquisitions", () => {
   assert.deepEqual(Object.keys(heroes).filter(isActiveHero), [
     "BP1", "BP2", "BP3", "BP7", "BP8", "RP1", "RP2", "RP3", "RP4", "RP5", "VP1", "VP2", "VP3", "VP7", "VP8",
@@ -505,7 +522,7 @@ test("les Berserkers échangent leurs propres PV contre la pression et profitent
   assert.deepEqual(played?.impacts, [{ side: 0, hero: "RP1", delta: -2 }]);
   assert.equal(played?.statChanges?.find(change => change.stat === "amin")?.delta, 3);
   assert.equal(fury.totals?.[1].damageDealt, 1);
-  assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", 5).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -3);
+  assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", 5).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -1);
   assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", heroes.RP1.hp - 1).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -1);
 });
 
@@ -561,7 +578,7 @@ test("un Objet Artisan ouvre une Action pour Aster, et le Bijou amplifie son Tra
   assert.ok(secondPlay.players[0].discard.includes("B32"));
 });
 
-test("un Familier posé sur un allié conserve sa charge et renforce le duo Oris–Aster", () => {
+test("la Lampe posée sur un allié conserve sa charge et renforce l’Esprit du duo Oris–Aster", () => {
   const s = state();
   s.players[0].line[1].id = "BP6";
   s.players[0].hand = ["B36"];
@@ -570,13 +587,13 @@ test("un Familier posé sur un allié conserve sa charge et renforce le duo Oris
   assert.throws(() => perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 3 }] }, 2, min));
   const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 2 }] }, 2, min);
   const resolved = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
-  assert.equal(resolved.players[0].line[0].attached.Familier, undefined);
-  assert.equal(resolved.players[0].line[2].attached.Familier?.charges, 1);
+  assert.equal(resolved.players[0].line[0].attached.Bijou, undefined);
+  assert.equal(resolved.players[0].line[2].attached.Bijou?.charges, 1);
   const next = perform(perform(resolved, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   const second = perform(next, 1, { kind: "pair", own: 1, enemy: 2 }, 6, min);
   const end = perform(perform(second, 1, { kind: "play", picks: [] }, 7, min), 0, { kind: "play", picks: [] }, 8, min);
-  assert.equal(end.duel?.opening?.[0].stats.def, heroes.BP3.def + 2);
-  assert.equal(end.players[0].line[2].attached.Familier, undefined);
+  assert.equal(end.duel?.opening?.[0].stats.spi, heroes.BP3.spi + 3);
+  assert.equal(end.players[0].line[2].attached.Bijou, undefined);
 });
 
 test("le Familier de Balam récompense la présence de Sak", () => {

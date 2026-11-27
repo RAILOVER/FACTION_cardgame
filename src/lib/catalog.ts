@@ -6,13 +6,15 @@ export type CardType = "Action" | "Objet" | "Familier" | "Sortilège" | "Théurg
 export type Deck = { name: string; heroes: string[]; cards: string[] };
 export type Hero = { name: string; woman?: true; faction: Faction; rarity: "base" | "ultra"; races: Race[]; classes: Class[]; amin: number; amax: number; def: number; spi: number; hp: number; ability?: string; order: string; orderTurns: [number, number]; flavor: string };
 export type Effect = {
-  kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw" | "cancel" | "finishAttack" | "sleep" | "healLine" | "immunity" | "forge" | "lastingSpirit" | "healOnDraw" | "spiritOnDraw" | "spiritMagic" | "magicPerDraw" | "bloodDamage" | "bloodAttack" | "reinforce" | "rally" | "regenerate" | "wither" | "poison" | "reflect" | "hypergamy" | "guardHeal";
+  kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw" | "cancel" | "finishAttack" | "sleep" | "healLine" | "immunity" | "forge" | "lastingSpirit" | "healOnDraw" | "spiritOnDraw" | "spiritMagic" | "magicPerDraw" | "bloodDamage" | "bloodAttack" | "reinforce" | "rally" | "regenerate" | "wither" | "poison" | "reflect" | "hypergamy" | "guardHeal" | "disarm" | "woundedLine";
   amount: number;
-  when?: "initiative" | "defense" | "armed" | "armored" | "fullyEquipped" | "bonded" | "jeweled" | "foeEquipped" | "order" | "sequel" | "lowHP" | "highSpirit" | "rehearsed" | "rehearsedHighSpirit" | "wounded" | "duo";
+  when?: "initiative" | "defense" | "armed" | "armored" | "fullyEquipped" | "bonded" | "jeweled" | "foeEquipped" | "order" | "sequel" | "lowHP" | "highSpirit" | "rehearsed" | "rehearsedHighSpirit" | "wounded" | "duo" | "unarmed" | "unarmored" | "loneFoe" | "solidStrike" | "bondedAtClosing";
 };
 type Bonus = { attack?: number; defense?: number; spirit?: number };
 export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare" | "signature"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string; effects?: Effect[]; gear?: Bonus; sequel?: string; signature?: string;
-  charges?: number; artisan?: boolean; attachAlly?: boolean; chainTo?: (CardType | Slot)[]; standalone?: boolean; noChainStart?: boolean; banner?: Bonus; wielders?: string[] };
+  charges?: number; artisan?: boolean; attachAlly?: boolean; chainTo?: (CardType | Slot)[]; standalone?: boolean; noChainStart?: boolean; banner?: Bonus; wielders?: string[]
+  target?: "attachment"; targetSelf?: boolean; immediateGear?: boolean; openingHeal?: number;
+  gearWhen?: Partial<Record<"initiative" | "defense" | "forged", Bonus & { heal?: number }>> };
 
 export const factions: Record<Faction, { name: string; theme: string }> = {
   B: { name: "La Tour d’Ophir", theme: "Mages des livres vivants et des glyphes interdits." },
@@ -58,48 +60,48 @@ export const heroes: Record<string, Hero> = {
 };
 
 export const cards: Record<string, Card> = {
-  N01: {"name":"Heurt","faction":"N","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 2 en Attaque."},
-  N02: {"name":"Parade","faction":"N","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 2 en Défense."},
-  N03: {"name":"Sang-froid","faction":"N","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 2 en Esprit."},
-  N04: {"name":"Baume gris","faction":"N","rarity":"base","type":"Objet","unique":false,"zone":false,"text":"Après les coups, votre personnage se soigne de 3 PV."},
-  N05: {"name":"Dénouer","faction":"N","rarity":"base","type":"Action","unique":false,"zone":false,"text":"À l’engagement, choisissez un Objet ou un Familier attaché à l’adversaire du duel. Défaussez-le s’il est toujours attaché à la résolution."},
-  N06: {"name":"Contrepas","faction":"N","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 1 en Attaque. En défense, il gagne aussi 1 en Défense.","race":"Humain"},
+  N01: entry("N", "base", "Action", "Heurt", "Gagnez 1 Attaque ce duel, et 1 de plus à l’initiative.", [e("attack", 1), e("attack", 1, "initiative")]),
+  N02: entry("N", "base", "Action", "Parade", "Gagnez 2 Défense ce duel, et 1 de plus si l’adversaire porte un Objet ou un Familier.", [e("defense", 2), e("defense", 1, "foeEquipped")]),
+  N03: entry("N", "base", "Action", "Sang-froid", "Gagnez 2 Esprit et perdez 1 Attaque ce duel.", [e("spirit", 2), e("attack", -1)]),
+  N04: entry("N", "base", "Objet", "Baume gris", "Après les coups, votre personnage se soigne de 3 PV.", [e("heal", 3)]),
+  N05: entry("N", "base", "Action", "Dénouer", "À l’engagement, choisissez un Objet ou un Familier attaché à l’adversaire du duel. Défaussez-le s’il est toujours attaché à la résolution.", [e("disarm", 1)], { target: "attachment" }),
+  N06: entry("N", "base", "Action", "Contrepas", "Votre personnage gagne 1 en Attaque. En défense, il gagne aussi 1 en Défense.", [e("attack", 1), e("defense", 1, "defense")], { race: "Humain" }),
   B01: entry("B", "base", "Sortilège", "Sceau vif", "Puissance magique : 4 + votre Esprit.", [e("magic", 4), e("spiritMagic", 1)]),
-  B02: {"name":"Folio brisé","faction":"B","rarity":"base","type":"Sortilège","unique":false,"zone":false,"noChainStart":true,"text":"Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement."},
-  B03: {"name":"Encre froide","faction":"B","rarity":"base","type":"Sortilège","unique":false,"zone":false,"text":"Inflige 3 dégâts magiques à l’adversaire du duel, puis réduit son Attaque de 1."},
+  B02: entry("B", "base", "Sortilège", "Folio brisé", "Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement.", [e("magic", 6)], { noChainStart: true }),
+  B03: entry("B", "base", "Sortilège", "Encre froide", "Inflige 3 dégâts magiques à l’adversaire du duel, puis réduit son Attaque de 1.", [e("magic", 3), e("foeAttack", -1)]),
   B04: entry("B", "base", "Sortilège", "Aegide", "Après les coups, piochez 2 cartes. Enchaînement : Sortilège.", [e("draw", 2)], { chainTo: ["Sortilège"] }),
   B05: entry("B", "base", "Sortilège", "Clair-signe", "Gagnez 2 Esprit pour ce duel, ou 3 si vous avez pioché au moins 2 cartes d’effet cette partie.", [e("spirit", 2), e("spirit", 1, "rehearsed")]),
-  B06: {"name":"Monocle","faction":"B","rarity":"base","type":"Objet","slot":"Bijou","unique":false,"zone":false,"text":"Le porteur gagne 1 en Esprit dès la pose et le conserve tant qu’il porte ce Bijou."},
-  B07: {"name":"Pluie d’encre","faction":"B","rarity":"base","type":"Sortilège","unique":true,"zone":true,"text":"Inflige 3 dégâts magiques à chaque adversaire vivant, y compris hors combat."},
+  B06: entry("B", "base", "Objet", "Monocle", "Le porteur gagne 1 en Esprit dès la pose et le conserve tant qu’il porte ce Bijou.", [], { slot: "Bijou", gear: { spirit: 1 }, immediateGear: true }),
+  B07: entry("B", "base", "Sortilège", "Pluie d’encre", "Inflige 3 dégâts magiques à chaque adversaire vivant, y compris hors combat.", [e("magic", 3)], { unique: true, zone: true }),
   B08: entry("B", "base", "Action", "Compas d’or", "Piochez 1 carte après les coups. À l’initiative, votre personnage gagne aussi 1 Esprit pour ce duel.", [e("draw", 1), e("spirit", 1, "initiative")]),
-  B09: {"name":"Glyphe pâle","faction":"N","rarity":"common","type":"Sortilège","unique":false,"zone":false,"text":"L’adversaire du duel perd 1 en Esprit et votre personnage gagne 1 en Esprit.","restriction":"Mage"},
-  B10: {"name":"Biffure","faction":"N","rarity":"common","type":"Action","unique":false,"zone":false,"text":"L’adversaire du duel perd 2 en Attaque s’il porte un Objet ou un Familier à la résolution. Sinon, il perd 1 en Attaque.","restriction":"Maraudeur"},
-  B11: {"name":"Page d’aube","faction":"B","rarity":"rare","type":"Sortilège","unique":true,"zone":false,"text":"À l’initiative, inflige 5 dégâts magiques à l’adversaire du duel. En défense, inflige 3 dégâts magiques à la place et donne 1 en Défense à votre personnage.","restriction":"Mage","race":"Esprit"},
-  B12: {"name":"Lentille d’Ophir","faction":"B","rarity":"rare","type":"Objet","slot":"Bijou","unique":true,"zone":false,"text":"Après les coups, ce Bijou s’active et donne 1 en Défense à son porteur tant qu’il le porte. En défense, il lui donne aussi 1 en Esprit.","race":"Sylvain"},
-  R01: {"name":"Hache de scorie","faction":"R","rarity":"base","type":"Objet","slot":"Arme","unique":false,"zone":false,"text":"Après les coups, cette Arme s’active et donne 2 en Attaque à son porteur tant qu’il la porte."},
-  R02: {"name":"Broigne","faction":"R","rarity":"base","type":"Objet","slot":"Armure","unique":false,"zone":false,"restriction":"Combattant","text":"À la pose, votre personnage gagne 1 en Esprit pour ce combat, même si l’Armure est retirée. Après les coups, cette Armure s’active et donne 1 en Défense à son porteur tant qu’il la porte."},
-  R03: {"name":"Marteau noir","faction":"R","rarity":"base","type":"Objet","slot":"Arme","unique":false,"zone":false,"restriction":"Combattant","text":"Après les coups, cette Arme s’active et donne 1 en Attaque et 1 en Défense à son porteur tant qu’il la porte."},
-  R04: {"name":"Furie","faction":"R","rarity":"base","type":"Action","unique":false,"zone":false,"text":"À l’initiative, votre personnage gagne 3 en Attaque et perd 1 en Défense. En défense, il gagne 1 en Attaque."},
-  R05: {"name":"Retour du fer","faction":"R","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 1 en Défense. En défense, il gagne aussi 2 en Attaque."},
-  R06: {"name":"Plume de corbeau","faction":"R","rarity":"base","type":"Objet","slot":"Bijou","unique":false,"zone":false,"text":"Dès la pose, le porteur gagne 1 en Attaque quand il défend, tant qu’il porte ce Bijou."},
-  R07: {"name":"Entaille","faction":"R","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 1 en Attaque. Après les coups, il inflige 1 dégât direct à l’adversaire du duel si sa frappe lui a infligé au moins 3 dégâts physiques."},
-  R08: {"name":"Nœud de guerre","faction":"R","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 2 en Esprit s’il porte une Armure à la résolution. Sinon, il gagne 2 en Défense."},
-  R09: {"name":"Crochet de forge","faction":"N","rarity":"common","type":"Objet","slot":"Arme","unique":false,"zone":false,"text":"Après les coups, cette Arme s’active et donne 1 en Attaque à son porteur tant qu’il la porte. Lorsqu’il a l’initiative, elle lui donne aussi 1 en Défense.","restriction":"Combattant"},
+  B09: entry("N", "common", "Sortilège", "Glyphe pâle", "L’adversaire du duel perd 1 en Esprit et votre personnage gagne 1 en Esprit.", [e("foeSpirit", -1), e("spirit", 1)], { restriction: "Mage" }),
+  B10: entry("N", "common", "Action", "Biffure", "L’adversaire du duel perd 2 en Attaque s’il porte un Objet ou un Familier à la résolution. Sinon, il perd 1 en Attaque.", [e("foeAttack", -1), e("foeAttack", -1, "foeEquipped")], { restriction: "Maraudeur" }),
+  B11: entry("B", "rare", "Sortilège", "Page d’aube", "À l’initiative, inflige 5 dégâts magiques à l’adversaire du duel. En défense, inflige 3 dégâts magiques à la place et donne 1 en Défense à votre personnage.", [e("magic", 3), e("magic", 2, "initiative"), e("defense", 1, "defense")], { unique: true, restriction: "Mage", race: "Esprit" }),
+  B12: entry("B", "rare", "Objet", "Lentille d’Ophir", "Après les coups, ce Bijou s’active. En défense, son porteur gagne 1 Esprit tant qu’il le porte.", [], { slot: "Bijou", unique: true, race: "Sylvain", gearWhen: { defense: { spirit: 1 } } }),
+  R01: entry("R", "base", "Objet", "Hache de scorie", "Après les coups, cette Arme s’active et donne 2 en Attaque à son porteur tant qu’il la porte.", [], { slot: "Arme", gear: { attack: 2 } }),
+  R02: entry("R", "base", "Objet", "Broigne", "Forge : +1 niveau à votre Arme (max. 3). Après les coups, cette Armure s’active et donne 1 Défense à son porteur.", [e("forge", 1)], { slot: "Armure", restriction: "Combattant", gear: { defense: 1 } }),
+  R03: entry("R", "base", "Objet", "Marteau noir", "Après les coups, cette Arme s’active et donne 1 en Attaque et 1 en Défense à son porteur tant qu’il la porte.", [], { slot: "Arme", restriction: "Combattant", gear: { attack: 1, defense: 1 } }),
+  R04: entry("R", "base", "Action", "Furie", "À l’initiative, votre personnage gagne 3 en Attaque et perd 1 en Défense. En défense, il gagne 1 en Attaque.", [e("attack", 1), e("attack", 2, "initiative"), e("defense", -1, "initiative")]),
+  R05: entry("R", "base", "Action", "Retour du fer", "Votre personnage gagne 1 en Défense. En défense, il gagne aussi 2 en Attaque.", [e("defense", 1), e("attack", 2, "defense")]),
+  R06: entry("R", "base", "Objet", "Plume de corbeau", "Dès la pose, le porteur gagne 1 en Attaque quand il défend, tant qu’il porte ce Bijou.", [], { slot: "Bijou", gearWhen: { defense: { attack: 1 } }, immediateGear: true }),
+  R07: entry("R", "base", "Action", "Entaille", "Votre personnage gagne 1 en Attaque. Après les coups, il inflige 1 dégât direct à l’adversaire du duel si sa frappe lui a infligé au moins 3 dégâts physiques.", [e("attack", 1), e("strike", 1, "solidStrike")]),
+  R08: entry("R", "base", "Action", "Nœud de guerre", "Avec une Armure, forgez votre Arme : +1 niveau (max. 3). Sans Armure, gagnez 2 Défense ce duel.", [e("defense", 2, "unarmored"), e("forge", 1, "armored")]),
+  R09: entry("N", "common", "Objet", "Crochet de forge", "Après les coups, cette Arme s’active et donne 1 en Attaque à son porteur tant qu’il la porte. Lorsqu’il a l’initiative, elle lui donne aussi 1 en Défense.", [], { slot: "Arme", restriction: "Combattant", gear: { attack: 1 }, gearWhen: { initiative: { defense: 1 } } }),
   R10: entry("N", "common", "Action", "Chant de braise", "Votre personnage gagne 1 en Esprit. En défense, il gagne aussi 1 en Attaque.", [e("spirit", 1), e("attack", 1, "defense")], { race: "Humain" }),
-  R11: {"name":"Pas du fjord","faction":"R","rarity":"rare","type":"Action","unique":true,"zone":false,"text":"Votre personnage gagne 2 en Attaque s’il porte une Arme à la résolution, même si elle n’est pas encore active. Sinon, il gagne 2 en Défense. Après les coups, il se soigne de 1 PV.","race":"Nordique"},
-  R12: {"name":"Heaume runique","faction":"N","rarity":"rare","type":"Objet","slot":"Armure","unique":true,"zone":false,"text":"Après les coups, cette Armure s’active et donne 2 en Esprit à son porteur tant qu’il la porte.","restriction":"Combattant"},
-  V01: {"name":"Coati gardien","faction":"V","rarity":"base","type":"Familier","slot":"Familier","unique":false,"zone":false,"text":"Après les coups, ce Familier s’active et donne 1 en Défense à son porteur tant qu’il lui est attaché."},
-  V02: {"name":"Hibou du seuil","faction":"V","rarity":"base","type":"Familier","slot":"Familier","unique":false,"zone":false,"text":"Après les coups, ce Familier s’active et donne 1 en Esprit à son porteur tant qu’il lui est attaché."},
-  V03: {"name":"Eau du cénote","faction":"V","rarity":"base","type":"Théurgie","unique":false,"zone":false,"text":"À l’engagement, choisissez votre personnage ou un allié vivant hors du duel. Après les coups, rendez 3 PV au personnage choisi."},
+  R11: entry("R", "rare", "Action", "Pas du fjord", "Votre personnage gagne 2 en Attaque s’il porte une Arme à la résolution, même si elle n’est pas encore active. Sinon, il gagne 2 en Défense. Après les coups, il se soigne de 1 PV.", [e("attack", 2, "armed"), e("defense", 2, "unarmed"), e("heal", 1)], { unique: true, race: "Nordique" }),
+  R12: entry("N", "rare", "Objet", "Heaume runique", "Après les coups, cette Armure s’active et donne 2 en Esprit à son porteur tant qu’il la porte.", [], { slot: "Armure", unique: true, restriction: "Combattant", gear: { spirit: 2 } }),
+  V01: entry("V", "base", "Familier", "Coati gardien", "Après les coups, ce Familier s’active et donne 1 en Défense à son porteur tant qu’il lui est attaché.", [], { slot: "Familier", gear: { defense: 1 } }),
+  V02: entry("V", "base", "Familier", "Loup du seuil", "Après les coups, ce Familier s’active. Son porteur gagne 1 Défense et récupère 1 PV au début de ses duels suivants.", [], { slot: "Familier", gear: { defense: 1 }, openingHeal: 1 }),
+  V03: entry("V", "base", "Théurgie", "Eau du cénote", "À l’engagement, choisissez votre personnage ou un allié vivant hors du duel. Après les coups, rendez 3 PV au personnage choisi.", [e("healAlly", 3)], { targetSelf: true }),
   V04: entry("V", "base", "Théurgie", "Voix d’obsidienne", "Infligez 1 dégât direct à l’adversaire. Il subit aussi 1 dégât direct à la fin de son prochain duel.", [e("direct", 1), e("poison", 1)]),
-  V05: entry("V", "base", "Sortilège", "Sève sacrée", "L’adversaire perd 1 Attaque. Renvoyez jusqu’à 2 dégâts de sa frappe en dégâts directs.", [e("foeAttack", -1), e("reflect", 2)]),
-  V06: {"name":"Peau de kapok","faction":"V","rarity":"base","type":"Sortilège","unique":false,"zone":false,"text":"Votre personnage gagne 2 en Défense. Après les coups, il se soigne de 1 PV."},
-  V07: {"name":"Lianes","faction":"V","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 1 en Attaque. Infligez aussi 1 dégât direct à un adversaire vivant hors du duel, choisi à l’engagement. S’il n’y en a pas, appliquez seulement le bonus d’Attaque."},
-  V08: {"name":"Vœu de jade","faction":"V","rarity":"base","type":"Action","unique":false,"zone":false,"text":"Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 2 PV s’il porte toujours un Familier."},
-  V09: {"name":"Souffle du dieu","faction":"N","rarity":"common","type":"Théurgie","unique":false,"zone":false,"text":"L’adversaire du duel perd 1 en Attaque et votre personnage gagne 1 en Esprit.","restriction":"Prêtre"},
-  V10: {"name":"Lichen parlant","faction":"N","rarity":"common","type":"Sortilège","unique":false,"zone":false,"text":"Inflige 3 dégâts magiques à l’adversaire du duel. S’il est le seul adversaire vivant à la résolution, inflige 4 dégâts magiques à la place.","restriction":"Mage","race":"Sylvain"},
-  V11: {"name":"Serpent-plume","faction":"V","rarity":"rare","type":"Familier","slot":"Familier","unique":true,"zone":false,"text":"Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV.","race":"Jaguar"},
-  V12: {"name":"Veille du jaguar","faction":"V","rarity":"rare","type":"Action","unique":true,"zone":false,"text":"À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus.","race":"Jaguar"},
+  V05: base("V", "Sortilège", "Sève sacrée", "L’adversaire perd 1 Attaque. Renvoyez jusqu’à 1 dégât de sa frappe, ou 3 avec un Familier.", [e("foeAttack", -1), e("reflect", 1), e("reflect", 2, "bonded")]),
+  V06: entry("V", "base", "Sortilège", "Peau de kapok", "Votre personnage gagne 2 en Défense. Après les coups, il se soigne de 1 PV.", [e("defense", 2), e("heal", 1)]),
+  V07: entry("V", "base", "Action", "Lianes", "Votre personnage gagne 1 en Attaque. Infligez aussi 1 dégât direct à un adversaire vivant hors du duel, choisi à l’engagement. S’il n’y en a pas, appliquez seulement le bonus d’Attaque.", [e("attack", 1), e("flank", 1)]),
+  V08: entry("V", "base", "Action", "Vœu de jade", "Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 2 PV s’il porte toujours un Familier.", [e("defense", 1), e("heal", 2, "bondedAtClosing")]),
+  V09: entry("N", "common", "Théurgie", "Souffle du dieu", "L’adversaire du duel perd 1 en Attaque et votre personnage gagne 1 en Esprit.", [e("foeAttack", -1), e("spirit", 1)], { restriction: "Prêtre" }),
+  V10: entry("N", "common", "Sortilège", "Lichen parlant", "Inflige 3 dégâts magiques à l’adversaire du duel. S’il est le seul adversaire vivant à la résolution, inflige 4 dégâts magiques à la place.", [e("magic", 3), e("magic", 1, "loneFoe")], { restriction: "Mage", race: "Sylvain" }),
+  V11: entry("V", "rare", "Familier", "Serpent-plume", "Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV.", [], { slot: "Familier", unique: true, race: "Jaguar", gearWhen: { defense: { defense: 1, heal: 1 } } }),
+  V12: entry("V", "rare", "Action", "Veille du jaguar", "À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus.", [e("attack", 1, "initiative"), e("defense", 1, "defense"), e("healAlly", 2)], { unique: true, race: "Jaguar" }),
 
   N07: entry("N", "base", "Action", "Qui sème le vent…", "Votre personnage gagne 1 en Attaque. Vous pouvez enchaîner avec « …récolte la tempête ».", [e("attack", 1)], { sequel: "N08" }),
   N08: entry("N", "base", "Action", "…récolte la tempête", "Votre personnage gagne 1 en Défense. Si vous avez joué « Qui sème le vent… » en première carte et que votre frappe blesse l’adversaire du duel, infligez-lui 3 dégâts directs après les coups.", [e("defense", 1), e("strike", 3, "sequel")]),
@@ -109,13 +111,13 @@ export const cards: Record<string, Card> = {
   N12: entry("N", "base", "Objet", "Écu de voyage", "Après les coups, cette Armure s’active. Son porteur gagne 1 en Défense tant qu’il la porte.", [], { slot: "Armure", gear: { defense: 1 } }),
   N13: entry("N", "base", "Action", "Angle mort", "Votre personnage gagne 1 en Attaque. Si son adversaire porte un Objet ou un Familier, celui-ci perd 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "foeEquipped")], { restriction: "Maraudeur" }),
   N14: entry("N", "common", "Théurgie", "Nom retrouvé", "Votre personnage gagne 1 en Esprit. Après les coups, il se soigne de 1 PV.", [e("spirit", 1), e("heal", 1)]),
-  N15: entry("N", "common", "Objet", "Fil d’argent", "Après les coups, ce Bijou s’active. Son porteur gagne 1 en Esprit tant qu’il le porte.", [], { slot: "Bijou", gear: { spirit: 1 }, race: "Esprit" }),
+  N15: entry("N", "common", "Objet", "Fil d’argent", "Après les coups, à l’initiative, le porteur gagne 1 Esprit tant qu’il le porte.", [], { slot: "Bijou", gearWhen: { initiative: { spirit: 1 } }, race: "Esprit" }),
   N16: entry("N", "rare", "Action", "Serment d’hospitalité", "Votre personnage gagne 1 en Défense. Si son Ordre est actif, il gagne aussi 2 en Esprit.", [e("defense", 1), e("spirit", 2, "order")], { race: "Nordique", unique: true }),
 
   B13: entry("B", "base", "Action", "Il ne faut pas juger un livre…", "Votre personnage gagne 1 en Esprit. Vous pouvez enchaîner avec « …à sa couverture ».", [e("spirit", 1)], { restriction: "Mage", sequel: "B14" }),
   B14: entry("B", "base", "Sortilège", "…à sa couverture", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 6 si vous avez enchaîné ce sort après « Il ne faut pas juger un livre… ».", [e("magic", 4), e("magic", 2, "sequel")]),
-  B15: entry("B", "base", "Sortilège", "Marge rouge", "L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Défense.", [e("foeSpirit", -1), e("defense", 1)]),
-  B16: entry("B", "base", "Sortilège", "Paragraphe clos", "Votre personnage gagne 1 en Esprit. En défense, il gagne aussi 1 en Défense et vous piochez une carte après les coups.", [e("spirit", 1), e("defense", 1, "defense"), e("draw", 1, "defense")]),
+  B15: base("B", "Sortilège", "Marge rouge", "L’adversaire perd 1 Esprit, ou 2 s’il porte un Objet ou un Familier.", [e("foeSpirit", -1), e("foeSpirit", -1, "foeEquipped")]),
+  B16: base("B", "Sortilège", "Paragraphe clos", "Votre personnage gagne 1 Esprit. En défense, piochez aussi une carte après les coups.", [e("spirit", 1), e("draw", 1, "defense")]),
   B17: entry("B", "base", "Sortilège", "Glose d’acier", "Puissance magique : 1 + votre Esprit. Après les coups, piochez 1 carte.", [e("magic", 1), e("spiritMagic", 1), e("draw", 1)]),
   B18: entry("B", "base", "Objet", "Coupe-papier", "Bijou : +1 Esprit dès la pose. 2 charges. Enchaînement : Sortilège.", [], { slot: "Bijou", gear: { spirit: 1 }, charges: 2, chainTo: ["Sortilège"] }),
   B19: entry("B", "base", "Action", "Garde de l’index", "Si vous avez déjà pioché 2 cartes par vos effets, +1 Esprit jusqu’à la fin de la partie. Enchaînement : Sortilège.", [e("lastingSpirit", 1, "rehearsed")], { chainTo: ["Sortilège"] }),
@@ -130,7 +132,7 @@ export const cards: Record<string, Card> = {
   R15: entry("R", "base", "Action", "Serment du rempart", "Gagnez 1 Défense. Vos Arme et Armure regagnent 1 charge si elles en ont (limite : nombre imprimé +1).", [e("defense", 1), e("reinforce", 1)]),
   R16: entry("R", "base", "Objet", "Targe de basalte", "À la pose, votre personnage gagne 1 en Attaque s’il a l’initiative. Après les coups, l’Armure s’active et donne 1 en Défense à son porteur tant qu’il la porte.", [e("attack", 1, "initiative")], { slot: "Armure", gear: { defense: 1 } }),
   R17: entry("R", "base", "Action", "Rame brisée", "Votre personnage gagne 3 en Attaque et perd 1 en Défense.", [e("attack", 3), e("defense", -1)]),
-  R18: entry("R", "base", "Objet", "Croc de lave", "Après les coups, cette Arme s’active. Son porteur gagne 1 en Esprit tant qu’il la porte.", [], { slot: "Arme", gear: { spirit: 1 } }),
+  R18: base("R", "Objet", "Croc de lave", "Cette Arme s’active après les coups. Si elle est forgée, elle donne 1 Attaque en plus de la Forge.", [], { slot: "Arme", gearWhen: { forged: { attack: 1 } } }),
   R19: entry("R", "base", "Action", "Dettes de sel", "Gagnez 1 Attaque par autre allié vivant équipé.", [e("rally", 1)]),
   R20: entry("R", "common", "Action", "Fracas des rames", "Votre personnage gagne 1 en Attaque. Si l’adversaire porte un Objet ou un Familier, il perd 1 en Esprit.", [e("attack", 1), e("foeSpirit", -1, "foeEquipped")]),
   R21: entry("R", "common", "Objet", "Morsure du gel", "Attachez à un allié. Bannière : ses autres alliés gagnent 1 Défense tant qu’il la porte. 2 charges.", [], { slot: "Bijou", attachAlly: true, charges: 2, banner: { defense: 1 } }),
@@ -144,7 +146,7 @@ export const cards: Record<string, Card> = {
   V18: entry("V", "base", "Action", "Pas entre les rives", "Votre personnage gagne 1 en Défense. En défense, après les coups, il se soigne de 1 PV.", [e("defense", 1), e("heal", 1, "defense")]),
   V19: entry("V", "base", "Sortilège", "Sève du revers", "L’adversaire subit 1 dégât direct à la fin de son prochain duel. Enchaînement : Familier.", [e("poison", 1)], { chainTo: ["Familier"] }),
   V20: entry("V", "common", "Théurgie", "Pluie de retour", "Récupérez 1 PV à la fin de chacun de vos 2 prochains duels. Enchaînement : Familier.", [e("regenerate", 2)], { chainTo: ["Familier"] }),
-  V21: entry("V", "common", "Action", "Fauve à l’affût", "Renvoyez jusqu’à 2 dégâts de la frappe adverse en dégâts directs. Enchaînement : Familier.", [e("reflect", 2)], { chainTo: ["Familier"] }),
+  V21: entry("V", "common", "Action", "Fauve à l’affût", "Renvoi : jusqu’à 2 dégâts. Si la frappe adverse ne blesse pas, votre personnage et vos alliés portant un Familier récupèrent 1 PV. Enchaînement : Familier.", [e("reflect", 2), e("guardHeal", 1)], { chainTo: ["Familier"] }),
   V22: entry("V", "rare", "Théurgie", "Rançon d’obsidienne", "Soignez de 4 PV l’allié hors du duel désigné, après les coups. Vous perdez 1 Attaque ce duel.", [e("attack", -1), e("healAlly", 4)], { unique: true }),
   N17: entry("N", "rare", "Action", "Bone smashing", "Votre personnage gagne 2 en Attaque. Si sa frappe blesse, infligez aussi 1 dégât direct à l’adversaire du duel.", [e("attack", 2), e("strike", 1)], { unique: true }),
   R23: signature("RP2", "R", "Action", headshotName, "Jarly gagne 1 Défense. Avec une Armure, infligez 1 dégât direct par PV qui lui manque (max. 4).", [e("defense", 1), e("bloodDamage", 4, "armored")], { chainTo: ["Armure"] }),
@@ -170,7 +172,7 @@ export const cards: Record<string, Card> = {
   V31: signature("VP6", "V", "Théurgie", "Les Vannes du Cénote", "Ek gagne Immunité aux dégâts des cartes adverses. Renvoyez jusqu’à 4 dégâts de la frappe adverse et soignez chaque allié vivant de 2 PV après les coups.", [e("immunity", 1), e("reflect", 4), e("healLine", 2)]),
   B31: base("B", "Action", "Trait sans marge", "Dégâts directs : 1 à l’adversaire du duel, ou 2 si vous portez un Bijou.", [e("direct", 1), e("direct", 1, "jeweled")]),
   B32: base("B", "Objet", "Lentille à facettes", "Bijou Artisan · +1 Esprit. 2 charges (−1 par duel du porteur). Aster peut ensuite jouer une Action.", [], { slot: "Bijou", artisan: true, gear: { spirit: 1 }, charges: 2 }),
-  B36: base("B", "Familier", "Lueur d’inventaire", "Attachez à un allié : +1 Esprit, 1 charge. Si Oris le porte et qu’Aster est vivant, Oris gagne aussi +2 Défense.", [], { slot: "Familier", attachAlly: true, gear: { spirit: 1 }, charges: 1 }),
+  B36: base("B", "Objet", "Lampe d’inventaire", "Attachez à un allié : +1 Esprit, 1 charge. Oris gagne aussi 2 Esprit si Aster vit.", [], { slot: "Bijou", attachAlly: true, gear: { spirit: 1 }, charges: 1 }),
   B37: base("B", "Sortilège", "Étude des hautes marges", "Votre personnage gagne +1 Esprit jusqu’à la fin de la partie.", [e("lastingSpirit", 1)], { restriction: "Mage" }),
   B38: base("B", "Sortilège", "Déluge de signes", "Puissance magique : 2 + votre Esprit. À partir de 4 Esprit, ajoutez 2 à cette puissance, et 1 de plus si vous avez déjà pioché 2 cartes par vos effets. Enchaînement : Sortilège.", [e("magic", 2), e("spiritMagic", 1), e("magic", 2, "highSpirit"), e("magic", 1, "rehearsedHighSpirit")], { restriction: "Mage", chainTo: ["Sortilège"] }),
   B39: base("B", "Sortilège", "Page de réserve", "Après les coups, piochez 1 carte. Si la pioche réussit, gagnez 1 Esprit jusqu’à la fin de la partie. Enchaînement : Bijou.", [e("draw", 1), e("spiritOnDraw", 1)], { chainTo: ["Bijou"] }),
@@ -181,11 +183,11 @@ export const cards: Record<string, Card> = {
   R34: base("R", "Action", "Ricochet de forge", "Dégâts directs : 1 à l’adversaire du duel, ou 2 avec une Arme. +1 Défense ce duel.", [e("direct", 1), e("direct", 1, "armed"), e("defense", 1)]),
   R35: base("R", "Action", "Trempe de guerre", "Forge : +1 niveau à votre Arme (max. 3). Avec une Arme et une Armure, gagnez aussi 1 Défense ce duel. Enchaînement : Armure.", [e("forge", 1), e("defense", 1, "fullyEquipped")], { chainTo: ["Armure"] }),
   R36: base("R", "Action", "Furie des cicatrices", "Berserker : votre personnage perd 2 PV, puis gagne +3 Attaque ce duel.", [e("offering", 2), e("attack", 3)]),
-  R37: base("R", "Action", "Dernier rugissement", "Infligez 1 dégât direct par PV qui manque à votre personnage (max. 3).", [e("bloodDamage", 3)]),
-  R38: base("R", "Objet", "Cuirasse de la houle", "Armure · +2 Défense, +1 Esprit. 1 charge : expire après le premier duel du porteur.", [], { slot: "Armure", gear: { defense: 2, spirit: 1 }, charges: 1 }),
-  V32: base("V", "Familier", "Phalène du seuil", "Familier · +1 Esprit. 2 charges : en perd une après chaque duel du porteur. Si Balam la porte et que Sak est vivant, Balam gagne aussi +1 Défense tant que le Familier est attaché.", [], { slot: "Familier", gear: { spirit: 1 }, charges: 2 }),
+  R37: base("R", "Action", "Dernier rugissement", "Infligez 1 dégât direct par héros blessé et vivant de votre équipe.", [e("woundedLine", 1)]),
+  R38: base("R", "Objet", "Cuirasse de la houle", "Armure : +2 Défense. Bannière : ses autres alliés gagnent 1 Défense. 1 charge.", [], { slot: "Armure", gear: { defense: 2 }, banner: { defense: 1 }, charges: 1 }),
+  V32: base("V", "Familier", "Phalène du seuil", "Rendez 1 PV au début de chaque duel du porteur. 2 charges. Balam gagne aussi 1 Défense si Sak vit.", [], { slot: "Familier", openingHeal: 1, charges: 2 }),
   V33: base("V", "Action", "Épine du passage", "Dégâts directs : 1 à l’adversaire du duel, ou 2 avec un Familier.", [e("direct", 1), e("direct", 1, "bonded")]),
-  V37: base("V", "Objet", "Croc de rive", "Arme : +2 Défense et 1 charge. Renvoyez jusqu’à 1 dégât de la frappe adverse en dégâts directs ce duel.", [e("reflect", 1)], { slot: "Arme", gear: { defense: 2 }, charges: 1 }),
+  V37: base("V", "Familier", "Caïman de rive", "Familier : +2 Défense et 1 charge. Renvoi : jusqu’à 1 dégât de la frappe adverse ce duel.", [e("reflect", 1)], { slot: "Familier", gear: { defense: 2 }, charges: 1 }),
   V38: base("V", "Théurgie", "Voile de sève", "Immunité : jusqu’à la fin du duel, votre personnage ne subit plus de dégâts des cartes adverses. Après les coups, il récupère 1 PV.", [e("immunity", 1), e("heal", 1)]),
   N18: base("N", "Action", "Poussière de verre", "Dégâts directs : 1 à l’adversaire du duel. +1 Esprit ce duel.", [e("direct", 1), e("spirit", 1)]),
   N19: base("N", "Objet", "Cape de route", "Armure Artisan · +1 Défense, 2 charges (−1 par duel du porteur). Aster et Styr peuvent ensuite jouer une Action.", [], { slot: "Armure", artisan: true, gear: { defense: 1 }, charges: 2 }),
@@ -194,15 +196,16 @@ export const cards: Record<string, Card> = {
 };
 
 export const deckLimit = (id: string) => heroes[id] || cards[id]?.unique ? 1 : 3;
-const retiredCards = new Set(["N06", "N12", "N16"]);
+const retiredCards = new Set(["N06", "N12", "N16", "B06", "R04", "V03"]);
 const retiredHeroes = new Set(["BP4", "BP5", "BP6", "RP6", "VP4", "VP5", "VP6"]);
 export const isActiveHero = (id: string) => Object.hasOwn(heroes, id) && !retiredHeroes.has(id);
 export const isActiveCard = (id: string) => Object.hasOwn(cards, id) && !retiredCards.has(id) &&
   (!cards[id].signature || isActiveHero(cards[id].signature!));
 export function cardTarget(id: string) {
-  if (id === "N05") return "attachment";
-  if (id === "V07" || cards[id].effects?.some(e => e.kind === "flank")) return "enemy";
-  if (id === "V03" || id === "V12" || cards[id].attachAlly || cards[id].effects?.some(e => e.kind === "healAlly")) return "ally";
+  const card = cards[id];
+  if (card.target) return card.target;
+  if (card.effects?.some(e => e.kind === "flank")) return "enemy";
+  if (card.attachAlly || card.effects?.some(e => e.kind === "healAlly")) return "ally";
 }
 export const baseCollection: Record<string, number> = Object.fromEntries(
   Object.entries({ ...heroes, ...cards }).filter(([id, card]) => (isActiveHero(id) || isActiveCard(id)) &&
@@ -220,15 +223,15 @@ export function withBaseCollection(owned: Record<string, number>) {
 }
 const starters: Record<Faction, string[]> = {
   B: ["B01", "B01", "B03", "B03", "B04", "B05", "B08", "B13", "B14", "B17", "B25", "B38", "B38", "B37", "B39", "N01", "N04", "N04", "B18", "N05"],
-  R: ["R01", "R01", "R02", "R02", "R06", "R23", "R13", "R13", "R15", "R08", "N03", "N03", "N04", "N04", "R18", "N05", "N07", "N07", "N08", "N08"],
-  V: ["V03", "V03", "V04", "V04", "V05", "V06", "V06", "V13", "V13", "V15", "V15", "V16", "V18", "V17", "V26", "V32", "V38", "V19", "N04", "V08"],
+  R: ["R01", "R01", "R02", "R02", "R06", "R23", "R13", "R13", "R15", "R08", "R17", "R34", "N04", "N04", "R18", "N05", "N07", "N07", "N08", "N08"],
+  V: ["V01", "V02", "V04", "V04", "V05", "V06", "V06", "V13", "V13", "V15", "V15", "V16", "V18", "V17", "V26", "V32", "V38", "V19", "N04", "V08"],
 };
 export const starterDecks = (Object.keys(starters) as Faction[]).map(f => ({
   name: factions[f].name, heroes: [1, 2, 3].map(n => f + "P" + n), cards: starters[f],
 }));
 
 export function withDeckSignature(deck: Deck, collection = baseCollection): Deck {
-  if (deck.heroes.some(id => retiredHeroes.has(id))) {
+  if (deck.heroes.some(id => retiredHeroes.has(id)) || deck.cards.some(id => ["B06", "R04", "V03"].includes(id))) {
     const starter = starterDecks.find(candidate => heroes[candidate.heroes[0]].faction === heroes[deck.heroes[0]]?.faction);
     if (starter) {
       const ids = [...new Set([...deck.heroes.filter(id => isActiveHero(id) && collection[id] >= 1), ...starter.heroes])].slice(0, 3);

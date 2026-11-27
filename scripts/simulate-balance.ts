@@ -6,14 +6,14 @@ const alternate = (name: string, index: number, ids: (string | [string])[]): Dec
 });
 const variants = [
   alternate("Ophir · Garde de l’archive", 0, ["B01", ["B03"], "B04", "B17", "B18", "B39", ["B05"], "N04", ["B22"], "B37", "B38", "B27"]),
-  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", ["R35"], "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP3"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V14"], ["V23"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V26", ["V03"]]), heroes: ["VP1", "VP7", "VP3"] },
+  { ...alternate("Skald · Raideurs du fjord", 1, [["R17"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", ["R35"], "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP3"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V14"], ["V23"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V26", ["V01"]]), heroes: ["VP1", "VP7", "VP3"] },
 ];
 const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B04", ["B13"], ["B14"], "B23", "B18", "B38", "N04", "B39", ["B07"]]);
 const mixed = [
   { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B40", "B17"] },
   { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", ["N05"], "N19", ["R08"], ["R18"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
-  { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V28"]), heroes: ["VP8", "VP2", "VP3"] },
+  { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V01", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V28"]), heroes: ["VP8", "VP2", "VP3"] },
 ];
 function natureSignature(name: string, hero: string, signature: string): Deck {
   const deck = starterDecks[2];
@@ -35,9 +35,9 @@ type Policy = "tempo" | "endurance";
 const cardStats = process.argv.includes("--card-stats");
 const samples = () => ({ games: 0, score: 0 });
 const commonPlays = {
-  B: ["B01", "B03", "B04", "B06", "B08", "B13", "B14", "B16", "B18", "B39"],
+  B: ["B01", "B03", "B04", "B05", "B08", "B13", "B14", "B16", "B18", "B39"],
   R: ["R01", "R02", "R05", "R09", "R13", "R15", "R29", "R34", "R36", "R37"],
-  V: ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "V20", "V32", "V38"],
+  V: ["V01", "V04", "V05", "V06", "V13", "V15", "V16", "V20", "V32", "V38"],
 };
 
 function random(seed: number) {
@@ -52,14 +52,17 @@ function random(seed: number) {
 const median = (max: number) => Math.floor((max - 1) / 2);
 type Fighter = State["players"][Side]["line"][number];
 
-function roughStats(f: Fighter) {
+function roughStats(f: Fighter, initiative: boolean) {
   const h = heroes[f.id];
   let attack = (h.amin + h.amax) / 2, def = h.def, spirit = h.spi + (f.lastingSpirit ?? 0);
   for (const { id, active, forgeLevel } of Object.values(f.attached)) if (active) {
-    const gear = cards[id].gear;
-    attack += (gear?.attack ?? ({ R01: 2, R03: 1, R09: 1 } as Record<string, number>)[id] ?? 0) + (forgeLevel ?? 0);
-    def += gear?.defense ?? ({ B12: 1, R02: 1, R03: 1, V01: 1 } as Record<string, number>)[id] ?? 0;
-    spirit += gear?.spirit ?? ({ B06: 1, R12: 2, V02: 1 } as Record<string, number>)[id] ?? 0;
+    const { gear, gearWhen } = cards[id];
+    for (const bonus of [gear, gearWhen?.[initiative ? "initiative" : "defense"], forgeLevel ? gearWhen?.forged : undefined]) {
+      attack += bonus?.attack ?? 0;
+      def += bonus?.defense ?? 0;
+      spirit += bonus?.spirit ?? 0;
+    }
+    attack += forgeLevel ?? 0;
   }
   return { attack, def, spirit };
 }
@@ -69,7 +72,7 @@ function pairChoice(s: State, policy: Policy) {
   const pairs: { move: { kind: "pair"; own: number; enemy: number }; value: number }[] = [];
   own.line.forEach((f, a) => enemy.line.forEach((g, b) => {
     if (f.dead || f.tilted || g.dead || g.tilted) return;
-    const x = roughStats(f), y = roughStats(g), h = heroes[f.id], foe = heroes[g.id];
+    const x = roughStats(f, true), y = roughStats(g, false), h = heroes[f.id], foe = heroes[g.id];
     const legal = own.hand.filter(id => canUse(h, cards[id]) && (id !== "N05" || Object.keys(g.attached).length));
     const spells = legal.filter(id => cards[id].type === "Sortilège");
     const pressure = Math.max(0, x.attack - y.def, (spells.length > 1 ? 7 : spells.length ? 5 : 0) - y.spirit);
