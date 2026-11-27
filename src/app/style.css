@@ -84,7 +84,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .booster-pack.opened::before { animation: pack-seam .58s ease-out forwards; }
 .booster-pack.opened { animation: pack-tear .58s ease-in forwards; }
 .draw { width: min(185px, 100%); opacity: 0; animation: reveal-step .24s .49s both; }
-.ultra-reveal::before { content: ""; position: absolute; inset: -1rem 15%; z-index: -1; background: radial-gradient(ellipse, #ffe092, #dd8c51aa 35%, transparent 68%); animation: pack-glow 1.2s .48s both; }
 .card-flip { position: relative; display: grid; transform-style: preserve-3d; animation: card-flip .66s both; }
 .card-flip > * { grid-area: 1 / 1; backface-visibility: hidden; }
 .card-back { border: double 4px #ceaa6c; border-radius: .53rem; background: radial-gradient(ellipse, #694838, #271d22); color: #f6cb8e; display: grid; place-items: center; font-size: 2.2rem; transform: rotateY(180deg); }
@@ -92,7 +91,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 @keyframes card-flip { from { transform: perspective(600px) rotateY(-180deg); } to { transform: perspective(600px) rotateY(0); } }
 @keyframes pack-seam { 35% { transform: translateY(-3px) rotate(-3deg); } to { transform: translate(-28px, -72px) rotate(-28deg); opacity: 0; } }
 @keyframes pack-tear { 45% { transform: scale(1.07) rotate(-3deg); filter: brightness(1.55); } to { transform: translateY(22px) scale(1.1); opacity: 0; } }
-@keyframes pack-glow { from { opacity: 0; transform: scale(.64); } 50% { opacity: .9; } to { opacity: .5; transform: scale(1.1); } }
 @keyframes reveal-step { from { opacity: 0; } to { opacity: 1; } }
 .arena-head h2 { margin: 0; }
 .arena-head time { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -154,6 +152,25 @@ body:has(.hub-screen) { background: #291b2d; }
 .card-kind { padding-top: .35rem; }
 .card-order { border-top-color: #6b5260; }
 .card-crest.faction-badge { width: 1.28rem; border: 0; border-radius: 0; background: transparent; }
+.collection-panel .toolbar { align-items: end; }
+.collection-panel .toolbar h2 { margin-right: auto; }
+.collection-panel .catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 1.15rem; }
+.collection-panel .card-tile:hover, .collection-panel .card-tile:focus-visible { transform: translateY(-3px); }
+.collection-panel .card { min-height: 100%; border-color: #b39a69; background: #261b14; }
+.collection-panel .hero-card .card-picture, .booster-stage .hero-card .card-picture { flex: 1; }
+.collection-panel .hero-card .art, .booster-stage .hero-card .art { aspect-ratio: 2 / 3; object-fit: cover; border: 0; }
+.collection-panel .card-name, .booster-stage .card-name { background: linear-gradient(90deg,#17100cee,#3b2b19ed,#17100cee); border-color: #a38659; }
+.collection-panel .card-kind, .booster-stage .card-kind { text-align: center; padding: .22rem .32rem; background: #241a14; border-top: 1px solid #957950; }
+.collection-panel .hero-card .card-body, .booster-stage .hero-card .card-body { display: none; }
+.collection-panel .scene-card .card-body, .booster-stage .scene-card .card-body { display: block; flex: 1; margin: .3rem;
+  padding: .4rem .48rem; border: 1px solid #988059; border-radius: .23rem; color: #2d2018; background: linear-gradient(130deg,#f1dfb9,#d8bf92); }
+.collection-panel .scene-card .card-body > span, .booster-stage .scene-card .card-body > span { display: block; }
+.collection-panel .signature-label, .booster-stage .signature-label { color: #684423; }
+.collection-panel .card-tile[data-unowned] > .card { filter: grayscale(1) brightness(.73); }
+.collection-panel .card-count, .booster-stage .card-count { position: absolute; bottom: .3rem; left: .35rem; padding: .08rem .35rem; line-height: 1.15;
+  border: 1px solid #bf9d60; border-radius: .26rem; color: #fff0cd; background: #261a13; }
+.collection-panel .scene-card .card-count, .booster-stage .scene-card .card-count { position: relative; align-self: start; bottom: auto; left: auto; margin: .05rem .3rem .3rem; }
+.collection-panel .hero-card .card-count, .booster-stage .hero-card .card-count { bottom: 2.7rem; }
 .hero-stats { display: grid; justify-items: center; gap: .08rem; }
 .card-picture .hero-stats { position: absolute; bottom: .18rem; right: .25rem; }
 .stat-gem { display: grid; position: relative; width: var(--gem-size, 1.65rem); }
@@ -173,9 +190,6 @@ body:has(.hub-screen) { background: #291b2d; }
 .duel-champions { display: grid; gap: .5rem; }
 .duel-hero { overflow: hidden; position: relative; border: 1px solid var(--f); border-radius: .48rem; background: #1f1b22; }
 .duel-hero .art { max-height: 16rem; object-fit: contain; border: 0; }
-.duel-hero div { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; padding: .35rem .45rem;
-  background: color-mix(in srgb, var(--f) 25%, #1d1821); font: .82rem Georgia, serif; }
-.duel-hero div span { white-space: nowrap; color: #dbc49e; }
 .pack-sword { position: absolute; z-index: 2; top: 1rem; color: #ffd994; font-size: 4.2rem; line-height: 1; pointer-events: none;
   filter: drop-shadow(0 0 10px #ff9f59); animation: pack-sword .57s both; }
 @keyframes pack-sword { from { transform: translate(8rem, -2rem) rotate(24deg); opacity: 0; }
@@ -240,7 +254,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter > small + small { bottom: 1.8rem; }
 .arena-canvas .fighter .card { height: 100%; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
 .arena-canvas .fighter .card-picture { min-height: 0; flex: 1; }
-.arena-canvas .fighter .card-picture .art { height: calc(100% - 1.25rem); width: 100%; position: absolute; inset: 1.25rem 0 0; object-fit: cover; object-position: 50% 0; }
+.arena-canvas .fighter .card-picture .art { height: calc(100% - 1.25rem); width: 100%; position: absolute; inset: 1.25rem 0 0; object-fit: cover; object-position: top; }
 .arena-canvas .fighter .card-name { position: absolute; inset: 0 0 auto; }
 .arena-canvas .fighter .card-crest { z-index: 1; top: .03rem; left: .19rem; width: 1.12rem; }
 .arena-canvas .fighter .card-name { background: #1c130fe8; min-height: 1.25rem; padding: .13rem .95rem; font-size: clamp(.71rem,1.2vw,1.12rem); }
@@ -250,8 +264,9 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter:hover { transform: translateY(-2px); }
 .arena-canvas .duel-champions { position: absolute; inset: 0 1.5% 6% 48%; grid-template-columns: 1fr; grid-template-rows: 45% 53%; gap: 2%; }
 .arena-canvas .duel-hero { background: none; border: 0; }
-.arena-canvas .duel-hero .duelist-cutout { width: 88%; height: 158%; max-height: none; margin: 0 auto; object-fit: contain; object-position: 50% 0;
-  filter: drop-shadow(0 2px 5px #0d0a08b0); }
+.duelist-portrait { position: absolute; top: 0; bottom: 0; left: 6%; right: 12%; margin: auto; max-width: 59dvh;
+  mask-image: radial-gradient(ellipse 58% 75% at 50% 48%, #000 44%, transparent 97%); }
+.duel-hero .duelist-portrait .art { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: 50% 21%; }
 .arena-canvas .duel-gems { position: absolute; top: 8%; right: 1%; --gem-size: clamp(1.5rem,6.35dvh,3.85rem); }
 .duelist-order { position: absolute; left: 15%; right: 13%; bottom: 1%; padding: .35rem .3rem; margin: 0; text-align: center;
   background: linear-gradient(90deg,transparent,#160e0de8 22% 78%,transparent); font: clamp(.67rem,1.14vw,1.1rem) Georgia,serif; }
@@ -338,9 +353,35 @@ body:has(.hub-screen) { background: #291b2d; }
 .opened .pack-bottom { animation: split-pack-bottom .65s .36s forwards; }
 .pack-display .pack-sword { width: 4.5rem; height: 10rem; object-fit: contain; top: -1rem; animation: pack-sword 1.05s both; }
 .pack-flash { position: absolute; inset: 0 20%; pointer-events: none; background: radial-gradient(ellipse,#fff5c8,#f89545,transparent 58%); opacity: 0; animation: painted-pack-flash .72s .35s both; }
-.ultra-reveal .pack-flash { background: radial-gradient(ellipse,#fffde5,#ffc449 35%,#f79b3999 53%,transparent 67%); animation-duration: 1.25s; }
 .pack-display .draw { animation-delay: .83s; }
 .pack-display .draw .card-flip { animation-delay: .86s; }
+.booster-screen { width: 100%; padding: 0; }
+.booster-screen > .error { position: absolute; z-index: 5; inset: .4rem 4rem auto; margin: 0; }
+.booster-stage { position: relative; display: grid; place-items: center; min-height: 100dvh; overflow: clip; isolation: isolate;
+  background: #261910 url(/ui/booster_room.webp) center 60% / cover no-repeat; }
+.booster-exit, .booster-balance, .booster-done { position: absolute; z-index: 4; }
+.booster-exit { top: 1rem; left: 1rem; font-size: 1.5rem; line-height: 1; }
+.booster-balance { top: 1rem; right: 1rem; display: flex; gap: .9rem; padding: .25rem .7rem; background: #160f09d9; border: 1px solid #9a7646; border-radius: .6rem; }
+.booster-balance span, .pack-price { display: flex; align-items: center; gap: .3rem; }
+.booster-balance img, .pack-price img { width: 1.45rem; height: 1.45rem; object-fit: contain; }
+.booster-stage .pack-display { position: absolute; left: 56%; top: 55%; transform: translate(-50%,-50%); height: min(66dvh, 28rem);
+  width: min(80vw, 44rem); min-height: 0; margin: 0; place-items: center; }
+.booster-stage .booster-pack, .open-pack { width: min(26vw, 10.4rem, 29dvh); aspect-ratio: .57; }
+.open-pack { position: relative; z-index: 2; padding: 0; border: 0; background: transparent; }
+.open-pack .booster-pack { inset: 0; filter: drop-shadow(0 .7rem .6rem #130a06aa); transition: transform .22s; }
+.open-pack:hover:not(:disabled) .booster-pack { transform: translateY(-.35rem); }
+.pack-price { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); background: #22160d; padding: .15rem .5rem; border-radius: .35rem; }
+.booster-stage .pack-sword { top: 10%; }
+.booster-stage .draw { position: relative; z-index: 1; width: min(55vw, 12rem, 32dvh); animation: booster-arrival .22s .86s both; }
+.booster-stage .draw .card-flip { animation-delay: 0s; }
+.booster-card-back { width: 100%; aspect-ratio: 2 / 3; border: 5px double #b79a67; border-radius: .55rem; color: #f3d69a; font: 3rem Georgia,serif;
+  background: radial-gradient(ellipse,#705336 0%,#332419 48%,#1e1514 84%); box-shadow: 0 0 1rem #e9cd9588; }
+.booster-card-back.drop-rare { box-shadow: 0 0 1.5rem #719dff, inset 0 0 1rem #719dff80; }
+.booster-card-back.drop-ultra { box-shadow: 0 0 2rem #ffbe39, inset 0 0 1.5rem #ffbe3980; }
+.booster-done { bottom: 1rem; left: 56%; transform: translateX(-50%); animation: booster-arrival .2s .66s both; }
+.ultra-burst { position: absolute; inset: -9%; pointer-events: none;
+  background: radial-gradient(ellipse,#fff7db,#f7b442bb 37%,#ed921933 59%,transparent 71%); animation: painted-pack-flash 1.25s both; }
+@keyframes booster-arrival { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 @keyframes pack-rattle { 24%,67% { transform: translateX(-.32rem) rotate(-5deg); } 45%,79% { transform: translateX(.32rem) rotate(4deg); } }
 @keyframes split-pack-top { to { translate: 5rem -3rem; rotate: 27deg; opacity: 0; } }
 @keyframes split-pack-bottom { to { translate: -6rem 3.5rem; rotate: -28deg; opacity: 0; } }

@@ -58,7 +58,7 @@ export function CardFace({ id, count, hp, eager, children }: CardProps) {
 }
 
 export function CardTile({ id, count, children }: CardProps) {
-  return <article className="card-tile" tabIndex={0}><CardFace id={id} count={count} />{children}</article>;
+  return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}><CardFace id={id} count={count} />{children}</article>;
 }
 
 export function CardFlip({ id, count }: CardProps) {

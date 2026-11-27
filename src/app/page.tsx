@@ -146,7 +146,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     const hero = selected === undefined ? roster.find(f => !f.dead && !f.tilted) ?? roster[0] : roster[selected];
     const stats = heroes[hero.id];
     return <div className={`duel-hero f${stats.faction}`}>
-      <img className="art duelist-cutout" src={`/ui/${hero.id}.webp`} alt="" width={500} height={750} />
+      <div className="duelist-portrait"><CardArt id={hero.id} eager /></div>
       <HeroStats hero={stats} hp={hero.hp} large />
       <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>
     </div>;
@@ -211,7 +211,9 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null), [tab, setTab] = useState<Tab>("Jouer"), [error, report] = useState("");
   const [lobby, setLobby] = useState<Lobby>({}), [view, setView] = useState<View | null>(null), [deckId, setDeckId] = useState("B"), [code, setCode] = useState("");
   const [filter, setFilter] = useState<Faction | "N" | "all">("all"), [leaders, setLeaders] = useState<Leader[]>([]), [history, setHistory] = useState<History[]>([]);
-  const [draw, setDraw] = useState<{ id: string; opening: string }>(), [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
+  const [ownership, setOwnership] = useState<"all" | "owned" | "unowned">("all");
+  const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
+  const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
   const token = session?.access_token;
   useEffect(() => {
     if (!config.url || !config.key) { setReady(true); return; }
@@ -261,10 +263,15 @@ export default function Home() {
     setBusy(true); void call<{ card: string }>({ op: "booster", buy, operation })
       .then(r => { setDraw({ id: r.card, opening: operation }); return refresh(); }).catch(() => {}).finally(() => setBusy(false));
   }
+  function resetBooster() { setDraw(undefined); setRevealed(false); }
   const avatar = profile?.decks[deckId]?.heroes[0] ?? starterDecks[0].heroes[0];
-  return <main className={view ? "combat-screen" : `hub-screen ${profile && tab === "Jouer" ? "landing-screen" : ""}`}>
-    {!view && <div className="hub-clouds" aria-hidden="true" />}
-    {!view && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
+  const shop = !!profile && tab === "Boosters" && !view;
+  const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
+    (filter === "all" || entry.faction === filter) &&
+    (ownership === "all" || ((profile.collection[id] ?? 0) > 0) === (ownership === "owned"))) : [];
+  return <main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen ${profile && tab === "Jouer" ? "landing-screen" : ""}`}>
+    {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
+    {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><img className="avatar" src={`/cards/${avatar}.webp`} alt="" /><b>{profile.pseudo}</b><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>
       <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" />{profile.coins}</span></>}</header>}
     {error && <p role="alert" className="error">{error}</p>}
@@ -276,10 +283,10 @@ export default function Home() {
         exit={async () => { await call({ op: "ack", id: view.id }); setView(null); setLobby({}); setTab("Jouer"); }} onFinish={onFinish} />
       {view.duel && <SignatureReveal key={`${view.id}-${view.duel.turn}`} steps={view.duel.steps} />}
     </> : <>
-      <nav className="main-menu" aria-label="Menu principal">
+      {!shop && <nav className="main-menu" aria-label="Menu principal">
         {tab !== "Jouer" && <button onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" />Jouer</button>}
         {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t}</span></button>)}
-      </nav>
+      </nav>}
       {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className="panel lobby-panel">
         <h2>Arène</h2><label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
           {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>
@@ -299,19 +306,39 @@ export default function Home() {
         </>}
         {(lobby.queued || lobby.code) && <button disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
       </section>}
-      {tab === "Collection" && <section className="panel"><div className="toolbar"><h2>Collection</h2><label>Faction<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
-        <option value="all">Toutes</option><option value="N">Neutres</option>{Object.entries(factions).map(([k,f]) => <option key={k} value={k}>{f.name}</option>)}</select></label></div>
-        <div className="catalog">{Object.entries({ ...heroes, ...cards }).filter(([, a]) => filter === "all" || a.faction === filter).map(([id]) =>
-          <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div></section>}
+      {tab === "Collection" && <section className="panel collection-panel"><div className="toolbar"><h2>Collection</h2><label>Faction<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+        <option value="all">Toutes</option><option value="B">Ophir</option><option value="R">Skald</option>
+        <option value="V">Xibalba</option><option value="N">Neutre</option></select></label>
+        <label>Possession<select value={ownership} onChange={e => setOwnership(e.target.value as typeof ownership)}>
+          <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option>
+        </select></label></div>
+        {collection.length ? <div className="catalog">{collection.map(([id]) =>
+          <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div> : <p>Aucune carte pour ces filtres.</p>}
+      </section>}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
-      {tab === "Boosters" && <section className="panel"><h2>Boosters</h2>
-        <p>{profile.boosters} booster(s) gratuit(s) · {profile.coins} épées</p><p>Première partie terminée du jour : 1 booster. Une victoire : 5 épées. Un booster : 1 carte, dont {boosterHeroPercent} % de chance de tirer un personnage ultra rare.</p>
-        <div className="toolbar"><button className="primary" disabled={busy || profile.boosters < 1} onClick={() => booster(false)}>Ouvrir un booster gratuit</button>
-          <button disabled={busy || profile.coins < 20} onClick={() => booster(true)}>Acheter et ouvrir · 20 épées</button></div>
-        <div className={`pack-display ${draw && heroes[draw.id]?.rarity === "ultra" ? "ultra-reveal" : ""}`} key={draw?.opening}>
-          <div className={`booster-pack ${draw ? "opened" : ""}`} aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></div>
-          {draw && <><span className="pack-flash" aria-hidden="true" /><img className="pack-sword" src="/ui/sword.webp" alt="" /><div className="draw"><h3>Carte obtenue</h3><CardFlip id={draw.id} count={profile.collection[draw.id]} /></div></>}
+      {shop && <section className="booster-stage" aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
+        {!draw && <button className="booster-exit" aria-label="Jouer" title="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
+        {!draw && <div className="booster-balance" role="status" aria-label={`${profile.boosters} booster(s) gratuit(s) · ${profile.coins} épées`}>
+          <span><img src="/ui/boosters.webp" alt="" />{profile.boosters}</span>
+          <span><img src="/ui/sword.webp" alt="" />{profile.coins}</span>
+        </div>}
+        <div className={`pack-display${revealed && draw && heroes[draw.id]?.rarity === "ultra" ? " ultra-reveal" : ""}`} key={draw?.opening}>
+          {!draw ? <button className="open-pack" disabled={busy || (profile.boosters < 1 && profile.coins < 20)}
+            aria-label={profile.boosters > 0 ? "Ouvrir un booster gratuit" : "Acheter et ouvrir · 20 épées"}
+            onClick={() => booster(profile.boosters < 1)}>
+            <span className="booster-pack" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></span>
+            {profile.boosters < 1 && <span className="pack-price" aria-hidden="true"><img src="/ui/sword.webp" alt="" />20</span>}
+          </button> : <>
+            <div className="booster-pack opened" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></div>
+            <span className="pack-flash" aria-hidden="true" /><img className="pack-sword" src="/ui/sword.webp" alt="" />
+            {revealed && heroes[draw.id]?.rarity === "ultra" && <span className="ultra-burst" aria-hidden="true" />}
+            <div className="draw">
+              {revealed ? <CardFlip id={draw.id} count={profile.collection[draw.id]} /> :
+                <button className={`booster-card-back drop-${(heroes[draw.id] ?? cards[draw.id]).rarity}`} aria-label="Retourner la carte" onClick={() => setRevealed(true)}>✦</button>}
+            </div>
+          </>}
         </div>
+        {revealed && <button className="booster-done" disabled={busy} onClick={resetBooster}>Terminé</button>}
       </section>}
       {tab === "Classement" && <section className="panel"><h2>Classement</h2><p>Toutes les victoires comptent, y compris en partie privée.</p>
         <table><thead><tr><th>Rang</th><th>Pseudo</th><th>Victoires</th></tr></thead><tbody>{leaders.map((l, i) => <tr key={i}><td>{leaders.findIndex(x => x.wins === l.wins) + 1}</td><td>{l.pseudo}</td><td>{l.wins}</td></tr>)}</tbody></table></section>}

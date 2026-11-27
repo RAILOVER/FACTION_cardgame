@@ -36,6 +36,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
   await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/badge-B.webp");
+  await first.getByLabel("Faction").selectOption("B");
+  await first.getByLabel("Possession").selectOption("owned");
+  await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
+  await expect(first.locator(".catalog .hero-card").first()).toContainText("×1");
+  await first.getByLabel("Possession").selectOption("unowned");
+  await expect(first.locator(".catalog .card-tile").first()).toHaveAttribute("data-unowned", "true");
+  await expect(first.locator(".catalog .card-tile .card").first()).toHaveClass(/\bfB\b/);
+  expect(await first.locator(".catalog .card-tile .card").first().evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(1)");
+  await first.getByLabel("Possession").selectOption("all");
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
     await art.evaluateAll(async images => {
@@ -63,7 +72,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(portraits.first()).toHaveAttribute("src", /^\/cards\/[BRV]P\d+\.webp$/);
   await expect.poll(() => portraits.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual(Array(6).fill(960));
   await expect(first.locator(".duel-champions .art")).toHaveCount(2);
-  await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([750, 750]);
+  await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
+  for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
+    const src = await first.locator(`${roster} .art`).first().getAttribute("src");
+    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!);
+  }
   await expect(first.locator(".duel-gems")).toHaveCount(2);
   await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
   for (const page of [first, second]) {
@@ -131,21 +144,27 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Classement", exact: true }).click();
   await expect(first.getByRole("row").filter({ hasText: `A${tag}` })).toContainText("1");
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByText("1 booster(s) gratuit(s) · 5 épées")).toBeVisible();
+  await expect(first.getByRole("status", { name: "1 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
   await expect(first.locator(".booster-pack.opened .pack-half")).toHaveCount(2);
-  await expect(first.getByRole("heading", { name: "Carte obtenue" })).toBeVisible();
-  await expect(first.locator(".draw .card-flip .card")).toHaveCount(1);
+  await expect(first.getByRole("heading", { name: "Carte obtenue" })).toHaveCount(0);
+  await expect(first.locator(".draw .card-flip .card")).toHaveCount(0);
   if (evidence) {
     const scene = first.locator(".pack-display");
     await scene.scrollIntoViewIfNeeded();
     await scene.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 520; }));
     await first.screenshot({ path: `${evidence}-booster-slice.png` });
     await scene.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => a.play()));
+  }
+  await first.getByRole("button", { name: "Retourner la carte" }).click();
+  await expect(first.locator(".draw .card-flip .card")).toHaveCount(1);
+  if (evidence) {
+    await first.locator(".draw .art").evaluate((img: HTMLImageElement) => img.decode());
     await first.locator(".draw .card-flip").evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
     await first.screenshot({ path: `${evidence}-booster.png` });
   }
-  await expect(first.getByText("0 booster(s) gratuit(s) · 5 épées")).toBeVisible();
+  await first.getByRole("button", { name: "Terminé" }).click();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   for (let i = 0; i < 3; i++) {
     await first.getByRole("button", { name: "Combat", exact: true }).click();
@@ -154,11 +173,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await finish();
   }
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByText("0 booster(s) gratuit(s) · 20 épées")).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 20 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Acheter et ouvrir · 20 épées" }).click();
-  await expect(first.getByText("0 booster(s) gratuit(s) · 0 épées")).toBeVisible();
+  await first.getByRole("button", { name: "Retourner la carte" }).click();
+  await first.getByRole("button", { name: "Terminé" }).click();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await second.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(second.getByText("1 booster(s) gratuit(s) · 0 épées")).toBeVisible();
+  await expect(second.getByRole("status", { name: "1 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await Promise.all([a.close(),b.close()]);
 });
 
@@ -248,23 +269,44 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
   await page.getByRole("button", { name: "Boutique", exact: true }).click();
   const play = page.getByRole("button", { name: "Jouer", exact: true });
-  await expect(page.getByText(/1 % de chance de tirer un personnage ultra rare/)).toBeVisible();
-  await play.evaluate(element => element.scrollIntoView({ block: "start" }));
-  const pill = await page.locator(".identity").boundingBox(), tile = await play.boundingBox();
-  expect(pill!.y + pill!.height).toBeLessThanOrEqual(tile!.y);
+  await expect(page.getByRole("region", { name: /1 % de chance de tirer un personnage ultra rare/ })).toBeVisible();
+  await expect(play).toBeVisible();
+  await expect(page.locator(".identity, .masthead, .main-menu")).toHaveCount(0);
+  if (evidence) {
+    await page.evaluate(async () => {
+      await Promise.all(["/ui/booster_room.webp", "/ui/booster.webp"].map(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+      }));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    await page.screenshot({ path: `${evidence}-booster-room.png` });
+  }
   await page.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
+  const back = page.getByRole("button", { name: "Retourner la carte" });
+  await expect(back).toHaveClass(/drop-ultra/);
+  await expect(page.locator(".ultra-burst")).toHaveCount(0);
+  if (evidence) {
+    await expect(back).toBeVisible();
+    await page.screenshot({ path: `${evidence}-booster-face-down.png` });
+  }
+  await back.click();
   const pack = page.locator(".pack-display.ultra-reveal");
   await expect(pack).toBeVisible();
   await expect(pack.locator(".draw .rarity-ultra")).toContainText("Miloudi");
   await expect(pack.locator(".draw .art")).toHaveAttribute("src", "/cards/VP7.webp");
   if (evidence) {
     await pack.scrollIntoViewIfNeeded();
+    await pack.locator(".draw .art").evaluate((img: HTMLImageElement) => img.decode());
     await pack.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
       animation.pause();
-      animation.currentTime = 660;
+      animation.currentTime = animation.effect instanceof KeyframeEffect && animation.effect.target instanceof Element &&
+        animation.effect.target.classList.contains("ultra-burst") ? 310 : 1100;
     }));
     await page.screenshot({ path: `${evidence}-ultra-booster.png` });
   }
+  await page.getByRole("button", { name: "Terminé" }).click();
   await play.click();
   await page.getByRole("button", { name: "Combat", exact: true }).click();
   for (const [id, card] of signatures) {
