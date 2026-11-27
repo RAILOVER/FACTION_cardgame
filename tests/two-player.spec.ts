@@ -95,8 +95,45 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   for (const page of [first, second]) {
     await expect(page.getByRole("heading", { name: "Cartes du duel" })).toBeVisible();
     await expect(page.locator(".hand .card")).toHaveCount(5);
+    await expect(page.locator(".hand .card-kind").first()).toBeVisible();
+    await expect(page.locator(".hand .card-body").first()).toBeVisible();
+    const slots = page.locator(".hand-slot");
+    expect(await slots.evaluateAll(elements => elements.every(element =>
+      element.hasAttribute("data-unplayable") === !element.querySelector(".hand-pick")))).toBe(true);
+    if (page === first) {
+      const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
+      for (const size of [viewport, { width: 1920, height: 1080 }]) {
+        await page.setViewportSize(size);
+        await slots.first().hover();
+        await expect(preview.locator(".card-name")).toHaveText(await slots.first().locator(".card-name").innerText());
+        await expect(preview.locator(".card-body")).toHaveText(await slots.first().locator(".card-body").innerText());
+        const positions = await slots.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+        expect(new Set(positions).size).toBe(1);
+        const handBox = await page.locator(".hand").boundingBox();
+        const portraitBox = await page.locator(".duel-champions").boundingBox();
+        const rosterBox = await page.locator(".own-roster").boundingBox();
+        const enemyRosterBox = await page.locator(".enemy-roster").boundingBox();
+        const actionsBox = await page.locator(".arena-actions").boundingBox();
+        const previewBox = await preview.boundingBox();
+        expect(handBox!.x + handBox!.width).toBeLessThan(portraitBox!.x);
+        expect(previewBox!.x).toBeGreaterThan(rosterBox!.x + rosterBox!.width);
+        expect(previewBox!.x).toBeGreaterThan(enemyRosterBox!.x + enemyRosterBox!.width);
+        expect(previewBox!.x).toBeGreaterThan(actionsBox!.x + actionsBox!.width);
+        expect(previewBox!.x + previewBox!.width).toBeLessThan(portraitBox!.x);
+        expect(previewBox!.y + previewBox!.height).toBeLessThan(handBox!.y);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
+        if (evidence) {
+          await preview.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
+          await page.screenshot({ path: `${evidence}-hand-${size.height}p.png` });
+        }
+      }
+      await page.setViewportSize(viewport);
+    }
     await page.locator(".hand-pick").first().click();
     await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(1);
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole("complementary", { name: "Aperçu de la carte" }).locator(".card-name"))
+      .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
     await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
   }
   for (const page of [first, second]) {

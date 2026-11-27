@@ -106,6 +106,7 @@ function DuelTimeline({ duel }: { duel: NonNullable<GameView["duel"]> }) {
 function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Api; update: (g: View) => void; exit: () => Promise<void>; onFinish: () => void }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
   const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number }>();
+  const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
   const [left, setLeft] = useState(0), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
   useEffect(() => {
@@ -130,6 +131,9 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     </button></div>;
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
+  const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
+  const preview = g.hand[hoveredCard ?? focusedCard ?? pickedCard ?? -1];
+  const ownDuelist = g.pair?.[side] ?? own;
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
     const kind = cardTarget(g.hand[p.index]);
@@ -184,11 +188,17 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
       </>}
       {g.phase === "discard" && g.locked && <p>En attente de l’adversaire.</p>}
       </div>
-      <div className="hand" aria-label="Votre main">{g.hand.map((id, i) => {
-        const available = !busy && !g.locked && (g.phase === "discard" || choices.some(p => p.index === i));
+      {preview && <aside className="hand-preview" aria-label="Aperçu de la carte"><CardFace id={preview} eager /></aside>}
+      <div className="hand" role="group" aria-label="Votre main">{g.hand.map((id, i) => {
+        const eligible = choices.some(p => p.index === i);
+        const available = !busy && !g.locked && (g.phase === "discard" || eligible);
         const selected = picks.some(p => p.index === i) || drops.includes(i);
-        return <div key={i} className="hand-slot" data-selected={selected} style={{ "--spread": i - (g.hand.length - 1) / 2 } as CSSProperties}>
-          <CardFace id={id} />
+        const unplayable = g.phase === "play" && !g.locked ? !selected && !eligible :
+          g.phase === "pair" && ownDuelist !== undefined && !canUse(heroes[g.players[side].line[ownDuelist].id], cards[id]);
+        return <div key={i} className="hand-slot" data-selected={selected} data-unplayable={unplayable || undefined}
+          tabIndex={available ? undefined : 0} onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
+          onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
+          <CardFace id={id} eager />
           {available && <button className="hand-pick" aria-label={nameOf(id)} aria-pressed={selected} onClick={() => {
             if (g.phase === "discard") setDrops(drops.includes(i) ? drops.filter(n => n !== i) : [...drops, i]);
             else {
