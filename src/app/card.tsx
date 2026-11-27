@@ -14,14 +14,14 @@ type CardProps = {
 export function CardFace({ id, count, hp, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
-  const order = hero?.ability.match(/T\d+\/T\d+ : .+$/)?.[0];
-  const effect = hero ? hero.ability.slice(0, order ? -order.length : undefined).trim() : card.text;
+  const order = hero?.order;
+  const effect = hero ? hero.ability : card.text;
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
   return <span className={`card f${entry.faction} rarity-${entry.rarity}`}>
     <span className="art" style={{ backgroundImage: `url('/cards/${id}.webp'), url('/cards/placeholder.svg')` }} aria-hidden="true" />
     <span className="card-crest"><b aria-hidden="true">{emblems[entry.faction]}</b><span>{faction}</span></span>
     <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
-    <span className="card-kind">{hero ? hero.class : [card.type, card.slot !== card.type && card.slot, card.restriction].filter(Boolean).join(" · ")}</span>
+    <span className="card-kind">{hero ? [hero.races.join(" – "), hero.classes.join(" – ")].join(" · ") : [card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>
     {hero && <span className="stats" aria-label="Caractéristiques">
       <span><small>PV</small><b>{hp === undefined ? hero.hp : `${Math.max(0, hp)}/${hero.hp}`}</b></span>
       <span><small>Attaque</small><b>{hero.amin}–{hero.amax}</b></span>
@@ -29,6 +29,7 @@ export function CardFace({ id, count, hp, children }: CardProps) {
       <span><small>Esprit</small><b>{hero.spi}</b></span>
     </span>}
     <span className="card-body">
+      {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}
       {order && <span className="card-order"><b>Ordre</b> {order}</span>}
       {effect && <span>{effect}</span>}
       {hero && <em>{hero.flavor}</em>}

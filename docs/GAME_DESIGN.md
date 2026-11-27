@@ -108,7 +108,18 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **60 cartes distinctes** : 18 personnages (3 de base + 3 de booster par faction), 24 cartes de base affiliées, 6 neutres de base, 12 cartes non-personnage de booster. Tout compte possède dès le départ les **9 personnages de base** et **3 exemplaires de chacune des 30 autres cartes de base**. Les boosters ajoutent des options, pas des upgrades de personnages. Aucune XP, aucun niveau, aucune évolution, même cosmétique sous forme de niveau. Aucun nouveau personnage hors booster pour ce lot de 9 ultra rares.
 
-**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Chaque carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, caste, multi-affiliation ou multiclassage à ce stade ; l’origine narrative d’un personnage est visuelle, sans restriction raciale cachée. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Chaque carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+
+**Races et classes.** Un héros a une ou deux races et une ou deux classes ; aucune n’est principale. Les races sont indépendantes des factions et peuvent être reprises par de futures factions :
+
+- **Humain** : mortels, présents dans les trois factions.
+- **Nordique** : peuples des fjords de cendre et leurs descendants, chez Skald ou à Ophir.
+- **Sylvain** : êtres liés aux forêts et au bois vivant, à Ophir et Xibalba.
+- **Esprit** : êtres du seuil ou incarnations de forces anciennes, dans les trois factions.
+- **Jaguar** : lignées félines de Xibalba.
+- **Serpentin** : descendants des serpents sacrés de Xibalba.
+
+Les restrictions de race et de classe se cumulent sur **le même héros** : Lichen parlant est neutre et demande d’être à la fois Sylvain et Mage. Le second trait compte autant que le premier. Une carte neutre ignore l’affiliation, pas ses restrictions ; Chant de braise s’ouvre aux Humains des trois factions. Les Sortilèges exigent toujours Mage et les Théurgies toujours Prêtre. Le deck vérifie qu’au moins un héros remplit toutes les conditions ; au combat, c’est le héros engagé qui doit les remplir.
 
 ### 2.2 Règles de combat bêta
 
@@ -121,7 +132,7 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 7. **Clore le combat.** Appliquer les effets de fin de combat, actif puis passif : pour chaque joueur, d’abord l’effet de sa fiche de personnage, s’il existe, puis les effets des attaches et cartes jouées dans leur ordre de pose/résolution. Les bonus permanents à activation différée prennent effet ici, après les coups. Ne déclarer les morts qu’après ces effets : les PV peuvent devenir négatifs pendant la résolution, un soin peut les faire remonter au-dessus de 0 avant ce contrôle, sans jamais dépasser les PV max. À 0 ou moins le personnage meurt, ses attaches vont en défausse ; les morts sont hors cible. Incliner les combattants survivants. Les attaches des autres personnages restent en place.
 8. **Victoire ou défausse.** Priorités : une seule ligne vivante gagne ; aucune ligne vivante, score ; deux lignes vivantes et un seul joueur fatigué, son adversaire gagne ; deux fatigués, score. Garde-fou bêta : à la clôture du combat T30, si aucune fin précédente ne s’applique, départage au score. Sinon, chacun peut défausser autant de cartes qu’il veut (main max 5) et on passe au tour suivant. Score = dégâts réellement retirés aux **PV positifs** adverses + PV positifs effectivement restaurés à ses alliés (de −2 à +1, le soin compte pour 1 ; pas de PV au-delà du maximum) ; égalité = nul. Abandon = victoire adverse. Pas de déclencheurs « fin de tour » séparés dans ce catalogue.
 
-**Classes.** Mage : par défaut un Sortilège hors Zone ouvre un autre Sortilège hors Zone, sauf si le texte retire ce droit. Combattant : le déclencheur d’Enchaînement est imprimé sur la fiche, il ouvre une Action dans la bêta. Prêtre : Théurgie → Théurgie. Maraudeur : Attaque +1 dans le duel contre la classe indiquée sur sa fiche, déclenché au début du combat ; pas d’Enchaînement automatique.
+**Classes.** Un Mage peut enchaîner deux Sortilèges hors Zone, sauf si le texte du premier retire ce droit. Un Prêtre peut enchaîner deux Théurgies. Un Combattant n’enchaîne une Action après un équipement ou un Familier que si sa fiche le prévoit. Un Maraudeur gagne un bonus contre une classe adverse si sa fiche le prévoit ; une cible multiclasse compte si elle possède cette classe. Les permissions d’Enchaînement s’additionnent sans donner de troisième carte. Une Théurgie offensive n’annule pas la frappe d’un Mage–Prêtre.
 
 **Équipement.** Quatre emplacements indépendants par personnage : Arme, Armure, Bijou, Familier. Une nouvelle carte du même emplacement défausse l’ancienne ; les objets consommables n’occupent aucun emplacement. Aucun double armement, Rune, Artisan, Berserker, immunité ou rappel dans ce lot. La distinction arme/armure et l’activation différée suffisent à différencier l’investissement d’un bonus instantané.
 
@@ -131,84 +142,86 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Lecture :** Attaque / Défense / Esprit / PV ; Ordre et capacités ne valent que pendant le combat sauf indication contraire. B = Tour d’Ophir, R = Skald, V = Xibalba. Les ultra rares ont une distribution de stats et un rôle différents, sans ligne complète de stats supérieure à leur équivalent de base.
 
-| ID | Personnage | Acquisition | Classe | A / D / E / PV | Capacité et Ordre |
-| --- | --- | --- | --- | --- | --- |
-| BP1 | Ilyr | Base | Mage | 3–5 / 2 / 2 / 12 | T1/T4 : Esprit +1. *Chaque page qu’il tourne fait cliqueter une serrure de la Tour.* |
-| BP2 | Miren | Base | Mage | 4–6 / 1 / 2 / 13 | T2/T5 : Attaque +2. *Elle restaure les grimoires que l’encre a commencé à dévorer.* |
-| BP3 | Oris | Base | Mage | 3–4 / 2 / 3 / 12 | En défense, au début du combat : Défense +1. T3/T6 : Attaque +1. *Il escorte les lecteurs jusque dans les étages qui n’existent pas encore.* |
-| BP4 | Sygil | Booster | Mage | 4–5 / 1 / 3 / 12 | T2/T5 : sa première carte offensive du combat gagne +1 puissance magique contre l’adversaire du duel uniquement. *Il écrit les signes à la pointe d’un orage enfermé dans une fiole.* |
-| BP5 | Veyra | Booster | Mage | 3–5 / 3 / 1 / 12 | En défense, au début du combat : Esprit +1. T3/T6 : Défense +1. *Elle garde le livre qui prédit la mort de son lecteur.* |
-| BP6 | Aster | Booster | Mage | 3–5 / 1 / 2 / 14 | T1/T4 : en fin de combat, se soigne de 2 PV si aucun Sortilège à dégâts immédiats n’a résolu pour elle ce combat. *Il écoute les livres rêver dans le silence des combles.* |
-| RP1 | Hald | Base | Combattant | 5–7 / 2 / 1 / 14 | Arme → Action. T1/T4 : Attaque +1. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
-| RP2 | Brynja | Base | Combattant | 4–6 / 3 / 1 / 14 | Armure → Action. T2/T5 : Défense +1. *Son bouclier porte un serment pour chaque équipage qu’elle a ramené.* |
-| RP3 | Yrsa | Base | Maraudeur | 5–7 / 2 / 1 / 13 | Maraudeur contre Mage. T3/T6 : Esprit +1. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
-| RP4 | Styr | Booster | Combattant | 6–8 / 1 / 0 / 14 | Arme → Action. T3/T6 : Défense +2. *On l’entend rire quand une rune de fureur mord sa peau.* |
-| RP5 | Runa | Booster | Combattant | 4–5 / 3 / 2 / 13 | Armure → Action. T1/T4 : Attaque +2. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
-| RP6 | Ulfr | Booster | Maraudeur | 4–7 / 2 / 2 / 12 | Maraudeur contre Prêtre. T2/T5 : Défense +1. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
-| VP1 | Balam | Base | Combattant | 5–7 / 2 / 1 / 14 | Familier → Action. T1/T4 : Défense +1. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
-| VP2 | Sak | Base | Prêtre | 3–5 / 2 / 2 / 13 | T2/T5 : Esprit +1. *Il rend chaque nom offert au cénote à la famille qui l’a perdu.* |
-| VP3 | Ixïm | Base | Mage | 3–5 / 1 / 3 / 12 | T3/T6 : Défense +2. *Il parle à la forêt par les graines qu’il sème au bord des portes.* |
-| VP4 | Kaan | Booster | Combattant | 4–7 / 3 / 0 / 13 | Familier → Action. T2/T5 : sur sa frappe, inflige 1 dégât direct supplémentaire à la cible si sa frappe physique inflige au moins 1 dégât. *Les racines du kapok se replient à son passage comme devant un ancien.* |
-| VP5 | Chaak | Booster | Prêtre | 3–4 / 2 / 3 / 12 | T1/T4 : sa première Théurgie qui soigne ce combat soigne 1 PV de plus (même cible). *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
-| VP6 | Ek | Booster | Mage | 4–6 / 2 / 1 / 13 | T3/T6 : Esprit +2. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
+| ID | Personnage | Acquisition | Races | Classes | A / D / E / PV | Capacité et Ordre |
+| --- | --- | --- | --- | --- | --- | --- |
+| BP1 | Ilyr | Base | Humain | Mage | 3–5 / 2 / 2 / 12 | Tours 1 et 4 : gagne 1 en Esprit. *Chaque page qu’il tourne fait cliqueter une serrure de la Tour.* |
+| BP2 | Miren | Base | Humain + Nordique | Mage + Combattant | 4–6 / 1 / 2 / 13 | Tours 2 et 5 : gagne 2 en Attaque. *Elle restaure les grimoires que l’encre a commencé à dévorer.* |
+| BP3 | Oris | Base | Sylvain | Mage + Prêtre | 3–4 / 2 / 3 / 12 | En défense, gagne 1 en Défense au début du combat. Tours 3 et 6 : gagne 1 en Attaque. *Il escorte les lecteurs jusque dans les étages qui n’existent pas encore.* |
+| BP4 | Sygil | Booster | Esprit | Mage | 4–5 / 1 / 3 / 12 | Tours 2 et 5 : son premier Sortilège offensif inflige 1 dégât magique de plus à l’adversaire du duel. *Il écrit les signes à la pointe d’un orage enfermé dans une fiole.* |
+| BP5 | Veyra | Booster | Humain + Esprit | Mage + Combattant | 3–5 / 3 / 1 / 12 | En défense, gagne 1 en Esprit au début du combat. Tours 3 et 6 : gagne 1 en Défense. *Elle garde le livre qui prédit la mort de son lecteur.* |
+| BP6 | Aster | Booster | Sylvain + Esprit | Mage | 3–5 / 1 / 2 / 14 | Tours 1 et 4 : après les coups, se soigne de 2 PV si aucun de ses Sortilèges à dégâts magiques immédiats ne s’est résolu ce combat. *Il écoute les livres rêver dans le silence des combles.* |
+| RP1 | Hald | Base | Humain + Nordique | Combattant | 5–7 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après une Arme. Tours 1 et 4 : gagne 1 en Attaque. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
+| RP2 | Brynja | Base | Nordique | Combattant | 4–6 / 3 / 1 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 2 et 5 : gagne 1 en Défense. *Son bouclier porte un serment pour chaque équipage qu’elle a ramené.* |
+| RP3 | Yrsa | Base | Nordique | Maraudeur + Mage | 5–7 / 2 / 1 / 13 | Gagne 1 en Attaque au début du combat contre un Mage. Tours 3 et 6 : gagne 1 en Esprit. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
+| RP4 | Styr | Booster | Nordique + Esprit | Combattant | 6–8 / 1 / 0 / 14 | Peut jouer une Action en Enchaînement après une Arme. Tours 3 et 6 : gagne 2 en Défense. *On l’entend rire quand une rune de fureur mord sa peau.* |
+| RP5 | Runa | Booster | Humain + Nordique | Combattant + Prêtre | 4–5 / 3 / 2 / 13 | Peut jouer une Action en Enchaînement après une Armure. Tours 1 et 4 : gagne 2 en Attaque. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
+| RP6 | Ulfr | Booster | Nordique + Esprit | Maraudeur | 4–7 / 2 / 2 / 12 | Gagne 1 en Attaque au début du combat contre un Prêtre. Tours 2 et 5 : gagne 1 en Défense. *Aucun guetteur ne l’a vu entrer ; tous ont entendu son corbeau.* |
+| VP1 | Balam | Base | Humain + Jaguar | Combattant + Maraudeur | 5–7 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après un Familier. Tours 1 et 4 : gagne 1 en Défense. *Un jaguar lui a prêté son regard pour une seule saison qui ne finit pas.* |
+| VP2 | Sak | Base | Humain | Prêtre | 3–5 / 2 / 2 / 13 | Tours 2 et 5 : gagne 1 en Esprit. *Il rend chaque nom offert au cénote à la famille qui l’a perdu.* |
+| VP3 | Ixïm | Base | Sylvain | Mage | 3–5 / 1 / 3 / 12 | Tours 3 et 6 : gagne 2 en Défense. *Il parle à la forêt par les graines qu’il sème au bord des portes.* |
+| VP4 | Kaan | Booster | Jaguar + Serpentin | Combattant | 4–7 / 3 / 0 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible. *Les racines du kapok se replient à son passage comme devant un ancien.* |
+| VP5 | Chaak | Booster | Serpentin + Esprit | Prêtre | 3–4 / 2 / 3 / 12 | Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible. *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
+| VP6 | Ek | Booster | Serpentin | Mage + Prêtre | 4–6 / 2 / 1 / 13 | Tours 3 et 6 : gagne 2 en Esprit. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
 
 ### 2.4 Catalogue : 30 cartes de base et 12 cartes de booster
 
-**Syntaxe.** L’effet vise le porteur ou l’adversaire du duel selon le texte ; « votre personnage » = votre combattant. Un « allié hors combat » est choisi à l’engagement, vivant et redressé ou incliné. « Attacher » sans autre cible désigne votre combattant ; « persistant » est permanent jusqu’à remplacement, retrait ou mort. « Après les coups » = à la clôture du combat avant les morts. Les modificateurs temporaires s’additionnent ; « première » se consomme au premier événement correspondant, non pour les suivants. Restriction non précisée pour une Action ou un Objet = toutes les classes de la faction (ou toutes pour une neutre). Puissance magique indiquée avant réduction.
+**Syntaxe.** « Votre personnage » désigne votre combattant. Un allié hors combat est choisi à l’engagement, vivant et redressé ou incliné. « Après les coups » désigne la clôture du combat avant le contrôle des morts. Les modificateurs temporaires s’additionnent. La puissance magique est indiquée avant réduction. La colonne « Réservé à » indique les restrictions explicites en plus des règles du type de carte. Le préfixe d’un ID indique sa série d’origine, pas la faction d’une carte convertie en neutre.
 
-| ID | Neutres de base (6) | Type | Effet |
-| --- | --- | --- | --- |
-| N01 | Heurt | Action | Attaque +2. |
-| N02 | Parade | Action | Défense +2. |
-| N03 | Sang-froid | Action | Esprit +2. |
-| N04 | Baume gris | Objet consommable | Après les coups, votre personnage se soigne de 3 PV. |
-| N05 | Dénouer | Action | Choisissez un Objet ou Familier visible attaché au combattant adverse lors de l’engagement ; défaussez-le s’il est encore attaché. |
-| N06 | Contrepas | Action | En défense : Défense +1 et Attaque +1. À l’initiative : Attaque +1. |
+Les cartes conservent leurs IDs et leurs effets. Les trois starters restent valides ; un ancien deck personnalisé doit être ajusté si aucun de ses héros ne remplit la nouvelle restriction d’une carte.
 
-| ID | Ophir | Accès · type | Effet |
-| --- | --- | --- | --- |
-| B01 | Sceau vif | Base · Sortilège | Inflige 5 dégâts magiques à l’adversaire du duel. |
-| B02 | Folio brisé | Base · Sortilège | Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement. |
-| B03 | Encre froide | Base · Sortilège | Inflige 3 dégâts magiques à l’adversaire du duel puis lui donne Attaque −1. |
-| B04 | Aegide | Base · Sortilège | Votre personnage gagne Défense +2. |
-| B05 | Clair-signe | Base · Sortilège | Votre personnage gagne Esprit +2. |
-| B06 | Monocle | Base · Objet Bijou | Persistant, immédiat : Esprit +1. |
-| B07 | Pluie d’encre | Base · Sortilège Zone · Unique | Inflige 3 dégâts magiques à chaque adversaire vivant, y compris hors combat. |
-| B08 | Compas d’or | Base · Action | Si le personnage adverse a Esprit 2 ou plus à la résolution, Attaque +3 ; sinon Attaque +1. |
-| B09 | Glyphe pâle | Booster courant · Sortilège | Esprit adverse −1 ; votre personnage gagne Esprit +1. |
-| B10 | Biffure | Booster courant · Action | L’Attaque adverse baisse de 2 si le combattant adverse porte un Objet ou un Familier à la résolution ; sinon de 1. |
-| B11 | Page d’aube | Booster rare · Sortilège · Unique | Si vous êtes à l’initiative, 5 dégâts magiques à l’adversaire du duel ; sinon 3 et Défense +1 pour votre personnage. |
-| B12 | Lentille d’Ophir | Booster rare · Objet Bijou · Unique | Persistant après les coups : Défense +1 et, si son porteur est en défense, Esprit +1. |
+| ID | Neutres de base (6) | Type | Réservé à | Effet |
+| --- | --- | --- | --- | --- |
+| N01 | Heurt | Action | — | Votre personnage gagne 2 en Attaque. |
+| N02 | Parade | Action | — | Votre personnage gagne 2 en Défense. |
+| N03 | Sang-froid | Action | — | Votre personnage gagne 2 en Esprit. |
+| N04 | Baume gris | Objet consommable | — | Après les coups, votre personnage se soigne de 3 PV. |
+| N05 | Dénouer | Action | — | À l’engagement, choisissez un Objet ou un Familier attaché à l’adversaire du duel. Défaussez-le s’il est toujours attaché à la résolution. |
+| N06 | Contrepas | Action | Humain | Votre personnage gagne 1 en Attaque. En défense, il gagne aussi 1 en Défense. |
 
-| ID | Skald | Accès · type | Effet |
-| --- | --- | --- | --- |
-| R01 | Hache de scorie | Base · Objet Arme | Persistant après les coups : Attaque +2. |
-| R02 | Broigne | Base · Objet Armure · Combattant | Persistant après les coups : Défense +1. À sa pose, immédiatement : Esprit +1 ce combat (indépendant de l’armure). |
-| R03 | Marteau noir | Base · Objet Arme · Combattant | Persistant après les coups : Attaque +1, Défense +1. |
-| R04 | Furie | Base · Action | À l’initiative : Attaque +3, Défense −1. En défense : Attaque +1. |
-| R05 | Retour du fer | Base · Action | En défense : Attaque +2 et Défense +1. À l’initiative : Défense +1. |
-| R06 | Plume de corbeau | Base · Objet Bijou | Persistant, immédiat : Esprit +1. |
-| R07 | Entaille | Base · Action | Attaque +1 ; après les coups, si votre frappe a infligé au moins 3 dégâts physiques, infligez 1 dégât direct à l’adversaire du duel. |
-| R08 | Nœud de guerre | Base · Action | Défense +2 si votre personnage ne porte pas d’Armure à la résolution, sinon Esprit +2. |
-| R09 | Crochet de forge | Booster courant · Objet Arme | Persistant après les coups : Attaque +1 ; pendant les combats où le porteur est à l’initiative, Défense +1. |
-| R10 | Chant de braise | Booster courant · Action | Esprit +2 ; Défense −1 ce combat si votre personnage est à l’initiative. |
-| R11 | Pas du fjord | Booster rare · Action · Unique | Attaque +2 si votre personnage porte une Arme à la résolution, même non encore activée ; sinon Défense +2. Après les coups, se soigne de 1 PV. |
-| R12 | Heaume runique | Booster rare · Objet Armure · Unique | Persistant après les coups : Esprit +2, pas de Défense. |
+| ID | Série Ophir | Accès · type | Réservé à | Effet |
+| --- | --- | --- | --- | --- |
+| B01 | Sceau vif | Base · Sortilège | — | Inflige 5 dégâts magiques à l’adversaire du duel. |
+| B02 | Folio brisé | Base · Sortilège | — | Inflige 6 dégâts magiques à l’adversaire du duel. Ne peut pas ouvrir un Enchaînement. |
+| B03 | Encre froide | Base · Sortilège | — | Inflige 3 dégâts magiques à l’adversaire du duel, puis réduit son Attaque de 1. |
+| B04 | Aegide | Base · Sortilège | — | Votre personnage gagne 2 en Défense. |
+| B05 | Clair-signe | Base · Sortilège | — | Votre personnage gagne 2 en Esprit. |
+| B06 | Monocle | Base · Objet Bijou | — | Le porteur gagne 1 en Esprit dès la pose et le conserve tant qu’il porte ce Bijou. |
+| B07 | Pluie d’encre | Base · Sortilège Zone · Unique | — | Inflige 3 dégâts magiques à chaque adversaire vivant, y compris hors combat. |
+| B08 | Compas d’or | Base · Action | — | Votre personnage gagne 3 en Attaque si l’adversaire du duel a au moins 2 en Esprit à la résolution. Sinon, il gagne 1 en Attaque. |
+| B09 | Glyphe pâle | Booster courant · Sortilège · Neutre | Mage | L’adversaire du duel perd 1 en Esprit et votre personnage gagne 1 en Esprit. |
+| B10 | Biffure | Booster courant · Action · Neutre | Maraudeur | L’adversaire du duel perd 2 en Attaque s’il porte un Objet ou un Familier à la résolution. Sinon, il perd 1 en Attaque. |
+| B11 | Page d’aube | Booster rare · Sortilège · Unique | Esprit + Mage | À l’initiative, inflige 5 dégâts magiques à l’adversaire du duel. En défense, inflige 3 dégâts magiques à la place et donne 1 en Défense à votre personnage. |
+| B12 | Lentille d’Ophir | Booster rare · Objet Bijou · Unique | Sylvain | Après les coups, ce Bijou s’active et donne 1 en Défense à son porteur tant qu’il le porte. En défense, il lui donne aussi 1 en Esprit. |
 
-| ID | Xibalba | Accès · type | Effet |
-| --- | --- | --- | --- |
-| V01 | Coati gardien | Base · Familier | Persistant après les coups : Défense +1. |
-| V02 | Hibou du seuil | Base · Familier | Persistant après les coups : Esprit +1. |
-| V03 | Eau du cénote | Base · Théurgie | Après les coups, soigne de 3 PV votre personnage ou un allié hors combat, désigné à l’engagement. |
-| V04 | Voix d’obsidienne | Base · Théurgie | Inflige 3 dégâts magiques à l’adversaire du duel. |
-| V05 | Sève sacrée | Base · Sortilège | Inflige 4 dégâts magiques à l’adversaire du duel puis ce dernier perd 1 Défense. |
-| V06 | Peau de kapok | Base · Sortilège | Défense +2 ; après les coups, votre personnage se soigne de 1 PV. |
-| V07 | Lianes | Base · Action | Attaque +1 ; inflige 1 dégât direct à un adversaire hors combat, choisi à l’engagement. Sans adversaire hors combat vivant, ce second effet est ignoré ; la carte reste jouable. |
-| V08 | Vœu de jade | Base · Action | Défense +1 ; après les coups, votre personnage se soigne de 2 PV s’il porte toujours un Familier. |
-| V09 | Souffle du dieu | Booster courant · Théurgie | L’adversaire du duel gagne Attaque −1 ; votre personnage Esprit +1. |
-| V10 | Lichen parlant | Booster courant · Sortilège | Inflige 3 dégâts magiques à l’adversaire du duel ; s’il est le seul adversaire vivant, inflige 4 à la place. |
-| V11 | Serpent-plume | Booster rare · Familier · Unique | Persistant après les coups : au début des combats suivants où le porteur est en défense, il gagne Défense +1 et se soigne de 1 PV. |
-| V12 | Veille du jaguar | Booster rare · Action · Unique | Attaque +1 à l’initiative ou Défense +1 en défense ; après les coups, soigne de 2 PV un allié hors combat choisi à l’engagement. L’effet de soin est ignoré s’il n’y en a pas ; la carte reste jouable. |
+| ID | Série Skald | Accès · type | Réservé à | Effet |
+| --- | --- | --- | --- | --- |
+| R01 | Hache de scorie | Base · Objet Arme | — | Après les coups, cette Arme s’active et donne 2 en Attaque à son porteur tant qu’il la porte. |
+| R02 | Broigne | Base · Objet Armure | Combattant | À la pose, votre personnage gagne 1 en Esprit pour ce combat, même si l’Armure est retirée. Après les coups, cette Armure s’active et donne 1 en Défense à son porteur tant qu’il la porte. |
+| R03 | Marteau noir | Base · Objet Arme | Combattant | Après les coups, cette Arme s’active et donne 1 en Attaque et 1 en Défense à son porteur tant qu’il la porte. |
+| R04 | Furie | Base · Action | — | À l’initiative, votre personnage gagne 3 en Attaque et perd 1 en Défense. En défense, il gagne 1 en Attaque. |
+| R05 | Retour du fer | Base · Action | — | Votre personnage gagne 1 en Défense. En défense, il gagne aussi 2 en Attaque. |
+| R06 | Plume de corbeau | Base · Objet Bijou | — | Le porteur gagne 1 en Esprit dès la pose et le conserve tant qu’il porte ce Bijou. |
+| R07 | Entaille | Base · Action | — | Votre personnage gagne 1 en Attaque. Après les coups, il inflige 1 dégât direct à l’adversaire du duel si sa frappe lui a infligé au moins 3 dégâts physiques. |
+| R08 | Nœud de guerre | Base · Action | — | Votre personnage gagne 2 en Esprit s’il porte une Armure à la résolution. Sinon, il gagne 2 en Défense. |
+| R09 | Crochet de forge | Booster courant · Objet Arme · Neutre | Combattant | Après les coups, cette Arme s’active et donne 1 en Attaque à son porteur tant qu’il la porte. Lorsqu’il a l’initiative, elle lui donne aussi 1 en Défense. |
+| R10 | Chant de braise | Booster courant · Action · Neutre | Humain | Votre personnage gagne 2 en Esprit. À l’initiative, il perd aussi 1 en Défense. |
+| R11 | Pas du fjord | Booster rare · Action · Unique | Nordique | Votre personnage gagne 2 en Attaque s’il porte une Arme à la résolution, même si elle n’est pas encore active. Sinon, il gagne 2 en Défense. Après les coups, il se soigne de 1 PV. |
+| R12 | Heaume runique | Booster rare · Objet Armure · Unique · Neutre | Combattant | Après les coups, cette Armure s’active et donne 2 en Esprit à son porteur tant qu’il la porte. |
+
+| ID | Série Xibalba | Accès · type | Réservé à | Effet |
+| --- | --- | --- | --- | --- |
+| V01 | Coati gardien | Base · Familier | — | Après les coups, ce Familier s’active et donne 1 en Défense à son porteur tant qu’il lui est attaché. |
+| V02 | Hibou du seuil | Base · Familier | — | Après les coups, ce Familier s’active et donne 1 en Esprit à son porteur tant qu’il lui est attaché. |
+| V03 | Eau du cénote | Base · Théurgie | — | À l’engagement, choisissez votre personnage ou un allié vivant hors du duel. Après les coups, rendez 3 PV au personnage choisi. |
+| V04 | Voix d’obsidienne | Base · Théurgie | — | Inflige 3 dégâts magiques à l’adversaire du duel. |
+| V05 | Sève sacrée | Base · Sortilège | — | Inflige 4 dégâts magiques à l’adversaire du duel, puis réduit sa Défense de 1. |
+| V06 | Peau de kapok | Base · Sortilège | — | Votre personnage gagne 2 en Défense. Après les coups, il se soigne de 1 PV. |
+| V07 | Lianes | Base · Action | — | Votre personnage gagne 1 en Attaque. Infligez aussi 1 dégât direct à un adversaire vivant hors du duel, choisi à l’engagement. S’il n’y en a pas, appliquez seulement le bonus d’Attaque. |
+| V08 | Vœu de jade | Base · Action | — | Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 2 PV s’il porte toujours un Familier. |
+| V09 | Souffle du dieu | Booster courant · Théurgie · Neutre | Prêtre | L’adversaire du duel perd 1 en Attaque et votre personnage gagne 1 en Esprit. |
+| V10 | Lichen parlant | Booster courant · Sortilège · Neutre | Sylvain + Mage | Inflige 3 dégâts magiques à l’adversaire du duel. S’il est le seul adversaire vivant à la résolution, inflige 4 dégâts magiques à la place. |
+| V11 | Serpent-plume | Booster rare · Familier · Unique | Jaguar | Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV. |
+| V12 | Veille du jaguar | Booster rare · Action · Unique | Jaguar | À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus. |
 
 **Starters FACTION** : chacun utilise les trois personnages BP1–BP3, RP1–RP3 ou VP1–VP3 de sa faction et **2 exemplaires par ID** ci-dessous (10 IDs × 2 = 20). Tous possèdent aussi les cartes de base absentes de ces listes et peuvent les échanger dans leurs propres decks.
 
@@ -232,7 +245,7 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Ce que ce taux implique :** en moyenne 200 ouvertures pour le premier personnage ; à 200 ouvertures, environ 63,3 % de chances d’en avoir au moins un, et médiane de 139 ouvertures. Si l’absence de doublons de personnages avant complétion est retenue, moyenne de 1 800 ouvertures pour les neuf. La cadence est indépendante du taux.
 
-**Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, donne 5 pièces ; un booster coûte 20 pièces. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
+**Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées ; un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
 
 ### 2.6 Jeu en ligne : privé, « Combat », classement
 
@@ -240,7 +253,7 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 - **Partie privée.** Créer un salon et copier un code ; un ami rejoint avec le code, chacun choisit et valide son deck. Démarrage à deux prêts ; un code pointe vers un seul salon actif et expire s’il n’est pas utilisé. La partie utilise exactement les mêmes règles de combat que la file.
 - **Bouton « Combat ».** Entrer en file avec un deck valide, avec annulation tant que non apparié. Deux joueurs distincts compatibles suffisent : appariement du plus ancien avec le prochain disponible, sans MMR ni attente d’un troisième joueur. Le serveur crée un seul match et verrouille les deux listes pour ce match, pas le deck d’édition du joueur.
 - **Partie à distance.** Site FACTION sur Vercel ; état durable et événements de synchronisation sur Supabase. Le serveur fait autorité pour légalité, mélange, jets et résultat. Les clients n’obtiennent que leur propre main, leurs propres choix verrouillés, les informations publiques et le journal révélé. Un rafraîchissement restaure cet état ; les délais serveur continuent. Proposition : 45 s pour choisir la paire (première paire légale selon ordre de la ligne à défaut), 45 s pour engager (passe), 20 s pour défausser (garde la main), puis forfait après trois phases expirées consécutives pour un joueur ; choix validé remet son compteur à zéro. Un n° de tour et de phase empêchent une commande rejouée ou tardive de changer le résultat. Aucun combat ne vit uniquement dans un processus web en mémoire.
-- **Leaderboard.** Toutes les victoires comptent, y compris les parties privées et les forfaits après démarrage. Tri par victoires ; ex æquo partagent le rang. Nuls et défaites ne donnent aucune victoire. Un résultat final ne peut incrémenter le total qu’une fois.
+- **Classement.** Toutes les victoires comptent : en « Combat », en partie privée ou par forfait après démarrage. Tri par victoires ; ex æquo partagent le rang. Un nul ou une défaite ne rapporte aucune victoire. Un résultat final ne peut incrémenter le total qu’une fois.
 - **À faire après validation du document.** Implémentation du moteur indépendant puis jeux de test, persistance et authentification, lobby/queue/classement, enfin mise en ligne. Projet Supabase à créer quand l’utilisateur se sera connecté dans Chrome sur la VM ; aucun projet, déploiement ou compte n’a été créé pendant cette étude.
 
 ### 2.7 Brief des artworks IA

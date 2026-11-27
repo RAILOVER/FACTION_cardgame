@@ -18,7 +18,7 @@ export type State = {
 type Command = { kind: "pair"; own: number; enemy: number } | { kind: "play"; picks: Pick[] } |
   { kind: "discard"; indices: number[] } | { kind: "resign" };
 type Random = (max: number) => number;
-type Stats = { amin: number; amax: number; def: number; spi: number; skips: boolean; dealt: number; spell: boolean; heal: boolean };
+type Stats = { amin: number; amax: number; def: number; spi: number; dealt: number; spell: boolean; heal: boolean };
 const other = (i: Side): Side => i === 0 ? 1 : 0;
 const sides: Side[] = [0, 1];
 const slots: Slot[] = ["Arme", "Armure", "Bijou", "Familier"];
@@ -66,9 +66,9 @@ const ids = (s: State, side: Side, outside: boolean) => s.players[side].line.fla
 function chain(heroId: string, a: string, b: string) {
   const first = cards[a], next = cards[b];
   if (first.zone || next.zone) return false;
-  const cl = heroes[heroId].class;
-  if (cl === "Mage") return a !== "B02" && first.type === "Sortilège" && next.type === "Sortilège";
-  if (cl === "Prêtre") return first.type === "Théurgie" && next.type === "Théurgie";
+  const { classes } = heroes[heroId];
+  if (classes.includes("Mage") && a !== "B02" && first.type === "Sortilège" && next.type === "Sortilège") return true;
+  if (classes.includes("Prêtre") && first.type === "Théurgie" && next.type === "Théurgie") return true;
   return next.type === "Action" &&
     ((["RP1", "RP4"].includes(heroId) && first.slot === "Arme") ||
      (["RP2", "RP5"].includes(heroId) && first.slot === "Armure") ||
@@ -189,7 +189,7 @@ function resolve(s: State, rng: Random) {
     return current;
   };
   let stage = step("Début du duel");
-  const stats: Stats[] = h.map(x => ({ amin: x.amin, amax: x.amax, def: x.def, spi: x.spi, skips: false, dealt: 0, spell: false, heal: false }));
+  const stats: Stats[] = h.map(x => ({ amin: x.amin, amax: x.amax, def: x.def, spi: x.spi, dealt: 0, spell: false, heal: false }));
   const later: (() => void)[][] = [[], []];
   const active = (i: Side) => i === s.active;
   const inTurns = (a: number, b: number) => s.turn === a || s.turn === b;
@@ -218,10 +218,10 @@ function resolve(s: State, rng: Random) {
       case "BP5": if (!active(i)) x.spi++; if (inTurns(3, 6)) x.def++; break;
       case "RP1": if (inTurns(1, 4)) attack(i, 1); break;
       case "RP2": if (inTurns(2, 5)) x.def++; break;
-      case "RP3": if (h[j].class === "Mage") attack(i, 1); if (inTurns(3, 6)) x.spi++; break;
+      case "RP3": if (h[j].classes.includes("Mage")) attack(i, 1); if (inTurns(3, 6)) x.spi++; break;
       case "RP4": if (inTurns(3, 6)) x.def += 2; break;
       case "RP5": if (inTurns(1, 4)) attack(i, 2); break;
-      case "RP6": if (h[j].class === "Prêtre") attack(i, 1); if (inTurns(2, 5)) x.def++; break;
+      case "RP6": if (h[j].classes.includes("Prêtre")) attack(i, 1); if (inTurns(2, 5)) x.def++; break;
       case "VP1": if (inTurns(1, 4)) x.def++; break;
       case "VP2": if (inTurns(2, 5)) x.spi++; break;
       case "VP3": if (inTurns(3, 6)) x.def += 2; break;
@@ -247,16 +247,15 @@ function resolve(s: State, rng: Random) {
     }
     return { ...x, amin: Math.max(0, x.amin), amax: Math.max(0, x.amax), def: Math.max(0, x.def), spi: Math.max(0, x.spi) };
   }
-  function magic(i: Side, amount: number, target?: Fighter) {
+  function magic(i: Side, amount: number, target?: Fighter, spell = true) {
     const j = other(i);
     const first = !stats[i].spell;
-    stats[i].spell = true;
-    if (h[i].class === "Mage") stats[i].skips = true;
+    if (spell) stats[i].spell = true;
     for (const defender of target ? [target] : s.players[j].line.filter(q => !q.dead)) {
       const fighting = defender === f[j];
       const spirit = fighting ? values(j).spi : heroes[defender.id].spi +
         Object.values(defender.attached).filter(o => o.active).reduce((a, o) => a + (o.id === "R12" ? 2 : ["B06", "R06", "V02"].includes(o.id) ? 1 : 0), 0);
-      hurt(i, defender, amount + (fighting && first && f[i].id === "BP4" && inTurns(2, 5) ? 1 : 0) - spirit);
+      hurt(i, defender, amount + (spell && fighting && first && f[i].id === "BP4" && inTurns(2, 5) ? 1 : 0) - spirit);
     }
   }
   const revealed = s.committed.map((p, i) => p!.map(q => ({ id: s.players[i].hand[q.index], target: q.target })));
@@ -306,7 +305,7 @@ function resolve(s: State, rng: Random) {
         x.heal = true;
         later[i].push(() => heal(i, s.players[i].line[target!], bonus ? 4 : 3)); break;
       }
-      case "V04": magic(i, 3, foe); break;
+      case "V04": magic(i, 3, foe, false); break;
       case "V05": magic(i, 4, foe); y.def--; break;
       case "V07": attack(i, 1); if (target !== undefined) hurt(i, s.players[j].line[target], 1); break;
       case "V08": x.def++; later[i].push(() => { if (me.attached.Familier) heal(i, me, 2); }); break;
@@ -317,8 +316,8 @@ function resolve(s: State, rng: Random) {
   }
   for (const i of order) {
     const x = values(i), j = other(i);
-    stage = step(`${h[i].name} · ${x.skips ? "Pas de frappe" : "Frappe"}`, i);
-    if (!x.skips) {
+    stage = step(`${h[i].name} · ${x.spell ? "Pas de frappe" : "Frappe"}`, i);
+    if (!x.spell) {
       stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def);
       if (f[i].id === "VP4" && inTurns(2, 5) && stats[i].dealt) hurt(i, f[j], 1);
     }

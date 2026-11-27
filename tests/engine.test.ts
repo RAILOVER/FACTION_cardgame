@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseCollection, cards, drawBooster, heroes, starterDecks, validDeck } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
@@ -30,6 +30,46 @@ test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra 
     seen[id] = 1;
   }
   assert.ok(seen[drawBooster(seen, n => n === 10000 ? 9950 : 0)]);
+});
+
+test("les restrictions d’une carte neutre s’appliquent au même héros, en deck et en duel", () => {
+  assert.ok(starterDecks.every(d => d.heroes.some(id => canUse(heroes[id], cards.R10))));
+  assert.ok(Object.values(cards).every(card => Object.values(heroes).some(hero => canUse(hero, card))));
+  assert.equal(canUse(heroes.BP2, cards.V10), false);
+  assert.equal(canUse(heroes.BP3, cards.V10), true);
+  assert.equal(canUse(heroes.VP3, cards.V10), true);
+  assert.equal(canUse(heroes.RP3, cards.V10), false);
+  assert.equal(canUse({ ...heroes.VP3, classes: ["Prêtre"] }, cards.V10), false);
+  assert.equal(canUse(heroes.RP3, cards.B09), true);
+  assert.equal(canUse(heroes.RP3, cards.B01), false);
+
+  const withLichen = (index: number) => ({
+    ...starterDecks[index], cards: ["V10", ...starterDecks[index].cards.slice(1)],
+  });
+  const owned = { ...baseCollection, V10: 1 };
+  assert.equal(validDeck(withLichen(0), owned), true);
+  assert.equal(validDeck(withLichen(1), owned), false);
+  assert.equal(validDeck(withLichen(2), owned), true);
+
+  const s = start([withLichen(0), starterDecks[1]], 0, min);
+  s.players[0].hand = ["V10"];
+  const miren = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+  assert.deepEqual(options(miren, 0), []);
+  assert.throws(() => perform(miren, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min));
+  const oris = perform(s, 0, { kind: "pair", own: 2, enemy: 0 }, 1, min);
+  assert.deepEqual(options(oris, 0), [{ index: 0 }]);
+});
+
+test("un Mage–Prêtre peut enchaîner les deux familles et conserve sa frappe après une Théurgie", () => {
+  const s = start([starterDecks[2], starterDecks[1]], 0, min);
+  s.players[0].line[2].id = "VP6";
+  s.players[0].hand = ["V04", "V09", "V05", "V06"];
+  const p = perform(s, 0, { kind: "pair", own: 2, enemy: 0 }, 1, min);
+  assert.deepEqual(options(p, 0, { index: 0 }), [{ index: 1 }]);
+  assert.deepEqual(options(p, 0, { index: 2 }), [{ index: 3 }]);
+  const half = perform(p, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(half, 1, { kind: "play", picks: [] }, 3, min);
+  assert.ok(playerView(end, 0).duel?.steps.some(step => step.label === "Ek · Frappe"));
 });
 
 test("la résolution en N applique la protection après le premier sort et le Mage ne frappe pas", () => {
