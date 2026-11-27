@@ -5,9 +5,14 @@ const alternate = (name: string, index: number, ids: string[]): Deck => ({
   name, heroes: starterDecks[index].heroes, cards: ids.flatMap(id => Array.from({ length: Math.min(2, deckLimit(id)) }, () => id)),
 });
 const variants = [
-  { ...alternate("Ophir · Garde de l’archive", 0, ["B01", "B11", "B16", "B17", "B18", "B20", "B12", "N04", "N05", "N01", "B15"]), heroes: ["BP4", "BP5", "BP6"] },
-  { ...alternate("Skald · Raideurs du fjord", 1, ["R04", "R05", "R09", "R14", "R17", "R20", "R21", "N11", "N14", "N16", "R22"]), heroes: ["RP4", "RP5", "RP6"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, ["V11", "V12", "V13", "V15", "V16", "V17", "V19", "V20", "V21", "N05", "N15"]), heroes: ["VP4", "VP5", "VP6"] },
+  { ...alternate("Ophir · Garde de l’archive", 0, ["B01", "B11", "B16", "B17", "B18", "B03", "B12", "N04", "N05", "B08", "B15"]), heroes: ["BP4", "BP5", "BP6"] },
+  { ...alternate("Skald · Raideurs du fjord", 1, ["R04", "R02", "R09", "R05", "R19", "R20", "R21", "N11", "N14", "N16", "R22"]), heroes: ["RP4", "RP5", "RP6"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, ["V11", "V12", "V13", "V15", "V16", "V17", "V19", "V20", "V21", "N05", "V04"]), heroes: ["VP4", "VP5", "VP6"] },
+];
+const mixed = [
+  { ...alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B15", "B18", "B20", "N04", "N09"]), heroes: ["BP7", "BP8", "BP2"] },
+  { ...alternate("Skald · Équipage de Runa", 1, ["R01", "R02", "R06", "R13", "R15", "N03", "N04", "N05", "N07", "N08"]), heroes: ["RP1", "RP5", "RP3"] },
+  { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "N01", "N04", "N05"]), heroes: ["VP4", "VP5", "VP3"] },
 ];
 const collection = Object.fromEntries(Object.keys({ ...heroes, ...cards }).map(id => [id, deckLimit(id)]));
 const sides = [0, 1] as const;
@@ -127,12 +132,13 @@ const starterGames = numberOption("starter-games", games);
 const requestedPolicy = process.argv.find(a => a.startsWith("--policy="))?.split("=")[1];
 const policyArg = requestedPolicy === "tempo" || requestedPolicy === "endurance" ? requestedPolicy : undefined;
 if (requestedPolicy && !policyArg) throw Error("--policy=tempo ou --policy=endurance");
-const decks = process.argv.includes("--starters-only") ? starterDecks : [...starterDecks, ...variants];
+const decks = process.argv.includes("--starters-only") ? starterDecks :
+  [...starterDecks, ...variants, ...(process.argv.includes("--mixed") ? mixed : [])];
 for (const deck of decks) {
   const name = deck.name;
   if (!validDeck(deck, collection)) throw Error(`Deck de simulation invalide : ${name}`);
 }
-const totals = decks.map(() => ({ score: 0, games: 0, starters: 0, starterGames: 0 }));
+const totals = decks.map(() => ({ score: 0, games: 0, starters: 0, starterGames: 0, core: 0, coreGames: 0 }));
 const pairs = new Map<string, number>();
 const reasons = new Map<string, number>();
 let turns = 0, count = 0;
@@ -158,6 +164,10 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
   for (const [i, wins] of [[a, won], [b, lost]]) {
     totals[i].score += wins + drawn / 2;
     totals[i].games += n;
+    if ((i === a ? b : a) < starterDecks.length + variants.length) {
+      totals[i].core += wins + drawn / 2;
+      totals[i].coreGames += n;
+    }
     if (b < starterDecks.length) {
       totals[i].starters += wins + drawn / 2;
       totals[i].starterGames += n;
@@ -167,7 +177,8 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
 }
 for (const [i, deck] of decks.entries()) {
   const t = totals[i];
-  console.log(`${deck.name} : ${percent(t.score, t.games)} (${t.games})${t.starterGames ? ` · contre starters : ${percent(t.starters, t.starterGames)} (${t.starterGames})` : ""}`);
+  const core = t.coreGames < t.games ? ` · contre listes de référence : ${percent(t.core, t.coreGames)} (${t.coreGames})` : "";
+  console.log(`${deck.name} : ${percent(t.score, t.games)} (${t.games})${t.starterGames ? ` · contre starters : ${percent(t.starters, t.starterGames)} (${t.starterGames})` : ""}${core}`);
 }
 for (const faction of ["B", "R", "V"]) {
   const team = totals.filter((_, i) => heroes[decks[i].heroes[0]].faction === faction);

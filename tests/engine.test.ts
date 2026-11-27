@@ -7,7 +7,7 @@ const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
-  assert.equal(Object.keys(heroes).length, 18);
+  assert.equal(Object.keys(heroes).length, 20);
   assert.equal(Object.keys(cards).length, 82);
   assert.equal(Object.keys(baseCollection).length, 67);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
@@ -35,11 +35,14 @@ test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra 
     assert.equal((heroes[id] ?? cards[id]).rarity, rarity);
   }
   const seen = { ...baseCollection };
-  for (let i = 0; i < 9; i++) {
+  const unlocks = new Set<string>();
+  for (let i = 0; i < 11; i++) {
     const id = drawBooster(seen, n => n === 10000 ? 9950 : 0);
     assert.equal(seen[id], undefined);
     seen[id] = 1;
+    unlocks.add(id);
   }
+  assert.deepEqual(unlocks, new Set(Object.keys(heroes).filter(id => heroes[id].rarity === "ultra")));
   assert.ok(seen[drawBooster(seen, n => n === 10000 ? 9950 : 0)]);
 });
 
@@ -196,4 +199,26 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   const expired = advanceExpired(state(), 110_000, min);
   assert.equal(expired.winner, 1);
   assert.match(expired.reason!, /Forfait/);
+});
+
+test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu’ils sont vivants", () => {
+  const brothers = { ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] };
+  assert.equal(validDeck(brothers, baseCollection), false);
+  assert.equal(validDeck(brothers, { ...baseCollection, BP7: 1, BP8: 1 }), true);
+  const duel = (own: number, picks: { index: number }[], supported: boolean) => {
+    const s = start([brothers, starterDecks[1]], 0, min);
+    s.players[0].line[1 - own].dead = !supported;
+    s.players[0].line[1 - own].tilted = true;
+    s.players[0].hand = ["B01", "B03"];
+    s.players[0].deck = ["B08"];
+    const pair = perform(s, 0, { kind: "pair", own, enemy: 0 }, 1, min);
+    return perform(perform(pair, 0, { kind: "play", picks }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const spells = [{ index: 0 }, { index: 1 }];
+  const supported = duel(0, spells, true);
+  assert.deepEqual(playerView(supported, 0).hand, ["B08"]);
+  assert.ok(!JSON.stringify(playerView(supported, 1)).includes("B08"));
+  assert.deepEqual(duel(0, spells, false).players[0].hand, []);
+  assert.deepEqual(duel(0, [{ index: 0 }], true).players[0].hand, ["B03"]);
+  assert.equal(duel(1, [], false).players[1].line[0].hp - duel(1, [], true).players[1].line[0].hp, 1);
 });

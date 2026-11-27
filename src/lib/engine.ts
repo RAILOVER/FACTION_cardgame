@@ -196,6 +196,8 @@ function resolve(s: State, rng: Random) {
   const draws = [0, 0];
   const active = (i: Side) => i === s.active;
   const inOrder = (i: Side) => h[i].orderTurns.includes(s.turn);
+  const livingBrother = (i: Side, id: string) => s.players[i].line.some(q => q.id === id && !q.dead);
+  const chudusSupported = sides.map(i => f[i].id === "BP7" && livingBrother(i, "BP8"));
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
   function hurt(i: Side, target: Fighter, power: number) {
     const dmg = Math.max(0, power);
@@ -219,6 +221,8 @@ function resolve(s: State, rng: Random) {
       case "BP2": if (inOrder(i)) attack(i, 2); break;
       case "BP3": if (!active(i)) x.def++; if (inOrder(i)) attack(i, 1); break;
       case "BP5": if (!active(i)) x.spi++; if (inOrder(i)) x.def++; break;
+      case "BP7": if (inOrder(i)) x.spi++; break;
+      case "BP8": if (inOrder(i)) attack(i, livingBrother(i, "BP7") ? 2 : 1); break;
       case "RP1": if (inOrder(i)) attack(i, 1); break;
       case "RP2": if (inOrder(i)) x.def++; break;
       case "RP3": if (h[j].classes.includes("Mage")) attack(i, 1); if (inOrder(i)) x.spi++; break;
@@ -364,6 +368,7 @@ function resolve(s: State, rng: Random) {
   for (const i of order) {
     if (f[i].id === "BP6" && inOrder(i) && !stats[i].spell) heal(i, f[i], 2);
     for (const effect of later[i]) effect();
+    if (chudusSupported[i] && revealed[i].length === 2 && revealed[i].every(({ id }) => cards[id].type === "Sortilège")) draws[i]++;
     const p = s.players[i], picked = new Set(s.committed[i]!.map(q => q.index));
     p.hand = p.hand.filter((_, n) => !picked.has(n));
     for (let n = 0; n < draws[i] && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);

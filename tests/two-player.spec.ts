@@ -79,7 +79,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Classement", exact: true }).click();
   await expect(first.getByRole("row").filter({ hasText: `A${tag}` })).toContainText("1");
   await first.getByRole("button", { name: "Boosters", exact: true }).click();
-  await expect(first.getByText("1 booster(s) gratuit(s) · 5 pièces")).toBeVisible();
+  await expect(first.getByText("1 booster(s) gratuit(s) · 5 épées")).toBeVisible();
   await first.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
   await expect(first.getByRole("heading", { name: "Carte obtenue" })).toBeVisible();
   await expect(first.locator(".draw .card-flip .card")).toHaveCount(1);
@@ -87,7 +87,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await first.locator(".draw .card-flip").evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
     await first.screenshot({ path: `${evidence}-booster.png`, fullPage: true });
   }
-  await expect(first.getByText("0 booster(s) gratuit(s) · 5 pièces")).toBeVisible();
+  await expect(first.getByText("0 booster(s) gratuit(s) · 5 épées")).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   for (let i = 0; i < 3; i++) {
     await first.getByRole("button", { name: "Combat", exact: true }).click();
@@ -96,10 +96,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await finish();
   }
   await first.getByRole("button", { name: "Boosters", exact: true }).click();
-  await expect(first.getByText("0 booster(s) gratuit(s) · 20 pièces")).toBeVisible();
-  await first.getByRole("button", { name: "Acheter et ouvrir · 20 pièces" }).click();
-  await expect(first.getByText("0 booster(s) gratuit(s) · 0 pièces")).toBeVisible();
+  await expect(first.getByText("0 booster(s) gratuit(s) · 20 épées")).toBeVisible();
+  await first.getByRole("button", { name: "Acheter et ouvrir · 20 épées" }).click();
+  await expect(first.getByText("0 booster(s) gratuit(s) · 0 épées")).toBeVisible();
   await second.getByRole("button", { name: "Boosters", exact: true }).click();
-  await expect(second.getByText("1 booster(s) gratuit(s) · 0 pièces")).toBeVisible();
+  await expect(second.getByText("1 booster(s) gratuit(s) · 0 épées")).toBeVisible();
   await Promise.all([a.close(),b.close()]);
 });

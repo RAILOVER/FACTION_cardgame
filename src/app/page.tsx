@@ -233,7 +233,7 @@ export default function Home() {
   }
   return <main>
     <header className="masthead"><div><small>✦ JEU DE CARTES EN LIGNE ✦</small><h1>FACTION</h1><p>Choisissez vos champions. Imposez le duel.</p></div>
-      {profile && <div className="identity"><b>{profile.pseudo}</b><span>◈ {profile.coins} pièces · {profile.wins} victoire(s)</span><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>}</header>
+      {profile && <div className="identity"><b>{profile.pseudo}</b><span>◈ {profile.coins} épées · {profile.wins} victoire(s)</span><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>}</header>
     {error && <p role="alert" className="error">{error}</p>}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <>
       <Auth db={db} report={report} />
@@ -260,9 +260,9 @@ export default function Home() {
           <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div></section>}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
       {tab === "Boosters" && <section className="panel"><h2>Boosters</h2>
-        <p>{profile.boosters} booster(s) gratuit(s) · {profile.coins} pièces</p><p>Première partie terminée du jour : 1 booster. Une victoire : 5 pièces. Un booster : 1 carte, dont 0,5 % de chance de tirer un personnage ultra rare.</p>
+        <p>{profile.boosters} booster(s) gratuit(s) · {profile.coins} épées</p><p>Première partie terminée du jour : 1 booster. Une victoire : 5 épées. Un booster : 1 carte, dont 0,5 % de chance de tirer un personnage ultra rare.</p>
         <div className="toolbar"><button className="primary" disabled={busy || profile.boosters < 1} onClick={() => booster(false)}>Ouvrir un booster gratuit</button>
-          <button disabled={busy || profile.coins < 20} onClick={() => booster(true)}>Acheter et ouvrir · 20 pièces</button></div>
+          <button disabled={busy || profile.coins < 20} onClick={() => booster(true)}>Acheter et ouvrir · 20 épées</button></div>
         <div className={`pack-display ${draw && heroes[draw.id]?.rarity === "ultra" ? "ultra-reveal" : ""}`} key={draw?.opening}>
           <div className={`booster-pack ${draw ? "opened" : ""}`} aria-hidden="true"><b>✦</b><strong>FACTION</strong><span>Le pacte des trois</span></div>
           {draw && <div className="draw"><h3>Carte obtenue</h3><CardFlip id={draw.id} count={profile.collection[draw.id]} /></div>}
@@ -270,7 +270,7 @@ export default function Home() {
       </section>}
       {tab === "Classement" && <section className="panel"><h2>Classement</h2><p>Toutes les victoires comptent, y compris en partie privée.</p>
         <table><thead><tr><th>Rang</th><th>Pseudo</th><th>Victoires</th></tr></thead><tbody>{leaders.map((l, i) => <tr key={i}><td>{leaders.findIndex(x => x.wins === l.wins) + 1}</td><td>{l.pseudo}</td><td>{l.wins}</td></tr>)}</tbody></table></section>}
-      {tab === "Profil" && <section className="panel"><h2>Profil</h2><p>{profile.pseudo} · {profile.coins} pièces · {profile.wins} victoire(s)</p><h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}</section>}
+      {tab === "Profil" && <section className="panel"><h2>Profil</h2><p>{profile.pseudo} · {profile.coins} épées · {profile.wins} victoire(s)</p><h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}</section>}
     </>}
   </main>;
 }

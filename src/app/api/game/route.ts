@@ -135,7 +135,7 @@ export async function POST(req: Request) {
           const result = checked(await db.rpc("faction_booster", { actor: id, operation: data.operation,
             expected: profile.collection_rev, card_id: drawBooster(profile.collection, randomInt), buy: data.buy }));
           if (!result) throw Error("Réponse de booster manquante.");
-          if (!result.retry) return result.error ? problem(result.error) : ok(result);
+          if (!result.retry) return result.error ? problem(result.error === "Il faut 20 pièces." ? "Il faut 20 épées." : result.error) : ok(result);
           profile = await getProfile(db, id);
         }
         return problem("Ouverture simultanée. Réessayez.", 409);
