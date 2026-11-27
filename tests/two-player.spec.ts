@@ -4,16 +4,24 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const a = await browser.newContext(), b = await browser.newContext();
   const first = await a.newPage(), second = await b.newPage();
   const tag = Date.now().toString(36);
+  const evidence = process.env.FACTION_EVIDENCE;
   async function register(page: Page, label: string) {
     await page.goto("/");
     await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
-    await page.getByLabel("Pseudo").fill(label);
-    await page.getByLabel("Adresse e-mail").fill(`${label}@example.com`);
+    await page.getByLabel("Identifiant").fill(label);
     await page.getByLabel("Mot de passe").fill("local-test-password-123");
     await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Arène" })).toBeVisible({ timeout: 15000 });
   }
   await Promise.all([register(first, `A${tag}`), register(second, `B${tag}`)]);
+  await first.getByRole("button", { name: "Déconnexion" }).click();
+  await expect(first.getByRole("heading", { name: "Entrer dans l’arène" })).toBeVisible();
+  if (evidence) await first.screenshot({ path: `${evidence}-login.png`, fullPage: true });
+  await first.getByLabel("Identifiant").fill(`a${tag}`);
+  await first.getByLabel("Mot de passe").fill("local-test-password-123");
+  await first.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(first.getByRole("heading", { name: "Arène" })).toBeVisible();
+  if (evidence) await first.getByRole("navigation", { name: "Menu principal" }).screenshot({ path: `${evidence}-menu.png` });
   await first.getByRole("button", { name: "Decks", exact: true }).click();
   await first.getByLabel("Nom du deck").fill("Mon équipe");
   await first.getByRole("button", { name: "Enregistrer" }).click();
@@ -21,8 +29,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   await first.getByLabel("Votre deck").selectOption({ label: "Mon équipe" });
   await second.getByLabel("Votre deck").selectOption("R");
+  await first.getByRole("button", { name: "Partie privée", exact: true }).click();
   await first.getByRole("button", { name: "Créer un salon" }).click();
   const code = await first.getByTestId("lobby-code").innerText();
+  await second.getByRole("button", { name: "Partie privée", exact: true }).click();
   await second.getByLabel("Code du salon").fill(code);
   await second.getByRole("button", { name: "Rejoindre", exact: true }).click();
   for (const page of [first, second]) await expect(page.getByRole("heading", { name: "Tour 1", exact: true })).toBeVisible();
@@ -32,7 +42,26 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await active.getByRole("button", { name: "Confirmer le duel" }).click();
   for (const page of [first, second]) {
     await expect(page.getByRole("heading", { name: "Cartes du duel" })).toBeVisible();
-    await page.getByRole("button", { name: "Passer", exact: true }).click();
+    await expect(page.locator(".hand .card")).toHaveCount(5);
+    await page.locator(".hand-pick").first().click();
+    await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
+  }
+  for (const page of [first, second]) {
+    await expect(page.getByRole("heading", { name: "Résolution en N" })).toBeVisible();
+    await expect(page.locator(".duel-timeline .card-flip")).toHaveCount(2);
+    await expect(page.locator(".duel-timeline .impact").first()).toContainText(/PV/);
+    await expect(page.locator(".fighter.tilted")).toHaveCount(2);
+  }
+  if (evidence) {
+    await first.locator(".duel-timeline li").last().evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
+    await first.screenshot({ path: `${evidence}-duel.png`, fullPage: true });
+    const desktop = first.viewportSize()!;
+    await first.setViewportSize({ width: 844, height: 390 });
+    await expect(first.locator(".hand").first()).toBeVisible();
+    expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(844);
+    await first.screenshot({ path: `${evidence}-landscape.png`, fullPage: true });
+    await first.setViewportSize(desktop);
   }
   for (const page of [first, second]) await page.getByRole("button", { name: "Garder la main" }).click();
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();
@@ -53,6 +82,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.getByText("1 booster(s) gratuit(s) · 5 pièces")).toBeVisible();
   await first.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
   await expect(first.getByRole("heading", { name: "Carte obtenue" })).toBeVisible();
+  await expect(first.locator(".draw .card-flip .card")).toHaveCount(1);
+  if (evidence) {
+    await first.locator(".draw .card-flip").evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
+    await first.screenshot({ path: `${evidence}-booster.png`, fullPage: true });
+  }
   await expect(first.getByText("0 booster(s) gratuit(s) · 5 pièces")).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   for (let i = 0; i < 3; i++) {

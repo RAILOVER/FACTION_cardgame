@@ -44,7 +44,12 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   const secret = playerView(half, 1);
   assert.deepEqual(secret.hand, ["N03"]);
   assert.ok(!JSON.stringify(secret).includes("B01"));
+  assert.equal(secret.duel, undefined);
   const end = perform(half, 1, { kind: "play", picks: [{ index: 0 }] }, 3, min);
+  const duel = playerView(end, 0).duel;
+  assert.deepEqual(duel, playerView(end, 1).duel);
+  assert.deepEqual(duel?.steps.flatMap(step => step.card ? [step.card] : []), ["B01", "N03", "B03"]);
+  assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -4 }]);
   assert.equal(end.players[0].line[0].hp, 10);
   assert.equal(end.players[1].line[0].hp, 10);
   assert.deepEqual(end.log.slice(2, 6), ["Ilyr joue Sceau vif.", "Hald subit 4 dégât(s).", "Hald joue Sang-froid.", "Ilyr joue Encre froide."]);
@@ -52,6 +57,7 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   const next = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   assert.equal(next.active, 1);
   assert.equal(next.turn, 3);
+  assert.equal(playerView(next, 0).duel, undefined);
   assert.throws(() => perform(next, 1, { kind: "pair", own: 0, enemy: 0 }, 6, min));
 });
 

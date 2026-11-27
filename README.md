@@ -28,9 +28,9 @@ L’E2E utilise deux comptes locaux uniques contre l’application en cours d’
 
 ## Supabase hébergé et Vercel
 
-1. Se connecter au [tableau de bord Supabase](https://supabase.com/dashboard/sign-in), puis créer un projet dédié. Lier le CLI au projet et appliquer les migrations dans `supabase/migrations/`.
+1. Se connecter au [tableau de bord Supabase](https://supabase.com/dashboard/sign-in), puis créer un projet dédié. Appliquer les migrations dans `supabase/migrations/` via l’API de gestion Supabase.
 2. Renseigner sur Vercel `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`. Seules les deux premières sont publiques.
-3. Dans Supabase Auth, définir l’URL Vercel du site et ses redirections autorisées. Activer la confirmation e-mail et configurer l’envoi avant d’ouvrir les inscriptions.
+3. Dans Supabase Auth, définir l’URL Vercel du site et ses redirections autorisées. Pour cette bêta, désactiver la confirmation e-mail : les joueurs s’identifient par pseudo et mot de passe. L’adresse technique dérivée du pseudo n’est pas une boîte e-mail ; il n’y a pas de récupération de mot de passe par e-mail.
 4. Déployer depuis le dépôt Git. Ne pas inclure les scans de recherche locaux dans le déploiement.
 
 Le serveur valide et lance les actions de jeu, tandis que la base garde les états complets privés. Realtime transporte uniquement des notifications propres à chaque joueur ; celui-ci recharge sa vue limitée. Les délais sont rattrapés côté serveur à la prochaine requête si les deux joueurs ont quitté la page. La récompense quotidienne se renouvelle à minuit UTC.

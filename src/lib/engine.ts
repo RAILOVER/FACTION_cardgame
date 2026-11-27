@@ -6,11 +6,14 @@ type Attachment = { id: string; serial: number; active: boolean };
 type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; attached: Partial<Record<Slot, Attachment>> };
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number };
+type Impact = { side: Side; hero: string; delta: number };
+export type DuelStep = { label: string; side?: Side; card?: string; impacts: Impact[] };
+type Duel = { turn: number; steps: DuelStep[] };
 export type State = {
   players: [Player, Player]; active: Side; phase: Phase; turn: number; deadline: number;
   pair: [number, number] | null; committed: [Pick[] | null, Pick[] | null];
   discarded: [number[] | null, number[] | null]; winner: Side | "draw" | null;
-  reason: string | null; log: string[]; serial: number;
+  reason: string | null; log: string[]; serial: number; duel?: Duel;
 };
 type Command = { kind: "pair"; own: number; enemy: number } | { kind: "play"; picks: Pick[] } |
   { kind: "discard"; indices: number[] } | { kind: "resign" };
@@ -179,6 +182,13 @@ function play(s: State, side: Side, picks: Pick[], now: number, rng: Random) {
 function resolve(s: State, rng: Random) {
   const order = [s.active, other(s.active)], f = sides.map(i => fighter(s, i));
   const h = f.map(x => heroes[x.id]);
+  const steps: DuelStep[] = [];
+  const step = (label: string, side?: Side, card?: string) => {
+    const current = { label, side, card, impacts: [] as Impact[] };
+    steps.push(current);
+    return current;
+  };
+  let stage = step("Début du duel");
   const stats: Stats[] = h.map(x => ({ amin: x.amin, amax: x.amax, def: x.def, spi: x.spi, skips: false, dealt: 0, spell: false, heal: false }));
   const later: (() => void)[][] = [[], []];
   const active = (i: Side) => i === s.active;
@@ -187,6 +197,7 @@ function resolve(s: State, rng: Random) {
   function hurt(i: Side, target: Fighter, power: number) {
     const dmg = Math.max(0, power);
     target.hp -= dmg;
+    stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg });
     s.players[i].score += Math.max(0, Math.min(target.hp + dmg, dmg));
     if (dmg) announce(s, `${heroes[target.id].name} subit ${dmg} dégât(s).`);
     return dmg;
@@ -194,6 +205,7 @@ function resolve(s: State, rng: Random) {
   function heal(i: Side, target: Fighter, power: number) {
     const old = target.hp;
     target.hp = Math.min(heroes[target.id].hp, old + power);
+    if (target.hp > old) stage.impacts.push({ side: i, hero: target.id, delta: target.hp - old });
     s.players[i].score += Math.max(0, target.hp) - Math.max(0, old);
     if (target.hp > old) announce(s, `${heroes[target.id].name} récupère ${target.hp - old} PV.`);
   }
@@ -252,6 +264,7 @@ function resolve(s: State, rng: Random) {
     const p = revealed[i][n];
     if (!p) continue;
     const { id, target } = p, j = other(i), x = stats[i], y = stats[j], me = f[i], foe = f[j];
+    stage = step(`${active(i) ? "A" : "B"}${n + 1} · ${h[i].name}`, i, id);
     const slot = cards[id].slot;
     announce(s, `${h[i].name} joue ${cards[id].name}.`);
     if (slot) {
@@ -304,11 +317,13 @@ function resolve(s: State, rng: Random) {
   }
   for (const i of order) {
     const x = values(i), j = other(i);
+    stage = step(`${h[i].name} · ${x.skips ? "Pas de frappe" : "Frappe"}`, i);
     if (!x.skips) {
       stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def);
       if (f[i].id === "VP4" && inTurns(2, 5) && stats[i].dealt) hurt(i, f[j], 1);
     }
   }
+  stage = step("Fin du duel");
   for (const i of order) {
     if (f[i].id === "BP6" && inTurns(1, 4) && !stats[i].spell) heal(i, f[i], 2);
     for (const effect of later[i]) effect();
@@ -324,12 +339,13 @@ function resolve(s: State, rng: Random) {
     }
   }));
   f.forEach(q => { if (!q.dead) q.tilted = true; });
+  s.duel = { turn: s.turn, steps: steps.filter((entry, i) => entry.side !== undefined || entry.impacts.length || i === steps.length - 1) };
 }
 
 export function playerView(s: State, side: Side) {
-  const { phase, turn, deadline, active, pair, winner, reason, log } = s;
+  const { phase, turn, deadline, active, pair, winner, reason, log, duel } = s;
   const p = s.players[side];
-  return { phase, turn, deadline, active, pair, winner, reason, log, side,
+  return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined,
     players: s.players.map(({ line, deck, hand, score }) => ({ line, handCount: hand.length, deckCount: deck.length, score })),
     hand: p.hand, locked: phase === "play" ? s.committed[side] !== null : phase === "discard" ? s.discarded[side] !== null : false,
     first: options(s, side), second: Object.fromEntries(options(s, side).map(p => [p.index, options(s, side, p)])),

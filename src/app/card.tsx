@@ -1,0 +1,47 @@
+import type { ReactNode } from "react";
+import { cards, factions, heroes } from "../lib/catalog";
+
+const emblems = { B: "♜", R: "ᛟ", V: "✹", N: "◇" };
+const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare" };
+
+type CardProps = {
+  id: string;
+  count?: number;
+  hp?: number;
+  children?: ReactNode;
+};
+
+export function CardFace({ id, count, hp, children }: CardProps) {
+  const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
+  const card = cards[id], entry = hero ?? card;
+  const order = hero?.ability.match(/T\d+\/T\d+ : .+$/)?.[0];
+  const effect = hero ? hero.ability.slice(0, order ? -order.length : undefined).trim() : card.text;
+  const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
+  return <span className={`card f${entry.faction} rarity-${entry.rarity}`}>
+    <span className="art" style={{ backgroundImage: `url('/cards/${id}.webp'), url('/cards/placeholder.svg')` }} aria-hidden="true" />
+    <span className="card-crest"><b aria-hidden="true">{emblems[entry.faction]}</b><span>{faction}</span></span>
+    <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
+    <span className="card-kind">{hero ? hero.class : [card.type, card.slot !== card.type && card.slot, card.restriction].filter(Boolean).join(" · ")}</span>
+    {hero && <span className="stats" aria-label="Caractéristiques">
+      <span><small>PV</small><b>{hp === undefined ? hero.hp : `${Math.max(0, hp)}/${hero.hp}`}</b></span>
+      <span><small>Attaque</small><b>{hero.amin}–{hero.amax}</b></span>
+      <span><small>Défense</small><b>{hero.def}</b></span>
+      <span><small>Esprit</small><b>{hero.spi}</b></span>
+    </span>}
+    <span className="card-body">
+      {order && <span className="card-order"><b>Ordre</b> {order}</span>}
+      {effect && <span>{effect}</span>}
+      {hero && <em>{hero.flavor}</em>}
+    </span>
+    {count !== undefined && <span className="card-count">×{count}</span>}
+    {children}
+  </span>;
+}
+
+export function CardTile({ id, count, children }: CardProps) {
+  return <article className="card-tile" tabIndex={0}><CardFace id={id} count={count} />{children}</article>;
+}
+
+export function CardFlip({ id, count }: CardProps) {
+  return <div className="card-flip"><div className="card-back" aria-hidden="true">✦</div><CardFace id={id} count={count} /></div>;
+}
