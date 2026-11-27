@@ -6,11 +6,11 @@ export type CardType = "Action" | "Objet" | "Familier" | "Sortilège" | "Théurg
 export type Deck = { name: string; heroes: string[]; cards: string[] };
 export type Hero = { name: string; faction: Faction; rarity: "base" | "ultra"; races: Race[]; classes: Class[]; amin: number; amax: number; def: number; spi: number; hp: number; ability?: string; order: string; orderTurns: [number, number]; flavor: string };
 export type Effect = {
-  kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw";
+  kind: "attack" | "defense" | "spirit" | "foeAttack" | "foeDefense" | "foeSpirit" | "magic" | "direct" | "heal" | "healAlly" | "flank" | "strike" | "offering" | "draw" | "cancel" | "finishAttack" | "sleep" | "healLine";
   amount: number;
   when?: "initiative" | "defense" | "armed" | "armored" | "bonded" | "foeEquipped" | "order" | "sequel";
 };
-export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string; effects?: Effect[]; gear?: { attack?: number; defense?: number; spirit?: number }; sequel?: string };
+export type Card = { name: string; faction: Faction | "N"; rarity: "base" | "common" | "rare" | "signature"; type: CardType; slot?: Slot; unique: boolean; zone: boolean; restriction?: Class; race?: Race; text: string; effects?: Effect[]; gear?: { attack?: number; defense?: number; spirit?: number }; sequel?: string; signature?: string };
 
 export const factions: Record<Faction, { name: string; theme: string }> = {
   B: { name: "La Tour d’Ophir", theme: "Mages des livres vivants et des glyphes interdits." },
@@ -18,10 +18,13 @@ export const factions: Record<Faction, { name: string; theme: string }> = {
   V: { name: "Xibalba", theme: "Les gardiens-jaguars veillent sur les passages du monde des esprits." },
 };
 
-type CardTraits = Pick<Card, "slot" | "restriction" | "race" | "gear" | "sequel"> & Partial<Pick<Card, "unique" | "zone">>;
+type CardTraits = Pick<Card, "slot" | "restriction" | "race" | "gear" | "sequel" | "signature"> & Partial<Pick<Card, "unique" | "zone">>;
 const entry = (faction: Card["faction"], rarity: Card["rarity"], type: CardType, name: string, text: string, effects: Effect[], traits: CardTraits = {}): Card =>
   ({ name, faction, rarity, type, text, effects, unique: false, zone: false, ...traits });
 const e = (kind: Effect["kind"], amount: number, when?: Effect["when"]): Effect => ({ kind, amount, when });
+const signature = (hero: string, faction: Faction, type: CardType, name: string, text: string, effects: Effect[]) =>
+  entry(faction, "signature", type, name, text, effects, { signature: hero, unique: true });
+const headshotName = "Headshot";
 
 export const heroes: Record<string, Hero> = {
 
@@ -34,7 +37,7 @@ export const heroes: Record<string, Hero> = {
   BP7: {"name":"Chudus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage"],"amin":3,"amax":4,"def":2,"spi":3,"hp":13,"ability":"Si Chadus est vivant au début du duel et que Chudus y enchaîne deux Sortilèges, piochez une carte après les coups.","order":"Tours 2 et 5 : gagne 1 en Esprit.","orderTurns":[2,5],"flavor":"Il a annoté le règlement des annotations. Deux fois."},
   BP8: {"name":"Chadus","faction":"B","rarity":"ultra","races":["Humain"],"classes":["Mage","Combattant"],"amin":4,"amax":6,"def":2,"spi":2,"hp":13,"order":"Tours 1 et 4 : gagne 1 en Attaque, ou 2 si Chudus est vivant au début du duel.","orderTurns":[1,4],"flavor":"Il appelle « improviser » le fait de suivre les notes de son frère sans les regarder."},
   RP1: {"name":"Hald","faction":"R","rarity":"base","races":["Humain","Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 1 et 4 : gagne 1 en Attaque.","orderTurns":[1,4],"flavor":"Il forge ses haches au-dessus du fjord où la montagne saigne."},
-  RP2: {"name":"Brynja","faction":"R","rarity":"base","races":["Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 2 et 5 : gagne 1 en Défense.","orderTurns":[2,5],"flavor":"Son bouclier porte un serment pour chaque équipage qu’elle a ramené."},
+  RP2: {"name":"Jarly Kyrk","faction":"R","rarity":"base","races":["Nordique"],"classes":["Combattant"],"amin":4,"amax":6,"def":2,"spi":1,"hp":14,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 2 et 5 : gagne 1 en Défense.","orderTurns":[2,5],"flavor":"Il promet de tenir le rempart. Pour le reste, il demande du café."},
   RP3: {"name":"Yrsa","faction":"R","rarity":"base","races":["Nordique"],"classes":["Maraudeur","Mage"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"ability":"Gagne 1 en Attaque au début du combat contre un Mage.","order":"Tours 3 et 6 : gagne 1 en Esprit.","orderTurns":[3,6],"flavor":"Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent."},
   RP4: {"name":"Styr","faction":"R","rarity":"ultra","races":["Nordique","Esprit"],"classes":["Combattant"],"amin":5,"amax":7,"def":1,"spi":0,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Arme.","order":"Tours 3 et 6 : gagne 2 en Défense.","orderTurns":[3,6],"flavor":"On l’entend rire quand une rune de fureur mord sa peau."},
   RP5: {"name":"Runa","faction":"R","rarity":"ultra","races":["Humain","Nordique"],"classes":["Combattant","Prêtre"],"amin":4,"amax":5,"def":3,"spi":2,"hp":13,"ability":"Peut jouer une Action en Enchaînement après une Armure.","order":"Tours 1 et 4 : gagne 2 en Attaque.","orderTurns":[1,4],"flavor":"Elle sait graver la rune qui permet aux portes de tenir contre la mer."},
@@ -45,6 +48,8 @@ export const heroes: Record<string, Hero> = {
   VP4: {"name":"Kaan","faction":"V","rarity":"ultra","races":["Jaguar","Serpentin"],"classes":["Combattant"],"amin":4,"amax":7,"def":3,"spi":0,"hp":13,"ability":"Peut jouer une Action en Enchaînement après un Familier.","order":"Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible.","orderTurns":[2,5],"flavor":"Les racines du kapok se replient à son passage comme devant un ancien."},
   VP5: {"name":"Chaak","faction":"V","rarity":"ultra","races":["Serpentin","Esprit"],"classes":["Prêtre"],"amin":3,"amax":4,"def":2,"spi":3,"hp":12,"order":"Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible.","orderTurns":[1,4],"flavor":"Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre."},
   VP6: {"name":"Ek","faction":"V","rarity":"ultra","races":["Serpentin"],"classes":["Mage","Prêtre"],"amin":4,"amax":6,"def":2,"spi":1,"hp":13,"order":"Tours 3 et 6 : gagne 2 en Esprit.","orderTurns":[3,6],"flavor":"Il compte les étoiles qu’on ne voit que depuis le fond du cénote."},
+  VP7: {"name":"Miloudi","faction":"V","rarity":"ultra","races":["Humain","Sylvain"],"classes":["Maraudeur","Prêtre"],"amin":4,"amax":5,"def":2,"spi":2,"hp":12,"order":"Tours 2 et 5 : l’adversaire du duel perd 1 en Attaque.","orderTurns":[2,5],"flavor":"Les esprits tendaient l’oreille. Il leur a tiré la langue."},
+  VP8: {"name":"Arbre Zouza","faction":"V","rarity":"ultra","races":["Sylvain"],"classes":["Combattant","Prêtre"],"amin":4,"amax":5,"def":2,"spi":1,"hp":14,"order":"Tours 3 et 6 : regagne 1 PV après les coups.","orderTurns":[3,6],"flavor":"Il a du répondant, trois branches et toujours du jus frais."},
 };
 
 export const cards: Record<string, Card> = {
@@ -112,7 +117,8 @@ export const cards: Record<string, Card> = {
   B20: entry("B", "common", "Sortilège", "Lecture à rebours", "L’adversaire du duel perd 1 en Attaque. Votre personnage gagne 1 en Esprit.", [e("foeAttack", -1), e("spirit", 1)]),
   B21: entry("B", "common", "Action", "Table des sceaux", "Votre personnage gagne 1 en Esprit. S’il porte une Armure, il gagne aussi 1 en Défense.", [e("spirit", 1), e("defense", 1, "armored")]),
   B22: entry("B", "rare", "Sortilège", "Dernier folio", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 5 si l’Ordre de votre personnage est actif.", [e("magic", 4), e("magic", 1, "order")], { unique: true }),
-  B23: entry("B", "common", "Sortilège", "MOG", "L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Attaque.", [e("foeSpirit", -1), e("attack", 1)]),
+  B23: signature("BP8", "B", "Sortilège", "Brutal Mog", "L’adversaire du duel perd 2 en Esprit. Chadus gagne 3 en Attaque.", [e("foeSpirit", -2), e("attack", 3)]),
+  B24: signature("BP7", "B", "Sortilège", "Nothing ever happens", "Annule la première carte adverse de ce duel. Chudus gagne 1 en Défense.", [e("cancel", 1), e("defense", 1)]),
 
   R13: entry("R", "base", "Action", "Fer encore chaud", "Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne 1 en Attaque supplémentaire.", [e("attack", 1), e("attack", 1, "armed")]),
   R14: entry("R", "base", "Action", "Brèche du fjord", "Votre personnage gagne 1 en Attaque. À l’initiative, l’adversaire du duel perd aussi 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "initiative")]),
@@ -135,6 +141,28 @@ export const cards: Record<string, Card> = {
   V20: entry("V", "common", "Théurgie", "Pluie de retour", "Votre personnage gagne 1 en Défense. Après les coups, il se soigne de 1 PV, ou de 2 si son Ordre est actif.", [e("defense", 1), e("heal", 1), e("heal", 1, "order")]),
   V21: entry("V", "common", "Action", "Fauve à l’affût", "Votre personnage gagne 1 en Attaque. S’il porte un Familier, l’adversaire du duel perd aussi 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "bonded")]),
   V22: entry("V", "rare", "Théurgie", "Rançon d’obsidienne", "Votre personnage perd 2 PV sans donner de points à l’adversaire. Il gagne 1 en Défense. Après les coups, soignez de 4 PV un allié hors du duel, choisi à l’engagement.", [e("offering", 2), e("defense", 1), e("healAlly", 4)], { unique: true }),
+  N17: entry("N", "rare", "Action", "Bone smashing", "Votre personnage gagne 2 en Attaque. Si sa frappe blesse, infligez aussi 1 dégât direct à l’adversaire du duel.", [e("attack", 2), e("strike", 1)], { unique: true }),
+  R23: signature("RP2", "R", "Action", headshotName, "Jarly Kyrk gagne 2 en Attaque, ou 5 si l’adversaire a 4 PV ou moins au début du duel.", [e("finishAttack", 4)]),
+  V23: entry("V", "common", "Théurgie", "LA FRESQUE", "Votre personnage gagne 1 en Défense. Après les coups, chacun de vos héros vivants récupère 1 PV.", [e("defense", 1), e("healLine", 1)]),
+  V24: signature("VP7", "V", "Théurgie", "Le cousin", "Miloudi gagne 2 en Défense. Au prochain tour, l’adversaire du duel dort : s’il est choisi, il ne peut ni jouer de cartes ni frapper.", [e("defense", 2), e("sleep", 1)]),
+  V25: signature("VP8", "V", "Théurgie", "Le jus", "Le jus d’orangeee donne 2 en Attaque à Arbre Zouza. Après les coups, il récupère 4 PV.", [e("attack", 2), e("heal", 4)]),
+  B25: signature("BP1", "B", "Sortilège", "Dernière annotation", "Inflige 4 dégâts magiques à l’adversaire. Ilyr gagne 1 en Défense.", [e("magic", 4), e("defense", 1)]),
+  B26: signature("BP2", "B", "Action", "Couture de cuivre", "Miren gagne 2 en Défense. Après les coups, elle récupère 2 PV.", [e("defense", 2), e("heal", 2)]),
+  B27: signature("BP3", "B", "Sortilège", "La porte veille", "Oris gagne 2 en Défense et 1 en Esprit.", [e("defense", 2), e("spirit", 1)]),
+  B28: signature("BP4", "B", "Sortilège", "Orage en bouteille", "Inflige 5 dégâts magiques à l’adversaire. Sygil gagne 1 en Esprit.", [e("magic", 5), e("spirit", 1)]),
+  B29: signature("BP5", "B", "Action", "La garde du détail", "Veyra gagne 2 en Attaque et 1 en Défense.", [e("attack", 2), e("defense", 1)]),
+  B30: signature("BP6", "B", "Sortilège", "Mise au point", "L’adversaire perd 1 en Défense. Aster gagne 2 en Attaque.", [e("foeDefense", -1), e("attack", 2)]),
+  R24: signature("RP1", "R", "Action", "Dernier coup d’enclume", "Hald gagne 3 en Attaque.", [e("attack", 3)]),
+  R25: signature("RP3", "R", "Action", "Le corbeau d’abord", "Yrsa gagne 2 en Défense et 1 en Attaque.", [e("defense", 2), e("attack", 1)]),
+  R26: signature("RP4", "R", "Action", "Poigne de braise", "Styr gagne 2 en Défense. L’adversaire perd 1 en Attaque.", [e("defense", 2), e("foeAttack", -1)]),
+  R27: signature("RP5", "R", "Théurgie", "Charnière du monde", "Runa gagne 2 en Défense et récupère 2 PV après les coups.", [e("defense", 2), e("heal", 2)]),
+  R28: signature("RP6", "R", "Action", "Pas de témoin", "Ulfr gagne 2 en Attaque. Au prochain tour, l’adversaire du duel ne peut ni jouer de cartes ni frapper s’il est choisi.", [e("attack", 2), e("sleep", 1)]),
+  V26: signature("VP1", "V", "Action", "Regard du jaguar", "Balam gagne 3 en Attaque.", [e("attack", 3)]),
+  V27: signature("VP2", "V", "Théurgie", "Rendre le nom", "Sak gagne 1 en Défense. Après les coups, chacun de vos héros vivants récupère 1 PV.", [e("defense", 1), e("healLine", 1)]),
+  V28: signature("VP3", "V", "Sortilège", "Sous la canopée", "Ixïm gagne 2 en Défense et récupère 2 PV après les coups.", [e("defense", 2), e("heal", 2)]),
+  V29: signature("VP4", "V", "Action", "Morsure du seuil", "Kaan gagne 2 en Attaque, ou 3 s’il porte un Familier.", [e("attack", 2), e("attack", 1, "bonded")]),
+  V30: signature("VP5", "V", "Théurgie", "La pluie se souvient", "Chaak gagne 1 en Défense et récupère 3 PV après les coups.", [e("defense", 1), e("heal", 3)]),
+  V31: signature("VP6", "V", "Théurgie", "La dernière étoile", "Inflige 4 dégâts magiques à l’adversaire. Ek gagne 1 en Attaque.", [e("magic", 4), e("attack", 1)]),
 };
 
 export const deckLimit = (id: string) => heroes[id] || cards[id]?.unique ? 1 : 3;
@@ -144,25 +172,46 @@ export function cardTarget(id: string) {
   if (id === "V03" || id === "V12" || cards[id].effects?.some(e => e.kind === "healAlly")) return "ally";
 }
 export const baseCollection: Record<string, number> = Object.fromEntries(
-  Object.entries({ ...heroes, ...cards }).filter(([, card]) => card.rarity === "base")
+  Object.entries({ ...heroes, ...cards }).filter(([id, card]) => card.rarity === "base" || heroes[cards[id]?.signature ?? ""]?.rarity === "base")
     .map(([id]) => [id, deckLimit(id)]),
 );
 
 export function withBaseCollection(owned: Record<string, number>) {
-  return { ...owned, ...Object.fromEntries(Object.entries(baseCollection).map(([id, count]) => [id, Math.max(count, owned[id] ?? 0)])) };
+  const collection = { ...owned, ...Object.fromEntries(Object.entries(baseCollection).map(([id, count]) => [id, Math.max(count, owned[id] ?? 0)])) };
+  for (const [id, card] of Object.entries(cards)) if (card.signature) {
+    if (collection[card.signature] > 0) collection[id] = 1;
+    else delete collection[id];
+  }
+  return collection;
 }
 const starters = {
   B: ["B01", "B03", "B08", "B13", "B14", "B15", "N01", "N04", "N05", "N09"],
   R: ["R01", "R02", "R06", "R13", "R15", "N03", "N04", "N05", "N07", "N08"],
   V: ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "N01", "N04", "N05"],
 };
-export const starterDecks = (Object.keys(starters) as Faction[]).map((f) => ({
-  name: factions[f].name, heroes: [1, 2, 3].map((n) => f + "P" + n),
-  cards: starters[f].flatMap((id) => [id, id]),
-}));
+const starterSignatures = { B: ["B25", "N09"], R: ["R23", "R06"], V: ["V26", "N01"] };
+export const starterDecks = (Object.keys(starters) as Faction[]).map((f) => {
+  const [signature, replaces] = starterSignatures[f];
+  return {
+    name: factions[f].name, heroes: [1, 2, 3].map((n) => f + "P" + n),
+    cards: starters[f].flatMap(id => [id, id === replaces ? signature : id]),
+  };
+});
+
+export function withDeckSignature(deck: Deck): Deck {
+  if (deck.cards.length !== 20) return deck;
+  const legacy = deck.cards.findIndex(id => cards[id]?.signature);
+  if (legacy !== -1 && deck.heroes.includes(cards[deck.cards[legacy]].signature!)) return deck;
+  const id = Object.keys(cards).find(id => cards[id].signature === deck.heroes[0]);
+  if (!id) return deck;
+  const list = [...deck.cards];
+  list[legacy === -1 ? list.length - 1 : legacy] = id;
+  return { ...deck, cards: list };
+}
 
 export function canUse(hero: Hero, card: Card) {
   return (card.faction === "N" || card.faction === hero.faction) &&
+    (!card.signature || hero === heroes[card.signature]) &&
     (!card.restriction || hero.classes.includes(card.restriction)) &&
     (!card.race || hero.races.includes(card.race)) &&
     (card.type !== "Sortilège" || hero.classes.includes("Mage")) &&
@@ -179,12 +228,14 @@ export function validDeck(deck: unknown, owned: Record<string, number>): deck is
   const faction = heroes[ids[0]].faction;
   if (!ids.every((id) => heroes[id].faction === faction)) return false;
   const counts: Record<string, number> = {};
+  let signatures = 0;
   return list.every((id) => {
     if (typeof id !== "string" || !Object.hasOwn(cards, id)) return false;
+    if (cards[id].signature && ++signatures > 1) return false;
     counts[id] = (counts[id] ?? 0) + 1;
     return counts[id] <= deckLimit(id) && owned[id] >= counts[id] &&
       ids.some((heroId) => canUse(heroes[heroId], cards[id]));
-  });
+  }) && signatures === 1;
 }
 
 export function drawBooster(owned: Record<string, number>, randomInt: (max: number) => number) {

@@ -106,9 +106,9 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Xibalba.** Une jungle de kapoks et d’avens cache des passages vers le monde des esprits. Au bord des cénotes, les chamans-jaguars marchent entre les deux rives ; les totems serpent-plume indiquent le chemin du retour. Les offrandes ne paient pas un péage : elles rappellent aux vivants les noms de ceux qui leur ont ouvert la voie. Le nom Xibalba vient du monde souterrain de la tradition maya k’iche’ ; la faction FACTION est une fiction et ses motifs mésoaméricains ne prétendent pas décrire une culture unique.
 
-**103 cartes distinctes** : 20 personnages (3 de base par faction, 5 de booster chez Ophir et 3 dans chacune des autres factions), 58 autres cartes de base (45 affiliées, 13 neutres), 25 autres cartes de booster (15 courantes, 10 rares). Le socle garantit à tout compte les **9 héros de base** et trois exemplaires de chaque autre carte de base, ou un si Unique. Les anciens comptes reçoivent les nouveaux droits de base à la lecture, sans perdre les doublons ni les boosters déjà acquis. Les starters officiels B/R/V sont actualisés ; les decks personnalisés restent à leur propriétaire. Les boosters ajoutent des options, pas des améliorations de personnage. Aucun niveau, aucune XP, aucune évolution.
+**128 cartes distinctes** : 22 héros (9 de base et 13 ultra-rares), 58 autres cartes de base, 26 cartes tirées en booster (15 courantes et 11 rares), et 22 signatures. Les comptes reçoivent les 9 signatures des héros de base avec le socle ; chacune des 13 autres suit le déblocage de son héros. Les signatures ne font pas partie du tirage. Les 3 starters officiels sont actualisés ; un deck personnalisé antérieur sans signature remplace sa dernière carte par celle du premier héros. Le socle et les acquisitions ordinaires restent acquis.
 
-**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Chaque carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
+**Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Les 20 cartes comprennent exactement une signature, unique et jouable uniquement par son héros. Elle ne peut ni démarrer ni suivre un Enchaînement. Chaque autre carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
 
 **Races et classes.** Un héros a une ou deux races et une ou deux classes ; aucune n’est principale. Les races sont indépendantes des factions et peuvent être reprises par de futures factions :
 
@@ -138,7 +138,7 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 
 **Exemple du N et du score.** À T2, le Mage bleu actif joue B01 puis B03 face à une Combattante à Esprit 1 qui joue N03. B01 (puissance 5) inflige 4 avant la protection. N03 donne Esprit +2 : B03 (puissance 3) inflige ensuite 0 et baisse l’Attaque rouge de 1. Le Mage ne frappe pas, la Combattante frappe avec son Attaque réduite. Chacun incline son survivant. Si la cible n’avait plus que 3 PV avant B01, le score bleu ne gagne que 3 points sur cette carte et elle peut encore jouer N03 ou être sauvée avant le contrôle de mort.
 
-### 2.3 Catalogue : 20 personnages
+### 2.3 Catalogue : 22 personnages
 
 **Lecture :** Attaque / Défense / Esprit / PV ; Ordre et capacités ne valent que pendant le combat sauf indication contraire. B = Tour d’Ophir, R = Skald, V = Xibalba. Les ultra rares ont une distribution de stats et un rôle différents, sans ligne complète de stats supérieure à leur équivalent de base.
 
@@ -153,7 +153,7 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 | BP7 | Chudus | Booster | Humain | Mage | 3–4 / 2 / 3 / 13 | Si Chadus est vivant au début du duel et que Chudus y enchaîne deux Sortilèges, piochez une carte après les coups. Tours 2 et 5 : gagne 1 en Esprit. *Il a annoté le règlement des annotations. Deux fois.* |
 | BP8 | Chadus | Booster | Humain | Mage + Combattant | 4–6 / 2 / 2 / 13 | Tours 1 et 4 : gagne 1 en Attaque, ou 2 si Chudus est vivant au début du duel. *Il appelle « improviser » le fait de suivre les notes de son frère sans les regarder.* |
 | RP1 | Hald | Base | Humain + Nordique | Combattant | 4–6 / 2 / 1 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 1 et 4 : gagne 1 en Attaque. *Il forge ses haches au-dessus du fjord où la montagne saigne.* |
-| RP2 | Brynja | Base | Nordique | Combattant | 4–6 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 2 et 5 : gagne 1 en Défense. *Son bouclier porte un serment pour chaque équipage qu’elle a ramené.* |
+| RP2 | Jarly Kyrk | Base | Nordique | Combattant | 4–6 / 2 / 1 / 14 | Peut jouer une Action en Enchaînement après une Armure. Tours 2 et 5 : gagne 1 en Défense. *Il promet de tenir le rempart. Pour le reste, il demande du café.* |
 | RP3 | Yrsa | Base | Nordique | Maraudeur + Mage | 4–6 / 2 / 1 / 13 | Gagne 1 en Attaque au début du combat contre un Mage. Tours 3 et 6 : gagne 1 en Esprit. *Elle lit les chemins ouverts dans la cendre comme un corbeau lit le vent.* |
 | RP4 | Styr | Booster | Nordique + Esprit | Combattant | 5–7 / 1 / 0 / 13 | Peut jouer une Action en Enchaînement après une Arme. Tours 3 et 6 : gagne 2 en Défense. *On l’entend rire quand une rune de fureur mord sa peau.* |
 | RP5 | Runa | Booster | Humain + Nordique | Combattant + Prêtre | 4–5 / 3 / 2 / 13 | Peut jouer une Action en Enchaînement après une Armure. Tours 1 et 4 : gagne 2 en Attaque. *Elle sait graver la rune qui permet aux portes de tenir contre la mer.* |
@@ -164,8 +164,12 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 | VP4 | Kaan | Booster | Jaguar + Serpentin | Combattant | 4–7 / 3 / 0 / 13 | Peut jouer une Action en Enchaînement après un Familier. Tours 2 et 5 : si sa frappe inflige au moins 1 dégât, inflige 1 dégât direct supplémentaire à sa cible. *Les racines du kapok se replient à son passage comme devant un ancien.* |
 | VP5 | Chaak | Booster | Serpentin + Esprit | Prêtre | 3–4 / 2 / 3 / 12 | Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible. *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
 | VP6 | Ek | Booster | Serpentin | Mage + Prêtre | 4–6 / 2 / 1 / 13 | Tours 3 et 6 : gagne 2 en Esprit. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
+| VP7 | Miloudi | Booster | Humain + Sylvain | Maraudeur + Prêtre | 4–5 / 2 / 2 / 12 | Tours 2 et 5 : l’adversaire du duel perd 1 en Attaque. |
+| VP8 | Arbre Zouza | Booster | Sylvain | Combattant + Prêtre | 4–5 / 2 / 1 / 14 | Tours 3 et 6 : regagne 1 PV après les coups. |
 
-### 2.4 Catalogue : 83 cartes de pioche
+### 2.4 Catalogue : 106 cartes de pioche
+
+**Nouvelles cartes ordinaires.** N17 **Bone smashing** (Action neutre rare et unique) : Harca et son instrument comique représentent +2 en Attaque, puis 1 dégât direct si la frappe blesse. V23 **LA FRESQUE** (Théurgie Xibalba courante) reprend les poses du groupe pour symboliser une défense collective : +1 Défense au duelliste et +1 PV après les coups à chaque héros vivant.
 
 **Syntaxe.** « Votre personnage » désigne votre combattant. Un allié hors combat est choisi à l’engagement, vivant et redressé ou incliné. « Après les coups » désigne la clôture du combat avant le contrôle des morts. Les modificateurs temporaires s’additionnent. La puissance magique est indiquée avant réduction. La colonne « Réservé à » indique les restrictions explicites en plus des règles du type de carte. Le préfixe d’un ID indique sa série d’origine, pas la faction d’une carte convertie en neutre.
 
@@ -249,7 +253,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | B20 | Lecture à rebours | Courante · Sortilège | — | L’adversaire du duel perd 1 en Attaque. Votre personnage gagne 1 en Esprit. |
 | B21 | Table des sceaux | Courante · Action | — | Votre personnage gagne 1 en Esprit. S’il porte une Armure, il gagne aussi 1 en Défense. |
 | B22 | Dernier folio | Rare · Sortilège · Unique | — | Inflige 4 dégâts magiques à l’adversaire du duel, ou 5 si l’Ordre de votre personnage est actif. |
-| B23 | MOG | Courante · Sortilège | — | L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Attaque. |
+| B23 | Brutal Mog | Signature · Sortilège | Chadus | L’adversaire du duel perd 2 en Esprit. Chadus gagne 3 en Attaque. |
 | R13 | Fer encore chaud | Base · Action | — | Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne 1 en Attaque supplémentaire. |
 | R14 | Brèche du fjord | Base · Action | — | Votre personnage gagne 1 en Attaque. À l’initiative, l’adversaire du duel perd aussi 1 en Défense. |
 | R15 | Serment du rempart | Base · Action | — | Votre personnage gagne 1 en Défense. S’il porte une Armure, il gagne aussi 1 en Esprit. |
@@ -271,20 +275,20 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | V21 | Fauve à l’affût | Courante · Action | — | Votre personnage gagne 1 en Attaque. S’il porte un Familier, l’adversaire du duel perd aussi 1 en Défense. |
 | V22 | Rançon d’obsidienne | Rare · Théurgie · Unique | — | Votre personnage perd 2 PV sans donner de points à l’adversaire. Il gagne 1 en Défense. Après les coups, soignez de 4 PV un allié hors du duel, choisi à l’engagement. |
 
-**Starters FACTION** : 2 exemplaires de chacun des 10 IDs et les trois héros de base de la faction.
+**Starters FACTION** : les trois héros de base de la faction, deux exemplaires de chacun des 10 IDs ci-dessous, moins un exemplaire échangé contre la signature.
 
-| Starter | IDs affiliés | IDs neutres |
-| --- | --- | --- |
-| Ophir | B01, B03, B08, B13, B14, B15 | N01, N04, N05, N09 |
-| Skald | R01, R02, R06, R13, R15 | N03, N04, N05, N07, N08 |
-| Xibalba | V03, V04, V05, V06, V13, V15, V16 | N01, N04, N05 |
+| Starter | IDs affiliés | IDs neutres | Échange pour la signature |
+| --- | --- | --- | --- |
+| Ophir | B01, B03, B08, B13, B14, B15 | N01, N04, N05, N09 | N09 → B25 |
+| Skald | R01, R02, R06, R13, R15 | N03, N04, N05, N07, N08 | R06 → R23 |
+| Xibalba | V03, V04, V05, V06, V13, V15, V16 | N01, N04, N05 | N01 → V26 |
 
 **Archétypes jouables.** Les starters incarnent un plan ; les trois variantes testées ne sont pas distribuées au compte. Les IDs de leurs 20 cartes figurent dans [la simulation](../scripts/simulate-balance.ts).
 
 | Faction | Starter | Variante avec personnages de booster |
 | --- | --- | --- |
 | Ophir | **Grimoires vivants** : B13 protège l’Esprit, B14 mord ; Marge rouge ouvre une brèche, Encre froide réfrène les coups. | **Garde de l’archive** : Sygil (BP4) fait passer son premier sort d’Ordre, notamment Page d’aube ; Veyra (BP5) combine Coupe-papier et Glose d’acier ; Aster (BP6) peut porter Lentille d’Ophir, retenir ses sorts offensifs pour son soin d’Ordre et préparer sa défausse grâce à Paragraphe clos. |
-| Skald | **Serments de forge** : Hald investit dans la hache, Brynja dans la broigne ; Fer encore chaud et Serment du rempart valorisent la relève, le diptyque de la tempête récompense une frappe. | **Raideurs du fjord** : Styr (RP4) expose son faible Esprit et enchaîne Crochet de forge puis Le prix du raid ; Runa (RP5) défend l’Ordre avec Serment d’hospitalité et accède à Nom retrouvé ; Ulfr (RP6) est le chasseur de Prêtres, sans permission d’Enchaînement d’Arme. |
+| Skald | **Serments de forge** : Hald investit dans la hache, Jarly Kyrk dans la broigne ; Fer encore chaud et Serment du rempart valorisent la relève, le diptyque de la tempête récompense une frappe. | **Raideurs du fjord** : Styr (RP4) expose son faible Esprit et enchaîne Crochet de forge puis Le prix du raid ; Runa (RP5) défend l’Ordre avec Serment d’hospitalité et accède à Nom retrouvé ; Ulfr (RP6) est le chasseur de Prêtres, sans permission d’Enchaînement d’Arme. |
 | Xibalba | **Passeurs du seuil** : Sak soigne la ligne, Ixïm protège sa sève, Balam ouvre Piste jumelle avec le Jaguar d’argile. | **Portée des jaguars** : Kaan (VP4) engage le Serpent-plume puis Fauve à l’affût ; Chaak (VP5) renforce un Rappel des noms les tours d’Ordre ; Ek (VP6) enchaîne des Théurgies ou des Sortilèges selon le duel, par exemple Dette du seuil puis le soin de Pluie de retour. |
 
 **Passerelles neutres.** Les Humains de chaque faction peuvent jouer Relève. Les Combattants des trois factions exploitent Défi loyal sur leur Ordre ; les Maraudeurs de Skald et Xibalba visent les porteurs d’équipement avec Angle mort. Les Nordiques Miren et le trio Skald ont accès à Serment d’hospitalité ; Fil d’argent rapproche les héros Esprit des trois factions ; Lichen parlant reste un pont Sylvain + Mage entre Ophir et Xibalba. Ces plans n’autorisent pas un trio multifaction.
@@ -293,41 +297,73 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Mots-clés et logique du lore.** L’Ordre représente un rendez-vous connu (gardes de la Tour, marées de Skald, rythme du seuil). L’Enchaînement des grimoires associe des glyphes cohérents ; la pioche anticipée de Paragraphe clos améliore le choix de défausse sans dépasser cinq cartes ni produire une réserve hors deck. À Skald, une Arme ou Armure retarde son rendement jusqu’aux coups ; le serment protège le porteur équipé et le raid expose sa Défense. À Xibalba, un Familier vivant ou modelé rend possible la chasse de flanc ; une **Offrande** retire les PV du porteur sans donner de score à l’adversaire. Un soin de retour peut sauver un allié encore en cours de résolution ; il ne ressuscite jamais un mort déclaré. Une attaque de **flanc** vise un survivant hors duel, choisi à l’engagement ; faute de cible, le reste de la carte est conservé. **Zone** affecte toute la ligne et interdit l’Enchaînement. **Unique** limite à un exemplaire dans un deck.
 
+**Signatures.** Chaque héros exprime son rôle : Ophir retourne le savoir de l’adversaire contre lui, Skald parie sur la frappe et la protection, Xibalba joue sur les états du corps et les soins. Le sommeil de Miloudi dure le prochain tour : un héros endormi ne peut ni engager de carte ni frapper s’il est pris dans un duel. La fenêtre de PV de Headshot est mesurée au début du duel. Les animations se déclenchent sur la résolution serveur, pas sur la sélection ; une carte annulée ne lance ni animation ni son.
+
+| ID | Héros | Signature | Type | Effet |
+| --- | --- | --- | --- | --- |
+| B23 | BP8 | Brutal Mog | Sortilège | L’adversaire du duel perd 2 en Esprit. Chadus gagne 3 en Attaque. |
+| B24 | BP7 | Nothing ever happens | Sortilège | Annule la première carte adverse de ce duel. Chudus gagne 1 en Défense. |
+| R23 | RP2 | Headshot | Action | Jarly Kyrk gagne 2 en Attaque, ou 5 si l’adversaire a 4 PV ou moins au début du duel. |
+| V24 | VP7 | Le cousin | Théurgie | Miloudi gagne 2 en Défense. Au prochain tour, l’adversaire du duel dort : s’il est choisi, il ne peut ni jouer de cartes ni frapper. |
+| V25 | VP8 | Le jus | Théurgie | Le jus d’orangeee donne 2 en Attaque à Arbre Zouza. Après les coups, il récupère 4 PV. |
+| B25 | BP1 | Dernière annotation | Sortilège | Inflige 4 dégâts magiques à l’adversaire. Ilyr gagne 1 en Défense. |
+| B26 | BP2 | Couture de cuivre | Action | Miren gagne 2 en Défense. Après les coups, elle récupère 2 PV. |
+| B27 | BP3 | La porte veille | Sortilège | Oris gagne 2 en Défense et 1 en Esprit. |
+| B28 | BP4 | Orage en bouteille | Sortilège | Inflige 5 dégâts magiques à l’adversaire. Sygil gagne 1 en Esprit. |
+| B29 | BP5 | La garde du détail | Action | Veyra gagne 2 en Attaque et 1 en Défense. |
+| B30 | BP6 | Mise au point | Sortilège | L’adversaire perd 1 en Défense. Aster gagne 2 en Attaque. |
+| R24 | RP1 | Dernier coup d’enclume | Action | Hald gagne 3 en Attaque. |
+| R25 | RP3 | Le corbeau d’abord | Action | Yrsa gagne 2 en Défense et 1 en Attaque. |
+| R26 | RP4 | Poigne de braise | Action | Styr gagne 2 en Défense. L’adversaire perd 1 en Attaque. |
+| R27 | RP5 | Charnière du monde | Théurgie | Runa gagne 2 en Défense et récupère 2 PV après les coups. |
+| R28 | RP6 | Pas de témoin | Action | Ulfr gagne 2 en Attaque. Au prochain tour, l’adversaire du duel ne peut ni jouer de cartes ni frapper s’il est choisi. |
+| V26 | VP1 | Regard du jaguar | Action | Balam gagne 3 en Attaque. |
+| V27 | VP2 | Rendre le nom | Théurgie | Sak gagne 1 en Défense. Après les coups, chacun de vos héros vivants récupère 1 PV. |
+| V28 | VP3 | Sous la canopée | Sortilège | Ixïm gagne 2 en Défense et récupère 2 PV après les coups. |
+| V29 | VP4 | Morsure du seuil | Action | Kaan gagne 2 en Attaque, ou 3 s’il porte un Familier. |
+| V30 | VP5 | La pluie se souvient | Théurgie | Chaak gagne 1 en Défense et récupère 3 PV après les coups. |
+| V31 | VP6 | La dernière étoile | Théurgie | Inflige 4 dégâts magiques à l’adversaire. Ek gagne 1 en Attaque. |
+
+**Audio.** Les signatures B23 (Brutal Mog), B24 (Nothing ever happens), R23 (Headshot) et V25 (Le jus) utilisent des extraits de cinq secondes des fichiers fournis. Pour ajouter un autre son, placer le MP3 dans `public/sfx/<ID>.mp3` (par exemple `V24.mp3` pour « Le cousin »). Sans fichier ou si le navigateur bloque la lecture, l’animation reste muette.
+
 **Deux diptyques, pas davantage.** N07 « Qui sème le vent… » / N08 « …récolte la tempête » (proverbe) : au gué du traité, Yrsa libère une rafale sous la toile, mais le grain qui s’ensuit balaie le gué ; la seconde carte protège seule, et ajoute 3 dégâts directs avec le préfixe si la frappe blesse. B13 « Il ne faut pas juger un livre… » / B14 « …à sa couverture » (dicton) : à Ophir, Chudus se donne un air studieux derrière un grimoire, puis Miren le soulève et révèle le magazine qu’il y cachait ; le sort reste jouable seul, et sa puissance passe de 4 à 6 avec le préfixe. Le préfixe doit être la première carte du même duelliste **dans ce duel**, et sa permission n’ouvre que la suite nommée. La suite peut aussi être jouée via un autre Enchaînement légal sans bonus. Le [raccord des scènes et les costumes](art_briefs.json) sont documentés ; l’étude [Eredan](research/EREDAN_SYNERGIES.md) sépare les exemples attestés des hypothèses visuelles.
 
 **Barème de départ (repères, pas formule de victoire).** Un point vaut environ un PV évité/infligé, ou 1 point d’Attaque/Défense effectivement converti ; l’Esprit est contextuel, souvent nul contre un deck physique mais vaut jusqu’à 1 PV par sort intercepté. Action libre : environ 2 points instantanés ; plafond de 3 avec fenêtre d’Ordre, exposition ou coût d’une seconde carte. Soin : jusqu’à 3 PV sur cible blessée, plus étroit qu’un dégât direct ; les Offrandes retranchent le coût avant de compter le gain. Un Sortilège offensif typique a 4–5 de puissance avant Esprit et remplace une frappe ; une Théurgie offensive conserve la frappe et part plutôt à 3 de puissance. Un permanent donne usuellement 1–2 de stat mais paie l’attente, l’exclusivité de l’emplacement et le risque de Dénouer ; la défense de banc demande de distribuer les ressources entre trois héros. Les diptyques coûtent deux cartes et un tirage précis, ou ne donnent qu’une moitié modeste. La rareté ne paie pas un avantage de puissance : les restrictions et les fenêtres le paient. Un deck vidant deux cartes par tour sans défausse est marqué fatigué à T9 ; à une carte par tour, T17.
 
-**Fil narratif.** Les réserves d’Ophir sont attaquées par un clan à la recherche d’un registre de serments. Le raid tourne court, mais provoque l’incident de la tempête à un gué partagé avec Xibalba. Après la trêve, Runa et Veyra comparent leurs protections (B21), Sak soigne Brynja (N04), et Ixïm transmet à Oris l’usage du lichen (V10). Chaque faction garde ses propres rites ; les cartes neutres montrent les gestes et objets que leurs voyageurs se transmettent. À la Tour, la scène de Chudus pris en flagrant délit de lecture légère montre aussi le quotidien des mages hors des raids. Les [103 briefs](art_briefs.json) distinguent casting, épisode et raccord éventuel.
+**Fil narratif.** Les réserves d’Ophir sont attaquées par un clan à la recherche d’un registre de serments. Le raid tourne court, mais provoque l’incident de la tempête à un gué partagé avec Xibalba. Après la trêve, Runa et Veyra comparent leurs protections (B21), Sak soigne Jarly Kyrk (N04), et Ixïm transmet à Oris l’usage du lichen (V10). Chaque faction garde ses propres rites ; les cartes neutres montrent les gestes et objets que leurs voyageurs se transmettent. À la Tour, la scène de Chudus pris en flagrant délit de lecture légère montre aussi le quotidien des mages hors des raids. Les [128 briefs](art_briefs.json) distinguent casting, épisode et raccord éventuel.
 
-**Simulation reproductible.** `npx tsx scripts/simulate-balance.ts --starter-games=400 --games=200 --mixed` (graine 1729, **7 800 parties**). Les deux politiques alternent la valeur accordée aux cartes conservées et aux dégâts subis. Les bots utilisent le vrai moteur et simulent leurs choix contre une passe, sans voir la main ennemie. Un nul compte pour une demi-victoire. La cible de 45–55 % s’applique au résultat agrégé d’une variante sur les cinq autres listes de référence, et non à chaque face-à-face.
+**Simulation reproductible.** `npx tsx scripts/simulate-balance.ts --starter-games=300 --games=120 --mixed --signatures` (graine 1729, **8 460 parties**). Les deux politiques alternent la valeur accordée aux cartes conservées et aux dégâts subis. Les bots utilisent le vrai moteur et simulent leurs choix contre une passe, sans voir la main ennemie. Un nul compte pour une demi-victoire. La cible de 45–55 % s’applique au résultat agrégé d’une variante sur les cinq autres listes de référence, et non à chaque face-à-face.
 
-| Faction | Starter contre les deux autres starters | Variante contre les cinq autres listes de référence | Contrôle indépendant de la variante |
-| --- | ---: | ---: | ---: |
-| Ophir | 49,1 % | Garde de l’archive : 50,6 % | 48,2 % |
-| Skald | 50,8 % | Raideurs du fjord : 50,0 % | 48,0 % |
-| Xibalba | 50,1 % | Portée des jaguars : 48,4 % | 52,3 % |
-
-La Garde gagne en fiabilité physique et couvre mieux ses temps faibles avec Encre froide et Compas d’or. Les Raideurs délaissent Rame brisée pour les Dettes de sel et donnent une Armure à Runa. Portée des jaguars remplace un Bijou lent par Voix d’obsidienne. Aucun des trois starters n’a changé ; leurs face-à-face à graine et taille d’échantillon égales restent à 49,3 %, 49,0 % et 50,8 %. Le contrôle indépendant de **3 000 parties** s’obtient avec `npx tsx scripts/simulate-balance.ts --games=200 --seed=9419`.
-
-| Trio mixte base / booster | Contre les six listes de référence | Contre l’ensemble des huit adversaires |
+| Faction | Starter contre les deux autres starters | Variante contre les cinq autres listes de référence |
 | --- | ---: | ---: |
-| Frères de la Tour (Chudus, Chadus, Miren ; MOG remplace Marge rouge) | 49,9 % | 47,9 % |
-| Équipage de Runa (Hald, Runa, Yrsa) | 55,5 % | 60,5 % |
-| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 45,8 % | 42,6 % |
+| Ophir | 49,8 % | Garde de l’archive : 50,0 % |
+| Skald | 45,8 % | Raideurs du fjord : 46,5 % |
+| Xibalba | 54,3 % | Portée des jaguars : 48,4 % |
 
-Les variantes restent sensibles aux appariements : par exemple, Équipage de Runa domine les Frères de la Tour, tandis que Portée des jaguars prend l’avantage contre le starter Skald. À confirmer entre humains avant de généraliser l’équilibre à toutes les listes.
+Les trois variantes historiques sont dans la cible. Les starters sont dans la cible agrégée, mais Skald contre Xibalba tombe à 43,7 % ; Ophir donne 52,0 % face à Skald et 47,7 % face à Xibalba.
+
+| Trio mixte base / booster | Contre les six listes de référence | Contre l’ensemble des onze adversaires |
+| --- | ---: | ---: |
+| Frères de la Tour (Chudus, Chadus, Miren ; Brutal Mog) | 52,6 % | 46,2 % |
+| Équipage de Runa (Hald, Runa, Yrsa) | 53,5 % | 61,1 % |
+| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 44,3 % | 35,3 % |
+| Rien à signaler (Chudus, Chadus, Miren ; Nothing ever happens) | 47,8 % | 38,6 % |
+| Les Dormeurs (Miloudi, Ixïm, Balam) | 68,6 % | 64,8 % |
+| La Sève (Arbre Zouza, Ixïm, Balam) | 77,4 % | 78,1 % |
+
+Les Dormeurs et La Sève utilisent N17 et V23 ; leur rendement varie fortement avec la composition du trio et les cartes choisies. Ces deux listes de simulation ne sont pas distribuées aux joueurs et restent à équilibrer. Les Veilleurs du seuil sont aussi sous la cible. À confirmer entre humains avant de généraliser l’équilibre à toutes les listes.
 
 ### 2.5 Boosters : exactement une carte
 
 | Tirage sur 10 000 | Probabilité par ouverture | Lot |
 | --- | ---: | --- |
-| 0–7 949 | 79,50 % | Une des 15 cartes courantes : B09/B10/B20/B21/B23, R09/R10/R20/R21, V09/V10/V20/V21, N14/N15. |
-| 7 950–9 949 | 20,00 % | Une des 10 cartes rares : B11/B12/B22, R11/R12/R22, V11/V12/V22, N16. |
-| 9 950–9 999 | **0,50 %** | **Un personnage ultra rare** parmi les onze BP4–8, RP4–6, VP4–6. |
+| 0–7 949 | 79,50 % | Une des 15 cartes courantes : B09/B10/B20/B21, R09/R10/R20/R21, V09/V10/V20/V21/V23, N14/N15. |
+| 7 950–9 949 | 20,00 % | Une des 11 cartes rares : B11/B12/B22, R11/R12/R22, V11/V12/V22, N16/N17. |
+| 9 950–9 999 | **0,50 %** | **Un personnage ultra rare** parmi les treize BP4–8, RP4–6, VP4–8. |
 
 **Interprétation proposée :** 0,5 % pour obtenir *un* personnage ultra rare, toutes factions confondues, pas 0,5 % pour chacun (ce qui ferait 4,5 % pour en obtenir un). Après le tirage de catégorie, choisir uniformément dans ses IDs non complets s’il en reste : un ultra est obtenu une seule fois avant d’épuiser son lot, une autre carte jusqu’à sa limite en deck (3 ou 1 si Unique). Lot complet : tirer uniformément dans ce lot, ajouter une copie de collection excédentaire sans augmenter la limite de deck ; aucun reclassement du tirage, pas de craft de personnages ni de garantie cachée. Chaque ouverture donne toujours **une carte**. Tous les boosters bêta sont généraux et n’offrent pas les cartes de base.
 
-**Ce que ce taux implique :** en moyenne 200 ouvertures pour le premier personnage ; à 200 ouvertures, environ 63,3 % de chances d’en avoir au moins un, et médiane de 139 ouvertures. Avant complétion, chaque ultra obtenu est nouveau : moyenne de 2 200 ouvertures pour les onze. La cadence est indépendante du taux.
+**Ce que ce taux implique :** en moyenne 200 ouvertures pour le premier personnage ; à 200 ouvertures, environ 63,3 % de chances d’en avoir au moins un, et médiane de 139 ouvertures. Avant complétion, chaque ultra obtenu est nouveau : moyenne de 2 600 ouvertures pour les treize. La cadence est indépendante du taux.
 
 **Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées ; un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
 
@@ -348,7 +384,7 @@ Les variantes restent sensibles aux appariements : par exemple, Équipage de Run
 **Cadrage.** Héros : master portrait 1024 × 1536, silhouette entière. Sur les maquettes full art, laisser libres le bandeau du nom en haut, les races/classes et règles dans le quart inférieur, et les gemmes à droite. Autres cartes : master paysage 1536 × 1024, action et réactions dans les 78 % centraux en largeur. Les cartes utilisent un WebP 744 × 600 (1,24:1) préparé en retirant 133 px de chaque côté du paysage, ou en recadrant le portrait en 1024 × 826 autour du visage et du geste. Les combattants en arène utilisent un WebP distinct de 640 × 960, sans recadrage.
 
 - **Ophir, Ilyr** : bleu pétrole et cyan, silhouette à col haut, grimoire animé par un glyphe triangulaire ; étagères courbes perdues dans la brume de la Tour.
-- **Skald, Brynja** : vermillon, cuivre noirci et laine sombre, bouclier rond à bord martelé, corbeau sur un fjord volcanique ; armement et ornements originaux.
+- **Skald, Jarly Kyrk** : vermillon, cuivre noirci et laine sombre, bouclier rond à bord martelé, corbeau sur un fjord volcanique ; armement et ornements originaux.
 - **Xibalba, Balam** : verts froids, jade et obsidienne, masque stylisé de jaguar et cordons tressés ; végétation en contre-jour autour d’un cénote.
 - **QA** : à 120 px, un héros se reconnaît à sa silhouette ; une autre carte se reconnaît à ce qui s’y passe. Seules des illustrations provenant de cartes Eredan iTCG attestées servent de références, jamais des visuels Arena, des portfolios ou l’artbook. Ne pas intégrer de référence ni reprendre ses costumes ou sa composition dans le jeu.
 

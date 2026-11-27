@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { baseCollection, drawBooster, starterDecks, validDeck, withBaseCollection, type Deck } from "../../../lib/catalog";
+import { baseCollection, drawBooster, starterDecks, validDeck, withBaseCollection, withDeckSignature, type Deck } from "../../../lib/catalog";
 import { advanceExpired, perform, playerView, start, type State, type Side } from "../../../lib/engine";
 
 type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
@@ -29,7 +29,8 @@ function checked<T>(result: { data: T; error: unknown }): T {
 
 async function getProfile(db: Db, id: string): Promise<Profile | null> {
   const profile = checked(await db.from("profiles").select("*").eq("id", id).maybeSingle());
-  return profile ? { ...profile, collection: withBaseCollection(profile.collection), decks: { ...profile.decks, ...defaultDecks } } : null;
+  return profile ? { ...profile, collection: withBaseCollection(profile.collection),
+    decks: { ...Object.fromEntries(Object.entries(profile.decks).map(([key, deck]) => [key, withDeckSignature(deck)])), ...defaultDecks } } : null;
 }
 
 async function lobby(db: Db, id: string, action: string, payload = {}) {
@@ -104,7 +105,7 @@ export async function POST(req: Request) {
           result: m.state!.winner === "draw" ? "Nul" : m.state!.winner === (m.p0 === id ? 0 : 1) ? "Victoire" : "Défaite" })) });
       }
       case "deck": {
-        if (!validDeck(data.deck, profile.collection)) return problem("Deck invalide : 3 personnages et 20 cartes compatibles.");
+        if (!validDeck(data.deck, profile.collection)) return problem("Deck invalide : 3 personnages et 20 cartes compatibles, dont une signature.");
         const deckId = validId(data.id) ? data.id : randomUUID();
         if (!Object.hasOwn(profile.decks, deckId) && Object.keys(profile.decks).length >= 20) return problem("Limite de 20 decks atteinte.");
         checked(await db.from("profiles").update({ decks: { ...profile.decks, [deckId]: data.deck } }).eq("id", id));

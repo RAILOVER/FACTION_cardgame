@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
-import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck, withBaseCollection } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
-  assert.equal(Object.keys(heroes).length, 20);
-  assert.equal(Object.keys(cards).length, 83);
-  assert.equal(Object.keys(baseCollection).length, 67);
+  assert.equal(Object.keys(heroes).length, 22);
+  assert.equal(Object.keys(cards).length, 106);
+  assert.equal(Object.keys(baseCollection).length, 76);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP4"] };
   assert.equal(validDeck(unlocked, baseCollection), false);
@@ -59,7 +59,7 @@ test("un booster ne donne qu’un ID, par catégorie fixe et sans doublon ultra 
   }
   const seen = { ...baseCollection };
   const unlocks = new Set<string>();
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 13; i++) {
     const id = drawBooster(seen, n => n === 10000 ? 9950 : 0);
     assert.equal(seen[id], undefined);
     seen[id] = 1;
@@ -230,28 +230,96 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   assert.match(expired.reason!, /Forfait/);
 });
 
-test("MOG vient des boosters et ouvre une frappe ou un Sortilège plus puissant", () => {
+test("Brutal Mog se débloque avec Chadus, renforce sa frappe et ne s’enchaîne pas", () => {
   assert.equal(baseCollection.B23, undefined);
   const otherCommons = Object.fromEntries(Object.keys(cards)
     .filter(id => id !== "B23" && cards[id].rarity === "common")
     .map(id => [id, 3]));
-  assert.equal(drawBooster(otherCommons, min), "B23");
+  assert.notEqual(drawBooster(otherCommons, min), "B23");
+  assert.equal(withBaseCollection({ BP8: 1 }).B23, 1);
+  assert.equal(withBaseCollection({ B23: 3 }).B23, undefined);
   const resolve = (picks: { index: number }[]) => {
-    const s = state();
+    const s = start([{ ...starterDecks[0], heroes: ["BP8", "BP1", "BP2"] }, starterDecks[1]], 0, min);
     s.turn = 2;
     s.players[0].hand = ["B23", "B01"];
     const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    assert.deepEqual(options(pair, 0, { index: 0 }), []);
     return perform(perform(pair, 0, { kind: "play", picks }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
   };
   const hp = (picks: { index: number }[]) => resolve(picks).players[1].line[0].hp;
-  assert.equal(hp([]) - hp([{ index: 0 }]), 1);
-  assert.equal(hp([{ index: 1 }]) - hp([{ index: 0 }, { index: 1 }]), 1);
+  assert.equal(hp([]) - hp([{ index: 0 }]), 3);
+  assert.equal(canUse(heroes.BP7, cards.B23), false);
+});
+
+test("chaque héros a une signature, unique et obligatoire dans le deck", () => {
+  const signatures = Object.entries(cards).filter(([, card]) => card.signature);
+  assert.equal(signatures.length, Object.keys(heroes).length);
+  assert.deepEqual(signatures.map(([, card]) => card.signature).sort(), Object.keys(heroes).sort());
+  for (const [, card] of signatures) {
+    assert.deepEqual(Object.keys(heroes).filter(id => canUse(heroes[id], card)), [card.signature]);
+  }
+  const deck = starterDecks[0];
+  const noSignature = { ...deck, cards: deck.cards.map(id => id === "B25" ? "N09" : id) };
+  assert.equal(validDeck(noSignature, baseCollection), false);
+  assert.equal(validDeck(withDeckSignature(noSignature), baseCollection), true);
+  assert.equal(validDeck({ ...deck, cards: ["B26", ...deck.cards.slice(1)] }, baseCollection), false);
+  assert.equal(validDeck({ ...deck, cards: ["B25", ...deck.cards.slice(1)] }, baseCollection), false);
+});
+
+const oneCardDuel = (own: string, ownCard: string, foe: string, foeCard?: string, foeHP?: number) => {
+  const s = state();
+  s.players[0].line[0] = { ...s.players[0].line[0], id: own, hp: heroes[own].hp - 4 };
+  s.players[1].line[0] = { ...s.players[1].line[0], id: foe, hp: foeHP ?? heroes[foe].hp };
+  s.players[0].hand = [ownCard];
+  s.players[1].hand = foeCard ? [foeCard] : [];
+  const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  return perform(locked, 1, { kind: "play", picks: foeCard ? [{ index: 0 }] : [] }, 3, min);
+};
+
+test("Nothing ever happens annule la carte adverse, pas celle de Chudus", () => {
+  const s = oneCardDuel("BP7", "B24", "RP1", "R01");
+  assert.equal(s.duel?.steps.find(step => step.card === "R01")?.cancelled, true);
+  assert.equal(s.duel?.steps.find(step => step.card === "B24")?.cancelled, undefined);
+  assert.equal(s.players[1].line[0].attached.Arme, undefined);
+});
+
+test("Headshot utilise les PV à l’ouverture et Le jus soigne après la frappe", () => {
+  const attack = (hp: number) => oneCardDuel("RP2", "R23", "RP3", undefined, hp).duel?.steps
+    .find(step => step.side === 0 && step.label.endsWith("Frappe"))?.impacts[0]?.delta;
+  assert.equal(attack(5), -4);
+  assert.equal(attack(4), -7);
+  const juice = oneCardDuel("VP8", "V25", "RP3");
+  const impacts = juice.duel!.steps.flatMap(step => step.impacts);
+  assert.ok(impacts.some(x => x.hero === "VP8" && x.delta === 4));
+  assert.ok(impacts.some(x => x.hero === "RP3" && x.delta === -4));
+});
+
+test("Le cousin bloque cartes et frappe au prochain tour", () => {
+  let s = oneCardDuel("VP7", "V24", "RP3");
+  assert.equal(s.players[1].line[0].sleepTurn, 2);
+  s = perform(perform(s, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
+  s.players[1].line[0].tilted = false;
+  s.players[1].hand = ["N02"];
+  const pair = perform(s, 1, { kind: "pair", own: 0, enemy: 1 }, 6, min);
+  assert.deepEqual(options(pair, 1), []);
+  const resolved = perform(perform(pair, 0, { kind: "play", picks: [] }, 7, min), 1, { kind: "play", picks: [] }, 8, min);
+  assert.deepEqual(resolved.duel?.steps.find(step => step.label === "Yrsa · Endormi")?.impacts, []);
+});
+
+test("Bone smashing ajoute un choc direct et LA FRESQUE soigne la ligne", () => {
+  const bones = oneCardDuel("RP2", "N17", "BP7");
+  const strike = bones.duel!.steps.find(step => step.side === 0 && step.label.endsWith("Frappe"));
+  assert.deepEqual(strike?.impacts.map(x => x.delta), [-4]);
+  assert.ok(bones.duel!.steps.some(step => step.label === "Fin du duel" && step.impacts.some(x => x.hero === "BP7" && x.delta === -1)));
+  const fresco = oneCardDuel("VP2", "V23", "RP3");
+  assert.ok(fresco.duel!.steps.some(step => step.impacts.some(x => x.hero === "VP2" && x.delta === 1)));
 });
 
 test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu’ils sont vivants", () => {
-  const brothers = { ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] };
+  const brothers = withDeckSignature({ ...starterDecks[0], heroes: ["BP7", "BP8", "BP2"] });
   assert.equal(validDeck(brothers, baseCollection), false);
-  assert.equal(validDeck(brothers, { ...baseCollection, BP7: 1, BP8: 1 }), true);
+  assert.equal(validDeck(brothers, withBaseCollection({ BP7: 1, BP8: 1 })), true);
   const duel = (own: number, picks: { index: number }[], supported: boolean) => {
     const s = start([brothers, starterDecks[1]], 0, min);
     s.players[0].line[1 - own].dead = !supported;

@@ -3,11 +3,11 @@ import { canUse, cards, cardTarget, heroes, type Card, type Deck, type Effect, t
 export type Side = 0 | 1;
 type Phase = "pair" | "play" | "discard" | "done";
 type Attachment = { id: string; serial: number; active: boolean };
-type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; attached: Partial<Record<Slot, Attachment>> };
+type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTurn?: number; attached: Partial<Record<Slot, Attachment>> };
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number };
 type Impact = { side: Side; hero: string; delta: number };
-export type DuelStep = { label: string; side?: Side; card?: string; impacts: Impact[] };
+export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; impacts: Impact[] };
 type Duel = { turn: number; steps: DuelStep[] };
 export type State = {
   players: [Player, Player]; active: Side; phase: Phase; turn: number; deadline: number;
@@ -65,7 +65,7 @@ const ids = (s: State, side: Side, outside: boolean) => s.players[side].line.fla
 
 function chain(heroId: string, a: string, b: string) {
   const first = cards[a], next = cards[b];
-  if (first.zone || next.zone) return false;
+  if (first.zone || next.zone || first.signature || next.signature) return false;
   if (first.sequel === b) return true;
   const { classes } = heroes[heroId];
   if (classes.includes("Mage") && a !== "B02" && first.type === "Sortilège" && next.type === "Sortilège") return true;
@@ -79,6 +79,7 @@ function chain(heroId: string, a: string, b: string) {
 export function options(s: State, side: Side, previous?: Pick): Pick[] {
   if (!s.pair || s.phase !== "play" || s.committed[side]) return [];
   const p = s.players[side], h = fighter(s, side), enemy = other(side);
+  if (h.sleepTurn === s.turn) return [];
   return p.hand.flatMap((id, index) => {
     if (!canUse(heroes[h.id], cards[id]) ||
       (previous && (!p.hand[previous.index] || previous.index === index || !chain(h.id, p.hand[previous.index], id)))) return [];
@@ -183,10 +184,11 @@ function play(s: State, side: Side, picks: Pick[], now: number, rng: Random) {
 
 function resolve(s: State, rng: Random) {
   const order = [s.active, other(s.active)], f = sides.map(i => fighter(s, i));
+  const openingHP = f.map(q => q.hp), sleeping = f.map(q => q.sleepTurn === s.turn);
   const h = f.map(x => heroes[x.id]);
   const steps: DuelStep[] = [];
   const step = (label: string, side?: Side, card?: string) => {
-    const current = { label, side, card, impacts: [] as Impact[] };
+    const current: DuelStep = { label, side, card, impacts: [] };
     steps.push(current);
     return current;
   };
@@ -233,6 +235,7 @@ function resolve(s: State, rng: Random) {
       case "VP2": if (inOrder(i)) x.spi++; break;
       case "VP3": if (inOrder(i)) x.def += 2; break;
       case "VP6": if (inOrder(i)) x.spi += 2; break;
+      case "VP7": if (inOrder(i)) attack(j, -1); break;
     }
     if (!active(i) && f[i].attached.Familier?.id === "V11" && f[i].attached.Familier.active) {
       x.def++; heal(i, f[i], 1);
@@ -293,6 +296,11 @@ function resolve(s: State, rng: Random) {
       case "flank": if (target !== undefined) hurt(i, s.players[j].line[target], amount); break;
       case "strike": later[i].push(() => { if (x.dealt > 0) hurt(i, foe, amount); }); break;
       case "draw": draws[i] += amount; break;
+      case "finishAttack": attack(i, openingHP[j] <= amount ? 5 : 2); break;
+      case "sleep": foe.sleepTurn = s.turn + amount; break;
+      case "healLine":
+        for (const target of s.players[i].line) if (!target.dead) queueHeal(i, target, amount, false);
+        break;
       case "offering":
         me.hp -= amount;
         stage.impacts.push({ side: i, hero: me.id, delta: -amount });
@@ -304,11 +312,19 @@ function resolve(s: State, rng: Random) {
     if (ally && target !== undefined) queueHeal(i, s.players[i].line[target], ally, card.type === "Théurgie");
   }
   const revealed = s.committed.map((p, i) => p!.map(q => ({ id: s.players[i].hand[q.index], target: q.target })));
+  const cancelFirst = revealed.map(line => line[0] && cards[line[0].id].effects?.some(e => e.kind === "cancel"));
   for (let n = 0; n < 2; n++) for (const i of order) {
     const p = revealed[i][n];
     if (!p) continue;
     const { id, target } = p, j = other(i), x = stats[i], y = stats[j], me = f[i], foe = f[j];
     stage = step(`${active(i) ? "A" : "B"}${n + 1} · ${h[i].name}`, i, id);
+    if (n === 0 && cancelFirst[j]) {
+      stage.cancelled = true;
+      stage.label += " · Annulée";
+      s.players[i].discard.push(id);
+      announce(s, `${cards[id].name} est annulée.`);
+      continue;
+    }
     const slot = cards[id].slot;
     announce(s, `${h[i].name} joue ${cards[id].name}.`);
     if (slot) {
@@ -353,13 +369,13 @@ function resolve(s: State, rng: Random) {
       case "V09": attack(j, -1); x.spi++; break;
       case "V10": magic(i, ids(s, j, false).length === 1 ? 4 : 3, foe); break;
       case "V12": if (active(i)) attack(i, 1); else x.def++; if (target !== undefined) later[i].push(() => heal(i, s.players[i].line[target], 2)); break;
-      default: applyEffects(i, cards[id], target, n === 1 && cards[revealed[i][0].id].sequel === id);
+      default: applyEffects(i, cards[id], target, n === 1 && !cancelFirst[j] && cards[revealed[i][0].id].sequel === id);
     }
   }
   for (const i of order) {
     const x = values(i), j = other(i);
-    stage = step(`${h[i].name} · ${x.spell ? "Pas de frappe" : "Frappe"}`, i);
-    if (!x.spell) {
+    stage = step(`${h[i].name} · ${sleeping[i] ? "Endormi" : x.spell ? "Pas de frappe" : "Frappe"}`, i);
+    if (!x.spell && !sleeping[i]) {
       stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def);
       if (f[i].id === "VP4" && inOrder(i) && stats[i].dealt) hurt(i, f[j], 1);
     }
@@ -367,8 +383,9 @@ function resolve(s: State, rng: Random) {
   stage = step("Fin du duel");
   for (const i of order) {
     if (f[i].id === "BP6" && inOrder(i) && !stats[i].spell) heal(i, f[i], 2);
+    if (f[i].id === "VP8" && inOrder(i)) heal(i, f[i], 1);
     for (const effect of later[i]) effect();
-    if (chudusSupported[i] && revealed[i].length === 2 && revealed[i].every(({ id }) => cards[id].type === "Sortilège")) draws[i]++;
+    if (chudusSupported[i] && !cancelFirst[other(i)] && revealed[i].length === 2 && revealed[i].every(({ id }) => cards[id].type === "Sortilège")) draws[i]++;
     const p = s.players[i], picked = new Set(s.committed[i]!.map(q => q.index));
     p.hand = p.hand.filter((_, n) => !picked.has(n));
     for (let n = 0; n < draws[i] && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);

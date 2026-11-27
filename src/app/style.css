@@ -123,6 +123,104 @@ th, td { padding: .5rem; text-align: left; border-bottom: 1px solid var(--line);
   .line { max-width: 520px; }
   .hand { padding-inline: 0; }
 }
+.hub-screen { position: relative; display: flex; flex-direction: column; isolation: isolate; }
+body:has(.hub-screen) { background: #291b2d; }
+.hub-clouds { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 24%, #c66f3e, #69382d 38%, #291b2d 75%, #120e16); }
+.hub-clouds::before, .hub-clouds::after { content: ""; position: absolute; inset: -13%; opacity: .7; filter: blur(22px);
+  background: radial-gradient(ellipse at 17% 62%, #e1a582aa, transparent 27%), radial-gradient(ellipse at 87% 39%, #e58d69aa, transparent 26%),
+    radial-gradient(ellipse at 43% 88%, #1f1527, transparent 39%), radial-gradient(ellipse at 70% 68%, #955853, transparent 31%);
+  animation: drift-clouds 18s ease-in-out infinite alternate; }
+.hub-clouds::after { transform: scaleX(-1); animation-delay: -7s; opacity: .45; }
+@keyframes drift-clouds { to { translate: 8% -4%; } }
+.hub-screen .masthead { min-height: clamp(9rem, 27vw, 19rem); padding: 3rem 0 .6rem; display: grid; place-content: center; place-items: center; border: 0; }
+.masthead h1 { margin: 0; line-height: 0; }
+.faction-logo { display: block; width: min(600px, 74vw); height: auto; filter: drop-shadow(0 0 16px #ffc47b80) drop-shadow(0 .18rem .2rem #321916); }
+.hub-screen .identity { position: absolute; inset: .55rem 0 auto auto; padding: .3rem .65rem; border-radius: .5rem; background: #251820a6; }
+.hub-screen .main-menu { width: min(100%, 740px); margin-inline: auto; }
+.hub-screen:has(.lobby-panel) .main-menu { order: 1; margin-block: 1.4rem; }
+.lobby-panel { text-align: center; background: transparent; border: 0; box-shadow: none; }
+.lobby-panel > label { margin-inline: auto; }
+.lobby-panel .toolbar { justify-content: center; }
+.lobby-actions { display: grid; justify-items: center; gap: .45rem; }
+.lobby-actions button { min-width: 10rem; border-color: #cc9a55; background: #211820; }
+.lobby-actions .combat-launch { min-width: 12rem; color: #fff2d2; background: linear-gradient(#782823,#3f1417); font-family: Georgia, serif; font-size: 1.17rem; }
+.combat-screen .masthead { padding-block: .65rem; }
+.combat-screen .faction-logo { width: min(190px, 38vw); }
+
+.card { background: linear-gradient(150deg, #322738, #161520 75%); color: #f2dfbb; border-color: var(--f); }
+.card-picture { display: flex; flex-direction: column; position: relative; background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--f) 35%, #252130), #151520); }
+.art[data-unavailable] { visibility: hidden; }
+.card-name { order: -1; position: relative; justify-content: center; text-align: center; padding: .37rem 1.25rem; min-height: 2rem;
+  background: linear-gradient(95deg, #211a23, color-mix(in srgb, var(--f) 35%, #2a1e24), #211a23); border-bottom: 1px solid var(--f); }
+.card-name .gem { position: absolute; right: .62rem; width: .54rem; height: .54rem; }
+.card-crest { position: absolute; top: .3rem; left: .32rem; z-index: 1; display: grid; place-items: center; width: 1.15rem;
+  aspect-ratio: 1; padding: 0; border: 1px solid var(--f); border-radius: 50%; color: var(--ink); }
+.card-kind, .card em { color: #d2be9f; }
+.card-kind { padding-top: .35rem; }
+.card-order { border-top-color: #6b5260; }
+.card-picture .stats { position: absolute; bottom: .28rem; right: .2rem; padding: 0; display: grid; grid-template-columns: 1fr; gap: .09rem; }
+.card-picture .stats > span { min-width: 1.72rem; padding: .06em .21em; border: 1px solid #dfc995; border-radius: .35rem;
+  color: #fff4dd; background: linear-gradient(145deg,#50749b,#23334c); box-shadow: 0 2px 3px #000c; }
+.card-picture .stats > span:first-child { background: linear-gradient(145deg,#a7473a,#4d1e2c); }
+.card-picture .stats > span:nth-child(3) { background: linear-gradient(145deg,#6a6460,#3a3539); }
+.card-picture .stats > span:last-child { background: linear-gradient(145deg,#7b539d,#382a55); }
+.card-picture .stats small { color: inherit; font-size: .52rem; }
+.rarity-signature { --f: #e9bb69; }
+.rarity-signature .gem { background: radial-gradient(#fff7b4,#f09166,#a04bd5); }
+.signature-label { color: #f0c978; font-weight: 700; }
+
+.duel-board { display: grid; grid-template-columns: minmax(260px, 1.35fr) minmax(165px, 1fr) minmax(130px, .72fr); gap: .65rem; align-items: start; }
+.duel-roster { min-width: 0; }
+.duel-roster .line { gap: .35rem; margin: .3rem 0 .65rem; }
+.duel-roster .art { aspect-ratio: 2 / 3; object-fit: contain; }
+.duel-roster .card-body, .duel-roster .card-kind { font-size: .7rem; }
+.duel-roster .card-body em { display: none; }
+.duel-roster .card-name { font-size: .82rem; }
+.duel-center { align-self: center; min-width: 0; }
+.duel-center .duel-timeline ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.duel-center .duel-timeline li { font-size: .73rem; }
+.duel-champions { display: grid; gap: .5rem; }
+.duel-hero { overflow: hidden; position: relative; border: 1px solid var(--f); border-radius: .48rem; background: #1f1b22; }
+.duel-hero .art { max-height: 16rem; object-fit: contain; border: 0; }
+.duel-hero div { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; padding: .35rem .45rem;
+  background: color-mix(in srgb, var(--f) 25%, #1d1821); font: .82rem Georgia, serif; }
+.duel-hero div span { white-space: nowrap; color: #dbc49e; }
+.pack-sword { position: absolute; z-index: 2; top: 1rem; color: #ffd994; font-size: 4.2rem; line-height: 1; pointer-events: none;
+  filter: drop-shadow(0 0 10px #ff9f59); animation: pack-sword .57s both; }
+@keyframes pack-sword { from { transform: translate(8rem, -2rem) rotate(24deg); opacity: 0; }
+  30% { opacity: 1; } 72% { transform: translate(-2rem, 4.5rem) rotate(-19deg); opacity: 1; }
+  to { transform: translate(-4rem, 6rem) rotate(-27deg); opacity: 0; } }
+
+.signature-scene { position: fixed; z-index: 20; inset: 0; display: grid; align-content: center; justify-items: center; gap: .35rem;
+  pointer-events: none; opacity: 0; text-align: center; color: #fff7e8;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--accent) 39%, #151123), #090813d7 68%);
+  animation: signature-curtain 1.24s var(--signature-delay) both; }
+.signature-scene > span { color: var(--accent); font: 750 clamp(4rem, 16vw, 14rem)/.9 Georgia, serif;
+  text-shadow: 0 0 .24em var(--accent); animation: signature-pulse 1.24s var(--signature-delay) both; }
+.signature-scene strong { font: 750 clamp(1.6rem, 5vw, 4rem)/1.15 Georgia, serif; text-shadow: 0 .1em .2em #080610; }
+.signature-scene small { text-transform: uppercase; letter-spacing: .18em; color: var(--accent); }
+.signature-slash > span { animation-name: signature-slash; }
+.signature-silence > span { animation-name: signature-silence; }
+.signature-guard > span { animation-name: signature-guard; }
+@keyframes signature-curtain { 0%, 100% { opacity: 0; visibility: hidden; } 13%, 72% { opacity: 1; visibility: visible; } }
+@keyframes signature-pulse { 0% { transform: scale(.2); } 25% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes signature-slash { 0% { transform: translate(38vw,-32vh) rotate(-25deg); } 35%, 80% { transform: translate(0) rotate(0); } 100% { transform: translate(-16vw,13vh); } }
+@keyframes signature-silence { 0% { transform: scale(3); filter: blur(12px); } 22% { transform: scale(.85); filter: blur(0); } 100% { transform: scale(.4); } }
+@keyframes signature-guard { 0% { transform: rotateY(90deg) scale(.55); } 40%, 80% { transform: rotateY(0) scale(1); } }
+@media (max-width: 740px) {
+  .duel-board { grid-template-columns: minmax(0, 1fr) minmax(65px, .33fr); }
+  .duel-center { grid-row: 2; grid-column: 1 / -1; }
+  .duel-center .duel-timeline ol { grid-template-columns: repeat(auto-fit,minmax(95px,1fr)); }
+}
+@media (max-width: 400px) {
+  .duel-board { grid-template-columns: 1fr; }
+  .duel-champions { grid-row: 2; grid-template-columns: 1fr 1fr; }
+  .duel-center { grid-row: 3; }
+  .duel-hero .art { max-height: 8rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+  .signature-scene { animation-duration: 1.24s !important; animation-delay: var(--signature-delay) !important; animation-timing-function: steps(1, end); animation-name: signature-static; }
 }
+@keyframes signature-static { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }

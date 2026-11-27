@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { starterDecks } from "../src/lib/catalog";
+import { perform, playerView, start } from "../src/lib/engine";
 
 test("deux joueurs : duel privé, file publique, classement et économie", async ({ browser }) => {
   const a = await browser.newContext(), b = await browser.newContext();
@@ -20,17 +22,20 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByLabel("Identifiant").fill(`a${tag}`);
   await first.getByLabel("Mot de passe").fill("local-test-password-123");
   await first.getByRole("button", { name: "Se connecter", exact: true }).click();
-  await expect(first.getByRole("heading", { name: "Arène" })).toBeVisible();
-  if (evidence) await first.getByRole("navigation", { name: "Menu principal" }).screenshot({ path: `${evidence}-menu.png` });
+  await expect(first.getByRole("heading", { name: "Arène", exact: true })).toBeVisible();
+  if (evidence) await first.screenshot({ path: `${evidence}-menu.png` });
   await first.getByRole("button", { name: "Collection", exact: true }).click();
   const art = first.locator(".catalog .art");
-  await expect(art).toHaveCount(103);
+  await expect(art).toHaveCount(128);
   const collectionHero = art.first();
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(744));
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
-    await art.evaluateAll(images => Promise.all(images.slice(0, 12).map(img => (img as HTMLImageElement).decode())));
+    await art.evaluateAll(async images => {
+      await Promise.all(images.slice(0, 12).map(img => (img as HTMLImageElement).decode()));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
     await first.screenshot({ path: `${evidence}-collection.png` });
   }
   await first.getByRole("button", { name: "Decks", exact: true }).click();
@@ -51,6 +56,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(portraits).toHaveCount(6);
   await expect(portraits.first()).toHaveAttribute("src", /-arena\.webp$/);
   await expect.poll(() => portraits.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual(Array(6).fill(960));
+  await expect(first.locator(".duel-champions .art")).toHaveCount(2);
+  await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
@@ -65,11 +72,16 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   for (const page of [first, second]) {
     await expect(page.getByRole("heading", { name: "Résolution en N" })).toBeVisible();
     await expect(page.locator(".duel-timeline .card-flip")).toHaveCount(2);
+    await expect.poll(() => page.locator(".duel-timeline .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalWidth))).toEqual([744, 744]);
     await expect(page.locator(".duel-timeline .impact").first()).toContainText(/PV/);
     await expect(page.locator(".fighter.tilted")).toHaveCount(2);
   }
   if (evidence) {
     await first.locator(".duel-timeline li").last().evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
+    await first.locator(".duel-timeline .art").evaluateAll(async images => {
+      await Promise.all(images.map(img => (img as HTMLImageElement).decode()));
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
     await first.screenshot({ path: `${evidence}-duel.png`, fullPage: true });
     const desktop = first.viewportSize()!;
     await first.setViewportSize({ width: 844, height: 390 });
@@ -117,4 +129,39 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await second.getByRole("button", { name: "Boosters", exact: true }).click();
   await expect(second.getByText("1 booster(s) gratuit(s) · 0 épées")).toBeVisible();
   await Promise.all([a.close(),b.close()]);
+});
+
+test("une signature résolue déclenche l’animation et le MP3, jamais la signature annulée", async ({ page }) => {
+  const id = "test-signature";
+  const rng = () => 0;
+  const now = Date.now();
+  const deck = starterDecks[0];
+  const state = start([{ ...deck, heroes: ["BP7", "BP1", "BP2"] }, { ...deck, heroes: ["BP8", "BP1", "BP2"] }], now, rng);
+  state.players[0].hand = ["B24"];
+  state.players[1].hand = ["B23"];
+  const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
+  const play = { kind: "play", picks: [{ index: 0 }] } as const;
+  const locked = perform(paired, 0, { ...play, picks: [...play.picks] }, now, rng);
+  const resolved = perform(locked, 1, { ...play, picks: [...play.picks] }, now, rng);
+  const requested = new Set<string>();
+  page.on("request", req => { if (req.url().includes("/sfx/")) requested.add(new URL(req.url()).pathname); });
+  await page.route("**/api/game", route => {
+    switch (route.request().postDataJSON().op) {
+      case "lobby": return route.fulfill({ json: { match: id } });
+      case "view": return route.fulfill({ json: { ...playerView(resolved, 0), id, mode: "private", version: 1 } });
+      default: return route.continue();
+    }
+  });
+  const sound = page.waitForResponse(res => new URL(res.url()).pathname === "/sfx/B24.mp3");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Sig${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await expect(page.locator(".signature-scene")).toHaveCount(1);
+  await expect(page.locator(".signature-scene")).toBeVisible();
+  await expect(page.locator(".signature-scene")).toContainText("Nothing ever happens");
+  if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-signature.png` });
+  expect([200, 206]).toContain((await sound).status());
+  expect([...requested]).toEqual(["/sfx/B24.mp3"]);
 });

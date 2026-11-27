@@ -4,7 +4,8 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
-import { CardFace, CardFlip, CardTile } from "./card";
+import { CardArt, CardFace, CardFlip, CardTile } from "./card";
+import { SignatureReveal } from "./signature";
 
 type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
 type View = GameView & { id: string; version: number; mode: string };
@@ -49,6 +50,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
   const [faction, setFaction] = useState<Faction>("B");
   const compatible = Object.keys(cards).filter(k => profile.collection[k] && deck.heroes.some(h => canUse(heroes[h], cards[k])));
   const allowed = validDeck(deck, profile.collection);
+  const signature = deck.cards.find(k => cards[k].signature);
   function pickHero(h: string) {
     const list = deck.heroes.includes(h) ? deck.heroes.filter(x => x !== h) : deck.heroes.length < 3 ? [...deck.heroes, h] : deck.heroes;
     setDeck({ ...deck, heroes: list, cards: deck.cards.filter(k => list.some(x => canUse(heroes[x], cards[k]))) });
@@ -70,12 +72,13 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     <h3>{deck.heroes.length} / 3 personnages</h3>
     <div className="catalog">{Object.keys(heroes).filter(k => heroes[k].faction === faction && profile.collection[k]).map(h =>
       <CardTile key={h} id={h}><button aria-pressed={deck.heroes.includes(h)} onClick={() => pickHero(h)}>{deck.heroes.includes(h) ? "Retirer" : "Choisir"} {nameOf(h)}</button></CardTile>)}</div>
-    <h3>{deck.cards.length} / 20 cartes</h3>
+    <h3>{deck.cards.length} / 20 cartes</h3><p className="signature-label">{signature ? `Signature : ${nameOf(signature)}` : "Ajoutez une signature liée à un héros du deck."}</p>
     <div className="catalog">{compatible.map(k => {
       const count = deck.cards.filter(c => c === k).length;
       return <CardTile id={k} key={k} count={count}><div className="toolbar">
         <button aria-label={`Retirer ${nameOf(k)}`} disabled={!count} onClick={() => setDeck({ ...deck, cards: deck.cards.filter((c, i) => c !== k || i !== deck.cards.indexOf(k)) })}>−</button>
-        <button aria-label={`Ajouter ${nameOf(k)}`} disabled={deck.cards.length === 20 || count >= Math.min(deckLimit(k), profile.collection[k])} onClick={() => setDeck({ ...deck, cards: [...deck.cards, k] })}>+</button>
+        <button aria-label={`Ajouter ${nameOf(k)}`} disabled={cards[k].signature && signature ? signature === k : deck.cards.length === 20 || count >= Math.min(deckLimit(k), profile.collection[k])}
+          onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
       </div></CardTile>;
     })}</div>
     <div className="toolbar">
@@ -114,15 +117,17 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     setBusy(true);
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => {}).finally(() => setBusy(false));
   }
-  const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) =>
-    <button type="button" key={f.id} className={`fighter f${heroes[f.id].faction} ${f.dead ? "dead" : f.tilted ? "tilted" : ""}`}
-      aria-label={`${nameOf(f.id)} · ${f.dead ? "Éliminé" : `${f.hp} PV${f.tilted ? " · Incliné" : ""}`}`}
+  const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) => {
+    const status = f.dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
+    return <button type="button" key={f.id} className={`fighter f${heroes[f.id].faction} ${f.dead ? "dead" : f.tilted ? "tilted" : ""}`}
+      aria-label={[nameOf(f.id), f.dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       disabled={g.phase !== "pair" || !active || f.dead || f.tilted || busy}
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
-      <CardFace id={f.id} hp={f.hp} portrait /><small>{f.dead ? "Éliminé" : f.tilted ? "Incliné" : ""}</small>
+      <CardFace id={f.id} hp={f.hp} portrait /><small>{status}</small>
       <small>{Object.values(f.attached).map(a => nameOf(a.id)).join(" · ")}</small>
-    </button>)}</div>;
+    </button>;
+  })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
@@ -134,12 +139,28 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     const targetSide = kind === "enemy" ? vs : side;
     return `${nameOf(g.hand[p.index])} → ${nameOf(g.players[targetSide].line[p.target].id)}`;
   };
+  const duelHero = (s: 0 | 1) => {
+    const roster = g.players[s].line;
+    const selected = g.pair?.[s] ?? (s === side ? own : enemy);
+    const hero = selected === undefined ? roster.find(f => !f.dead && !f.tilted) ?? roster[0] : roster[selected];
+    return <div className={`duel-hero f${heroes[hero.id].faction}`}>
+      <CardArt id={hero.id} portrait />
+      <div><strong>{nameOf(hero.id)}</strong><span>{hero.hp} PV</span></div>
+    </div>;
+  };
   return <section className="panel arena">
     <div className="toolbar arena-head"><h2>Tour {g.turn}</h2><b>{g.mode === "private" ? "Partie privée" : "Combat"}</b>
       {g.phase !== "done" && <><b>{active ? "Votre initiative" : "Initiative adverse"}</b><time>{left} s</time></>}</div>
-    <small>Adversaire : {g.players[vs].handCount} en main · {g.players[vs].deckCount} en pioche · score {g.players[vs].score}</small>
-    {line(vs)}{g.duel ? <DuelTimeline duel={g.duel} /> : <div className="duel-divider"><span aria-hidden="true">⚔</span>{g.pair && <b>{nameOf(g.players[g.active].line[g.pair[g.active]].id)} contre {nameOf(g.players[g.active === 0 ? 1 : 0].line[g.pair[g.active === 0 ? 1 : 0]].id)}</b>}</div>}{line(side)}
-    <small>Vous : {g.hand.length} en main · {g.players[side].deckCount} en pioche · score {g.players[side].score}</small>
+    <div className="duel-board">
+      <div className="duel-roster">
+        <small>Adversaire · {g.players[vs].handCount} en main · {g.players[vs].deckCount} en pioche · {g.players[vs].score} pts</small>
+        {line(vs)}
+        <small>Vous · {g.hand.length} en main · {g.players[side].deckCount} en pioche · {g.players[side].score} pts</small>
+        {line(side)}
+      </div>
+      <div className="duel-center">{g.duel ? <DuelTimeline duel={g.duel} /> : <div className="duel-divider"><span aria-hidden="true">⚔</span><b>{g.pair ? "Engagement" : "Choix du duel"}</b></div>}</div>
+      <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
+    </div>
     {g.phase === "done" ? <div className="result"><h2>{g.winner === "draw" ? "Match nul" : g.winner === side ? "Victoire" : "Défaite"}</h2><p>{g.reason}</p>
       <button className="primary" disabled={busy} onClick={() => { setBusy(true); void exit().catch(() => {}).finally(() => setBusy(false)); }}>Retour à l’accueil</button></div> : <>
       {g.phase === "pair" && <div className="toolbar"><p>{active ? "Sélectionnez un personnage sur chaque ligne." : "L’adversaire choisit le duel."}</p>
@@ -231,20 +252,27 @@ export default function Home() {
     setBusy(true); void call<{ card: string }>({ op: "booster", buy, operation })
       .then(r => { setDraw({ id: r.card, opening: operation }); return refresh(); }).catch(() => {}).finally(() => setBusy(false));
   }
-  return <main>
-    <header className="masthead"><div><small>✦ JEU DE CARTES EN LIGNE ✦</small><h1>FACTION</h1><p>Choisissez vos champions. Imposez le duel.</p></div>
-      {profile && <div className="identity"><b>{profile.pseudo}</b><span>◈ {profile.coins} épées · {profile.wins} victoire(s)</span><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>}</header>
+  return <main className={view ? "combat-screen" : "hub-screen"}>
+    {!view && <div className="hub-clouds" aria-hidden="true" />}
+    <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
+      {profile && <div className="identity"><b>{profile.pseudo}</b><span>⚔ {profile.coins} épées · {profile.wins} victoire(s)</span><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>}</header>
     {error && <p role="alert" className="error">{error}</p>}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <>
       <Auth db={db} report={report} />
       <section className="factions">{Object.entries(factions).map(([k, f]) => <article key={k} className={`panel f${k}`}><h3>{f.name}</h3><p>{f.theme}</p></article>)}</section>
-    </> : !profile ? <p>Chargement du profil…</p> : view ? <Arena key={`${view.id}-${view.turn}-${view.phase}`} view={view} call={call} update={update}
-      exit={async () => { await call({ op: "ack", id: view.id }); setView(null); setLobby({}); setTab("Jouer"); }} onFinish={onFinish} /> : <>
+    </> : !profile ? <p>Chargement du profil…</p> : view ? <>
+      <Arena key={`${view.id}-${view.turn}-${view.phase}`} view={view} call={call} update={update}
+        exit={async () => { await call({ op: "ack", id: view.id }); setView(null); setLobby({}); setTab("Jouer"); }} onFinish={onFinish} />
+      {view.duel && <SignatureReveal key={`${view.id}-${view.duel.turn}`} steps={view.duel.steps} />}
+    </> : <>
       <nav className="main-menu" aria-label="Menu principal">{tabs.map((t, i) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><span aria-hidden="true">{seals[i]}</span>{t}</button>)}</nav>
-      {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className="panel">
+      {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className="panel lobby-panel">
         <h2>Arène</h2><label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
           {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>
-        {tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <button className="primary" disabled={busy || !!lobby.code} onClick={() => enter("queue")}>Combat</button>) : <>
+        {tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
+          <button className="primary combat-launch" disabled={busy || !!lobby.code} onClick={() => enter("queue")}><span aria-hidden="true">⚔</span> Combat</button>
+          <button aria-label="Ouvrir la partie privée" onClick={() => setTab("Partie privée")}><span aria-hidden="true">⚿</span> Partie privée</button>
+        </div>) : <>
         <h3>Partie privée</h3>
         {lobby.code ? <p>Code à partager : <strong data-testid="lobby-code" className="code">{lobby.code}</strong>{" "}
           <button onClick={() => void navigator.clipboard.writeText(lobby.code!).catch(() => report("Copiez le code affiché."))}>Copier le code</button></p> : <div className="toolbar">
@@ -265,7 +293,7 @@ export default function Home() {
           <button disabled={busy || profile.coins < 20} onClick={() => booster(true)}>Acheter et ouvrir · 20 épées</button></div>
         <div className={`pack-display ${draw && heroes[draw.id]?.rarity === "ultra" ? "ultra-reveal" : ""}`} key={draw?.opening}>
           <div className={`booster-pack ${draw ? "opened" : ""}`} aria-hidden="true"><b>✦</b><strong>FACTION</strong><span>Le pacte des trois</span></div>
-          {draw && <div className="draw"><h3>Carte obtenue</h3><CardFlip id={draw.id} count={profile.collection[draw.id]} /></div>}
+          {draw && <><span className="pack-sword" aria-hidden="true">🗡</span><div className="draw"><h3>Carte obtenue</h3><CardFlip id={draw.id} count={profile.collection[draw.id]} /></div></>}
         </div>
       </section>}
       {tab === "Classement" && <section className="panel"><h2>Classement</h2><p>Toutes les victoires comptent, y compris en partie privée.</p>

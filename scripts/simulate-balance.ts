@@ -1,4 +1,4 @@
-import { canUse, cards, cardTarget, deckLimit, heroes, starterDecks, validDeck, type Deck } from "../src/lib/catalog";
+import { canUse, cards, cardTarget, deckLimit, heroes, starterDecks, validDeck, withDeckSignature, type Deck } from "../src/lib/catalog";
 import { options, perform, start, type Pick, type Side, type State } from "../src/lib/engine";
 
 const alternate = (name: string, index: number, ids: string[]): Deck => ({
@@ -9,10 +9,24 @@ const variants = [
   { ...alternate("Skald · Raideurs du fjord", 1, ["R04", "R02", "R09", "R05", "R19", "R20", "R21", "N11", "N14", "N16", "R22"]), heroes: ["RP4", "RP5", "RP6"] },
   { ...alternate("Xibalba · Portée des jaguars", 2, ["V11", "V12", "V13", "V15", "V16", "V17", "V19", "V20", "V21", "N05", "V04"]), heroes: ["VP4", "VP5", "VP6"] },
 ];
+const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B23", "B18", "B20", "N04", "N09"]);
 const mixed = [
-  { ...alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B23", "B18", "B20", "N04", "N09"]), heroes: ["BP7", "BP8", "BP2"] },
+  { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B15"] },
   { ...alternate("Skald · Équipage de Runa", 1, ["R01", "R02", "R06", "R13", "R15", "N03", "N04", "N05", "N07", "N08"]), heroes: ["RP1", "RP5", "RP3"] },
   { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "N01", "N04", "N05"]), heroes: ["VP4", "VP5", "VP3"] },
+];
+function natureSignature(name: string, hero: string, signature: string): Deck {
+  const deck = starterDecks[2];
+  const replacements = { V26: signature, V05: "V23", N05: "N17" };
+  return {
+    ...deck, name, heroes: [hero, "VP3", "VP1"],
+    cards: deck.cards.map((id, i) => deck.cards[i + 1] !== id && Object.hasOwn(replacements, id) ? replacements[id as keyof typeof replacements] : id),
+  };
+}
+const newSignatures = [
+  { ...mixed[0], name: "Ophir · Rien à signaler", cards: mixed[0].cards.map(id => id === "B23" ? "B24" : id) },
+  natureSignature("Xibalba · Les Dormeurs", "VP7", "V24"),
+  natureSignature("Xibalba · La Sève", "VP8", "V25"),
 ];
 const collection = Object.fromEntries(Object.keys({ ...heroes, ...cards }).map(id => [id, deckLimit(id)]));
 const sides = [0, 1] as const;
@@ -133,7 +147,8 @@ const requestedPolicy = process.argv.find(a => a.startsWith("--policy="))?.split
 const policyArg = requestedPolicy === "tempo" || requestedPolicy === "endurance" ? requestedPolicy : undefined;
 if (requestedPolicy && !policyArg) throw Error("--policy=tempo ou --policy=endurance");
 const decks = process.argv.includes("--starters-only") ? starterDecks :
-  [...starterDecks, ...variants, ...(process.argv.includes("--mixed") ? mixed : [])];
+  [...starterDecks, ...variants, ...(process.argv.includes("--mixed") ? mixed : []),
+    ...(process.argv.includes("--signatures") ? newSignatures : [])].map(withDeckSignature);
 for (const deck of decks) {
   const name = deck.name;
   if (!validDeck(deck, collection)) throw Error(`Deck de simulation invalide : ${name}`);
