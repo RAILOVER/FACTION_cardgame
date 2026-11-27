@@ -109,9 +109,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const miniCards = page.locator(".hand-slot > .card");
         await miniCards.evaluateAll(cards => Promise.allSettled(cards.flatMap(card => card.getAnimations().map(animation => animation.finished))));
         const [left, center, right] = await Promise.all([miniCards.first(), miniCards.nth(2), miniCards.last()].map(card => card.boundingBox()));
-        expect(left!.y).toBeGreaterThan(center!.y);
-        expect(right!.y).toBeGreaterThan(center!.y);
-        expect((await miniCards.nth(1).boundingBox())!.x).toBeLessThan(left!.x + left!.width);
+        expect(left!.y).toBe(center!.y);
+        expect(right!.y).toBe(center!.y);
+        expect((await miniCards.nth(1).boundingBox())!.x).toBeGreaterThan(left!.x + left!.width);
         expect(center!.width).toBeLessThan(85);
         expect(left!.y + left!.height).toBeLessThan(size.height);
         expect(right!.y + right!.height).toBeLessThan(size.height);
@@ -123,7 +123,6 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         await expect(preview.locator(".card-name")).toHaveText(await miniCards.nth(2).locator(".card-name").innerText());
         await expect(preview.locator(".card-body")).toHaveText(await miniCards.nth(2).locator(".card-body").textContent() ?? "");
         await expect(preview.locator(".card-body")).toBeVisible();
-        await expect.poll(async () => (await miniCards.nth(2).boundingBox())!.y).toBeLessThan(center!.y);
         const hoveredHandCard = (await miniCards.nth(2).boundingBox())!;
         const handBox = await page.locator(".hand").boundingBox();
         const portraitBox = await page.locator(".duel-champions").boundingBox();
@@ -163,14 +162,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         }
         const plate = (await page.locator(".duel-plate-own").boundingBox())!;
         expect(left!.x).toBeGreaterThan(plate.x + plate.width);
-        expect(right!.x + right!.width).toBeLessThan((await page.locator(".duelist-order").last().boundingBox())!.x);
+        const order = (await page.locator(".duelist-order").last().boundingBox())!;
+        expect(order.y + order.height).toBeLessThan(handBox!.y);
         expect(previewBox!.x).toBeGreaterThan(rosterBox!.x + rosterBox!.width);
         expect(previewBox!.x).toBeGreaterThan(enemyRosterBox!.x + enemyRosterBox!.width);
         expect(previewBox!.y + previewBox!.height).toBeLessThan(actionsBox!.y);
-        expect(previewBox!.y + previewBox!.height).toBeLessThan((await page.locator(".rail-cards").boundingBox())!.y);
+        expect(previewBox!.x + previewBox!.width).toBeLessThan((await page.locator(".rail-cards").boundingBox())!.x);
         expect(previewBox!.x + previewBox!.width).toBeLessThan(portraitBox!.x);
         expect(previewBox!.y + previewBox!.height).toBeLessThan(handBox!.y);
-        expect(previewBox!.width).toBeGreaterThan(hoveredHandCard.width * 1.5);
+        expect(previewBox!.width).toBeGreaterThan(hoveredHandCard.width * 2.2);
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
         if (evidence) {
           await preview.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
@@ -186,12 +186,35 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
     await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
   }
+  const replaySides = await Promise.all([first, second].map(async page => {
+    const card = page.locator(".duel-replay-card");
+    await expect(card).toBeVisible();
+    const origin = await card.getAttribute("data-origin");
+    const firstCard = await card.getAttribute("data-card");
+    if (page === first && evidence) {
+      await card.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
+      await card.evaluate(element => element.getAnimations().forEach(animation => { animation.pause(); animation.currentTime = 270; }));
+      await page.screenshot({ path: `${evidence}-played-card.png` });
+    }
+    await page.mouse.click(16, Math.round(viewport.height / 2));
+    await expect(card).toHaveAttribute("data-origin", origin === "own" ? "enemy" : "own");
+    await expect(card.locator(".card-body")).toBeVisible();
+    const secondCard = await card.getAttribute("data-card");
+    const damage = page.locator(".duel-float[data-gem=hp][data-negative]").first();
+    await expect(damage).toBeVisible();
+    await expect(damage).toContainText(/PV −\d+/);
+    if (page === first && evidence) await page.screenshot({ path: `${evidence}-damage.png` });
+    await expect(page.locator(".duel-skip")).toBeHidden();
+    return { origin, cards: [firstCard, secondCard] };
+  }));
+  expect(replaySides[0].origin).not.toBe(replaySides[1].origin);
+  expect(replaySides[0].cards).toEqual(replaySides[1].cards);
   for (const page of [first, second]) {
     await page.getByText("Résolution en N", { exact: true }).filter({ visible: true }).click();
     await expect(page.getByRole("heading", { name: "Résolution en N" })).toBeVisible();
     await expect(page.locator(".duel-timeline .card-flip")).toHaveCount(2);
     await expect.poll(() => page.locator(".duel-timeline .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalWidth))).toEqual([744, 744]);
-    await expect(page.locator(".duel-timeline .impact").first()).toContainText(/PV/);
+    await expect(page.locator(".duel-timeline .impact").filter({ hasText: /PV/ }).first()).toBeVisible();
     await expect(page.locator(".fighter.tilted")).toHaveCount(2);
   }
   if (evidence) {
@@ -225,13 +248,22 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
     await expect(first.getByRole("heading", { name: "Victoire" })).toBeVisible();
     await expect(second.getByRole("heading", { name: "Défaite" })).toBeVisible();
-    await Promise.all([first, second].map(page => page.getByRole("button", { name: "Retour à l’accueil" }).click()));
+    const result = first.getByRole("region", { name: "Bilan du combat" });
+    await expect(result.getByText("PERFECT", { exact: true })).toBeVisible();
+    await expect(result.getByText(/\+10 épées/)).toBeVisible();
+    if (evidence && !firstVictoryCaptured) {
+      firstVictoryCaptured = true;
+      await expect(result.getByRole("row", { name: "Cartes jouées 1 1" })).toBeVisible();
+      await first.screenshot({ path: `${evidence}-perfect.png` });
+    }
+    await Promise.all([first, second].map(page => page.getByRole("button", { name: "Menu", exact: true }).click()));
   }
+  let firstVictoryCaptured = false;
   await finish();
   await first.getByRole("button", { name: "Classement", exact: true }).click();
   await expect(first.getByRole("row").filter({ hasText: `A${tag}` })).toContainText("1");
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByRole("status", { name: "1 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "1 booster(s) gratuit(s) · 10 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Ouvrir un booster gratuit" }).click();
   await expect(first.locator(".booster-pack.opened .pack-half")).toHaveCount(2);
   await expect(first.getByRole("heading", { name: "Carte obtenue" })).toHaveCount(0);
@@ -251,7 +283,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await first.screenshot({ path: `${evidence}-booster.png` });
   }
   await first.getByRole("button", { name: "Terminé" }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 5 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 10 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Jouer", exact: true }).click();
   for (let i = 0; i < 3; i++) {
     await first.getByRole("button", { name: "Combat", exact: true }).click();
@@ -260,11 +292,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await finish();
   }
   await first.getByRole("button", { name: "Boutique", exact: true }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 20 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 40 épées" })).toBeVisible();
   await first.getByRole("button", { name: "Acheter et ouvrir · 20 épées" }).click();
   await first.getByRole("button", { name: "Retourner la carte" }).click();
   await first.getByRole("button", { name: "Terminé" }).click();
-  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
+  await expect(first.getByRole("status", { name: "0 booster(s) gratuit(s) · 20 épées" })).toBeVisible();
   await second.getByRole("button", { name: "Boutique", exact: true }).click();
   await expect(second.getByRole("status", { name: "1 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await Promise.all([a.close(),b.close()]);
@@ -297,13 +329,13 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   await page.getByLabel("Identifiant").fill(`Sig${Date.now().toString(36)}`);
   await page.getByLabel("Mot de passe").fill("local-test-password-123");
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
-  await expect(page.locator(".signature-scene")).toHaveCount(1);
-  await expect(page.locator(".signature-scene")).toBeVisible();
-  await expect(page.locator(".signature-scene")).toContainText("Nothing ever happens");
+  const scene = page.locator('.duel-replay-card[data-card="B24"][data-phase="effect"]');
+  await expect(scene).toHaveCount(1);
+  await expect(scene).toBeVisible();
+  await expect(scene).toContainText("Nothing ever happens");
   if (process.env.FACTION_EVIDENCE) {
     await page.locator(".signature-picture .art").evaluate((img: HTMLImageElement) => img.decode());
     await page.locator(".fighter .art").evaluateAll(images => Promise.all(images.map(img => (img as HTMLImageElement).decode())));
-    const scene = page.locator(".signature-scene");
     await scene.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 950; }));
     await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-signature.png` });
     await scene.evaluate(e => e.getAnimations({ subtree: true }).forEach(a => a.play()));
@@ -311,7 +343,11 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   expect([200, 206]).toContain((await sound).status());
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
   await page.getByRole("button", { name: "Nothing ever happens · Passer l’animation" }).click();
-  await expect(page.locator(".signature-scene")).toHaveCount(0);
+  await expect(scene).toHaveCount(0);
+  const cancelled = page.locator('.duel-replay-card[data-card="B23"]');
+  await expect(cancelled.getByText("Annulée", { exact: true })).toBeVisible();
+  await expect(cancelled.locator(".signature-effect")).toHaveCount(0);
+  expect([...requested]).toEqual(["/sfx/B24.mp3"]);
 });
 
 test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ page }) => {
@@ -399,34 +435,48 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   for (const [id, card] of signatures) {
     const overlay = page.getByRole("button", { name: `${card.name} · Passer l’animation`, exact: true });
     await expect(overlay).toBeVisible();
-    const art = overlay.locator(".signature-picture .art");
+    const scene = page.locator(`.duel-replay-card[data-card="${id}"]`);
+    const art = scene.locator(".signature-picture .art");
     await expect(art).toHaveAttribute("src", `/cards/${id}.webp`);
     await art.evaluate((img: HTMLImageElement) => img.decode());
-    const sizes = await overlay.evaluate(element => {
-      const grow = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "signature-grow")!;
+    const sizes = await scene.evaluate(element => {
+      const grow = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "duel-card-in")!;
       grow.pause();
       grow.currentTime = 0;
       const start = element.getBoundingClientRect().width;
-      grow.currentTime = 825;
+      grow.currentTime = 330;
       const { width, height, y } = element.getBoundingClientRect();
       const rail = document.querySelector(".arena-rail")!.getBoundingClientRect();
-      grow.currentTime = 4650;
-      const end = element.getBoundingClientRect().width;
-      grow.currentTime = 825;
-      return { width, height, offset: Math.abs(y + height / 2 - rail.y), start, end, viewport: innerWidth };
+      return { width, offset: Math.abs(y + height / 2 - rail.y), start, viewport: innerWidth };
     });
     expect(sizes.width).toBeGreaterThan(sizes.start * 2);
-    expect(sizes.end).toBeLessThan(sizes.width / 2);
     expect(sizes.width).toBeLessThan(sizes.viewport / 3);
     expect(sizes.offset).toBeLessThan(3);
+    await expect(scene.locator(".signature-effect")).toBeVisible();
     if (evidence) {
-      await overlay.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
+      await scene.evaluate(element => element.getAnimations({ subtree: true }).forEach(animation => {
         animation.pause();
         animation.currentTime = 825;
       }));
       await page.screenshot({ path: `${evidence}-${id}.png` });
     }
+    if (id === signatures[0][0]) {
+      const end = await scene.evaluate(element => new Promise<number>(resolve => {
+        const observer = new MutationObserver(() => {
+          if (element.getAttribute("data-phase") !== "land") return;
+          observer.disconnect();
+          requestAnimationFrame(() => {
+            const land = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "duel-card-out")!;
+            land.pause();
+            land.currentTime = 299;
+            resolve(element.getBoundingClientRect().width);
+          });
+        });
+        observer.observe(element, { attributes: true, attributeFilter: ["data-phase"] });
+      }));
+      expect(end).toBeLessThan(sizes.width / 2);
+    }
     await overlay.click();
   }
-  await expect(page.locator(".signature-scene")).toHaveCount(0);
+  await expect(page.locator(".duel-replay-card")).toHaveCount(0);
 });

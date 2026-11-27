@@ -7,13 +7,16 @@ type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTu
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number };
 type Impact = { side: Side; hero: string; delta: number };
-export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; impacts: Impact[] };
-type Duel = { turn: number; steps: DuelStep[] };
+export type DuelStats = { amin: number; amax: number; def: number; spi: number };
+export type StatChange = { side: Side; hero: string; stat: keyof DuelStats; delta: number };
+export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; impacts: Impact[]; statChanges?: StatChange[] };
+type Duel = { turn: number; steps: DuelStep[]; opening?: { hero: string; hp: number; stats: DuelStats }[] };
+type Totals = { damageDealt: number; damageTaken: number; cardsPlayed: number };
 export type State = {
   players: [Player, Player]; active: Side; phase: Phase; turn: number; deadline: number;
   pair: [number, number] | null; committed: [Pick[] | null, Pick[] | null];
   discarded: [number[] | null, number[] | null]; winner: Side | "draw" | null;
-  reason: string | null; log: string[]; serial: number; duel?: Duel;
+  reason: string | null; log: string[]; serial: number; duel?: Duel; totals?: [Totals, Totals];
 };
 type Command = { kind: "pair"; own: number; enemy: number } | { kind: "play"; picks: Pick[] } |
   { kind: "discard"; indices: number[] } | { kind: "resign" };
@@ -41,7 +44,8 @@ export function start(decks: [Deck, Deck], now: number, rng: Random): State {
     hand: [], deck: shuffle(d.cards, rng), discard: [], score: 0, tired: false, missed: 0,
   });
   const s: State = { players: [player(decks[0]), player(decks[1])], active: rng(2) as Side, phase: "pair",
-    turn: 1, deadline: now, pair: null, committed: [null, null], discarded: [null, null], winner: null, reason: null, log: [], serial: 0 };
+    turn: 1, deadline: now, pair: null, committed: [null, null], discarded: [null, null], winner: null, reason: null, log: [], serial: 0,
+    totals: [{ damageDealt: 0, damageTaken: 0, cardsPlayed: 0 }, { damageDealt: 0, damageTaken: 0, cardsPlayed: 0 }] };
   nextTurn(s, now);
   return s;
 }
@@ -205,6 +209,10 @@ function resolve(s: State, rng: Random) {
     const dmg = Math.max(0, power);
     target.hp -= dmg;
     stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg });
+    if (s.totals) {
+      s.totals[i].damageDealt += dmg;
+      s.totals[other(i)].damageTaken += dmg;
+    }
     s.players[i].score += Math.max(0, Math.min(target.hp + dmg, dmg));
     if (dmg) announce(s, `${heroes[target.id].name} subit ${dmg} dégât(s).`);
     return dmg;
@@ -311,6 +319,20 @@ function resolve(s: State, rng: Random) {
     if (own) queueHeal(i, me, own, card.type === "Théurgie");
     if (ally && target !== undefined) queueHeal(i, s.players[i].line[target], ally, card.type === "Théurgie");
   }
+  const statKeys = ["amin", "amax", "def", "spi"] as const;
+  const snapshot = () => sides.map(i => {
+    const { amin, amax, def, spi } = values(i);
+    return { amin, amax, def, spi };
+  });
+  const opening = snapshot().map((stats, i) => ({ hero: f[i].id, hp: openingHP[i], stats }));
+  function recordChanges(before: DuelStats[]) {
+    const after = snapshot();
+    const changes = sides.flatMap(side => statKeys.flatMap(stat => {
+      const delta = after[side][stat] - before[side][stat];
+      return delta ? [{ side, hero: f[side].id, stat, delta }] : [];
+    }));
+    if (changes.length) stage.statChanges = changes;
+  }
   const revealed = s.committed.map((p, i) => p!.map(q => ({ id: s.players[i].hand[q.index], target: q.target })));
   const cancelFirst = revealed.map(line => line[0] && cards[line[0].id].effects?.some(e => e.kind === "cancel"));
   for (let n = 0; n < 2; n++) for (const i of order) {
@@ -325,8 +347,10 @@ function resolve(s: State, rng: Random) {
       announce(s, `${cards[id].name} est annulée.`);
       continue;
     }
+    const before = snapshot();
     const slot = cards[id].slot;
     announce(s, `${h[i].name} joue ${cards[id].name}.`);
+    if (s.totals) s.totals[i].cardsPlayed++;
     if (slot) {
       if (me.attached[slot]) s.players[i].discard.push(me.attached[slot].id);
       const immediate = ["B06", "R06"].includes(id);
@@ -371,6 +395,7 @@ function resolve(s: State, rng: Random) {
       case "V12": if (active(i)) attack(i, 1); else x.def++; if (target !== undefined) later[i].push(() => heal(i, s.players[i].line[target], 2)); break;
       default: applyEffects(i, cards[id], target, n === 1 && !cancelFirst[j] && cards[revealed[i][0].id].sequel === id);
     }
+    recordChanges(before);
   }
   for (const i of order) {
     const x = values(i), j = other(i);
@@ -381,6 +406,7 @@ function resolve(s: State, rng: Random) {
     }
   }
   stage = step("Fin du duel");
+  const beforeClosing = snapshot();
   for (const i of order) {
     if (f[i].id === "BP6" && inOrder(i) && !stats[i].spell) heal(i, f[i], 2);
     if (f[i].id === "VP8" && inOrder(i)) heal(i, f[i], 1);
@@ -390,6 +416,7 @@ function resolve(s: State, rng: Random) {
     p.hand = p.hand.filter((_, n) => !picked.has(n));
     for (let n = 0; n < draws[i] && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);
   }
+  recordChanges(beforeClosing);
   sides.forEach(i => s.players[i].line.forEach(q => {
     if (!q.dead && q.hp <= 0) {
       q.dead = true; q.hp = 0;
@@ -399,14 +426,22 @@ function resolve(s: State, rng: Random) {
     }
   }));
   f.forEach(q => { if (!q.dead) q.tilted = true; });
-  s.duel = { turn: s.turn, steps: steps.filter((entry, i) => entry.side !== undefined || entry.impacts.length || i === steps.length - 1) };
+  s.duel = { turn: s.turn, opening, steps: steps.filter((entry, i) => entry.side !== undefined || entry.impacts.length || i === steps.length - 1) };
+}
+
+export function matchSummary(s: State) {
+  if (s.phase !== "done") return;
+  const remaining = s.players.map(player => player.line.filter(hero => !hero.dead).length);
+  const perfect = typeof s.winner === "number" && remaining[s.winner] === 3;
+  return { perfect, turns: s.turn, players: sides.map(side => ({ ...s.totals?.[side], remaining: remaining[side],
+    swords: s.winner === side ? (perfect ? 10 : 5) : 0 })) };
 }
 
 export function playerView(s: State, side: Side) {
   const { phase, turn, deadline, active, pair, winner, reason, log, duel } = s;
   const p = s.players[side];
-  return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined,
-    players: s.players.map(({ line, deck, hand, score }) => ({ line, handCount: hand.length, deckCount: deck.length, score })),
+  return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined, summary: matchSummary(s),
+    players: s.players.map(({ line, deck, hand, discard, score }) => ({ line, handCount: hand.length, deckCount: deck.length, discardCount: discard.length, score })),
     hand: p.hand, locked: phase === "play" ? s.committed[side] !== null : phase === "discard" ? s.discarded[side] !== null : false,
     commitments: s.committed.map(value => value !== null),
     first: options(s, side), second: Object.fromEntries(options(s, side).map(p => [p.index, options(s, side, p)])),

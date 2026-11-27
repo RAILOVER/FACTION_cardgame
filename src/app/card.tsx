@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cards, factions, heroes, type Hero } from "../lib/catalog";
+import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
 
@@ -10,13 +11,15 @@ export function CardArt({ id, eager }: { id: string; eager?: boolean }) {
     decoding="async" onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
 }
 
-export function HeroStats({ hero, hp, large }: { hero: Hero; hp?: number; large?: boolean }) {
+export type Gem = "defense" | "attack" | "spirit" | "hp";
+
+export function HeroStats({ hero, hp, large, values = hero, pulse }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[] }) {
   const stats = [
-    ["defense", "Défense", hero.def], ["attack", "Attaque", `${hero.amin}/${hero.amax}`],
-    ["spirit", "Esprit", hero.spi], ["hp", "Points de vie", Math.max(0, hp ?? hero.hp)],
+    ["defense", "Défense", values.def], ["attack", "Attaque", `${values.amin}/${values.amax}`],
+    ["spirit", "Esprit", values.spi], ["hp", "Points de vie", Math.max(0, hp ?? hero.hp)],
   ] as const;
   return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
-    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" title={`${label} : ${value}`}>
+    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
       <img src={`/ui/gem-${key}.webp`} alt={label} /><b>{value}</b>
     </span>)}
   </span>;
@@ -27,10 +30,11 @@ type CardProps = {
   count?: number;
   hp?: number;
   eager?: boolean;
+  artOverlay?: ReactNode;
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, eager, children }: CardProps) {
+export function CardFace({ id, count, hp, eager, artOverlay, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
@@ -38,7 +42,8 @@ export function CardFace({ id, count, hp, eager, children }: CardProps) {
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
   return <span className={`card ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}>
     <span className="card-picture">
-      <CardArt id={id} eager={eager} />
+      {artOverlay !== undefined ? <span className="signature-picture"><CardArt id={id} eager={eager} />{artOverlay}</span> :
+        <CardArt id={id} eager={eager} />}
       {entry.faction === "N" ? <span className="card-crest" title={faction} aria-label={faction}>◇</span> :
         <img className="card-crest faction-badge" src={`/ui/badge-${entry.faction}.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>

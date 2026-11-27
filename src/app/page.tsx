@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } 
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
-import { SignatureReveal } from "./signature";
+import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 
 type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
 type View = GameView & { id: string; version: number; mode: string; names?: string[] };
@@ -99,11 +99,41 @@ function DuelTimeline({ duel }: { duel: NonNullable<GameView["duel"]> }) {
       {step.impacts.map((impact, n) => <span key={n} className={`impact ${impact.delta > 0 ? "heal" : ""}`}>
         {nameOf(impact.hero)} <b>{impact.delta > 0 ? "+" : impact.delta === 0 ? "" : "−"}{Math.abs(impact.delta)} PV</b>
       </span>)}
+      {stepEffects(step).filter(effect => effect.gem !== "hp").map((effect, n) => <span key={`stat-${n}`} className={`impact ${!effect.negative ? "heal" : ""}`}>
+        {nameOf(effect.hero)} <b>{effect.label}</b>
+      </span>)}
     </li>)}</ol>
   </section>;
 }
 
-function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Api; update: (g: View) => void; exit: () => Promise<void>; onFinish: () => void }) {
+function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (replay: boolean) => void }) {
+  const won = game.winner === game.side;
+  const summary = game.summary;
+  const own = summary?.players[game.side], foe = summary?.players[game.side === 0 ? 1 : 0];
+  return <section className="result match-result" aria-label="Bilan du combat">
+    <h2>{game.winner === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h2>
+    {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
+    <p>{game.reason} · {summary?.turns ?? game.turn} tour(s)</p>
+    <table><thead><tr><th scope="col">Bilan</th><th scope="col">Vous</th><th scope="col">Adversaire</th></tr></thead>
+      <tbody>{([["damageDealt", "Dégâts infligés"], ["damageTaken", "Dégâts reçus"], ["cardsPlayed", "Cartes jouées"],
+        ["remaining", "Héros restants"]] as const).map(([key, label]) =>
+        <tr key={key}><th scope="row">{label}</th><td>{own?.[key] ?? "—"}</td><td>{foe?.[key] ?? "—"}</td></tr>)}</tbody>
+    </table>
+    <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{own?.swords ?? 0} épées
+      {won && summary?.perfect && <small> dont +5 pour le Perfect</small>}</p>
+    <footer><button className="primary" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
+      <button disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
+  </section>;
+}
+
+type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (replay: boolean) => Promise<void>; onFinish: () => void };
+
+function MatchArena(props: ArenaProps) {
+  const replay = useDuelReplay(props.view.duel);
+  return <Arena key={props.view.phase} {...props} replay={replay} />;
+}
+
+function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & { replay: ReturnType<typeof useDuelReplay> }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
   const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number }>();
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
@@ -128,12 +158,11 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
       onClick={() => s === side ? setOwn(i) : setEnemy(i)}>
       <CardFace id={f.id} hp={f.hp} eager /><small>{status}</small>
       <small>{Object.values(f.attached).map(a => nameOf(a.id)).join(" · ")}</small>
-    </button></div>;
+    </button>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={replay.effects.filter(effect => effect.side === s && effect.hero === f.id)} />}</div>;
   })}</div>;
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
-  const previewIndex = hoveredCard ?? focusedCard ?? pickedCard ?? -1;
-  const preview = g.hand[previewIndex];
+  const preview = g.hand[hoveredCard ?? focusedCard ?? pickedCard ?? -1];
   const ownDuelist = g.pair?.[side] ?? own;
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
@@ -150,15 +179,22 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     const selected = g.pair?.[s] ?? (s === side ? own : enemy);
     const hero = selected === undefined ? roster.find(f => !f.dead && !f.tilted) ?? roster[0] : roster[selected];
     const stats = heroes[hero.id];
+    const values = replay.values?.[s];
+    const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
     return <div className={`duel-hero f${stats.faction}`}>
       <div className="duelist-portrait"><CardArt id={hero.id} eager /></div>
-      <HeroStats hero={stats} hp={hero.hp} large />
+      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats} pulse={effects.map(effect => effect.gem)} large />
+      <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>
-    <img src={`/cards/${g.players[s].line[0].id}.webp`} alt="" /><strong>{g.names?.[s] ?? (s === side ? "Vous" : "Adversaire")}</strong>
-    <span title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Score">◆ {g.players[s].score}</span>
+    <img src={`/cards/${g.players[s].line[0].id}.webp`} alt="" />
+    <div className="plate-info"><strong>{g.names?.[s] ?? (s === side ? "Vous" : "Adversaire")}</strong>
+      <div className="plate-counters"><span title="Cartes en pioche">▥ {g.players[s].deckCount}</span>
+        <span title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Cartes défaussées">▧ {g.players[s].discardCount}</span></div>
+    </div>
+    <span className="initiative-coin" title={s === g.active ? "Joue en premier" : "Joue en second"}>{s === g.active ? "1" : "2"}</span>
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
   return <section className="arena arena-canvas">
@@ -168,15 +204,18 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
       <h2>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
-      <div className="rail-cards">{committed.length ? committed.map((step, i) => <span className="rail-card" key={i} title={step.label}><CardArt id={step.card!} eager /></span>) :
+      <div className="rail-cards">{committed.length ? committed.map((step, i) => i < replay.revealed ?
+        <span className="rail-card" key={i} title={step.label}><CardArt id={step.card!} eager /></span> :
+        <span className="rail-card rail-back is-committed" key={i} aria-hidden="true">◇</span>) :
         [vs, side].map(s => <span className={`rail-card rail-back ${g.commitments[s] ? "is-committed" : ""}`} key={s} aria-hidden="true">◇</span>)}</div>
       {g.phase === "discard" && !g.locked && <button className="next-turn" title="Tour suivant" aria-label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })}>❯</button>}
       <time>{left} s</time>
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
     {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} eager /></aside>}
-    {g.phase === "done" ? <div className="result"><h2>{g.winner === "draw" ? "Match nul" : g.winner === side ? "Victoire" : "Défaite"}</h2><p>{g.reason}</p>
-      <button className="primary" disabled={busy} onClick={() => { setBusy(true); void exit().catch(() => {}).finally(() => setBusy(false)); }}>Retour à l’accueil</button></div> : <>
+    {g.phase === "done" ? !replay.step && <MatchResult game={g} busy={busy} exit={rematch => {
+      setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
+    }} /> : <>
       <div className="arena-actions">
       {g.phase === "pair" && <div className="toolbar"><p>{active ? "Sélectionnez un personnage sur chaque ligne." : "L’adversaire choisit le duel."}</p>
         {active && <button className="primary" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })}>Confirmer le duel</button>}</div>}
@@ -197,7 +236,6 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
         const unplayable = g.phase === "play" && !g.locked ? !selected && !eligible :
           g.phase === "pair" && ownDuelist !== undefined && !canUse(heroes[g.players[side].line[ownDuelist].id], cards[id]);
         return <div key={i} className="hand-slot" data-selected={selected} data-unplayable={unplayable || undefined}
-          data-previewed={(i === previewIndex && !detail) || undefined} style={{ "--spread": i - (g.hand.length - 1) / 2 } as CSSProperties}
           tabIndex={available ? undefined : 0} onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
           <CardFace id={id} eager />
@@ -215,6 +253,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
         <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>
     </>}
     <details className="log"><summary>Journal du combat</summary><ol reversed>{g.log.slice(-20).reverse().map((event,i) => <li key={i}>{event}</li>)}</ol></details>
+    <DuelReplay replay={replay} side={side} cardCount={committed.length} />
   </section>;
 }
 
@@ -291,9 +330,12 @@ export default function Home() {
       <Auth db={db} report={report} />
       <section className="factions">{Object.entries(factions).map(([k, f]) => <article key={k} className={`panel f${k}`}><h3>{f.name}</h3><p>{f.theme}</p></article>)}</section>
     </> : !profile ? <p>Chargement du profil…</p> : view ? <>
-      <Arena key={`${view.id}-${view.turn}-${view.phase}`} view={view} call={call} update={update}
-        exit={async () => { await call({ op: "ack", id: view.id }); setView(null); setLobby({}); setTab("Jouer"); }} onFinish={onFinish} />
-      {view.duel && <SignatureReveal key={`${view.id}-${view.duel.turn}`} steps={view.duel.steps} />}
+      <MatchArena key={`${view.id}-${view.turn}`} view={view} call={call} update={update}
+        exit={async rematch => {
+          await call({ op: "ack", id: view.id });
+          setView(null); setLobby({}); setTab(rematch && view.mode === "private" ? "Partie privée" : "Jouer");
+          if (rematch) enter(view.mode === "private" ? "create" : "queue");
+        }} onFinish={onFinish} />
     </> : <>
       {!shop && <nav className="main-menu" aria-label="Menu principal">
         {tab !== "Jouer" && <button onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" />Jouer</button>}

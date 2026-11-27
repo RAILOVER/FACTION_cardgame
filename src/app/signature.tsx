@@ -1,9 +1,6 @@
-import { useEffect, useState, type CSSProperties } from "react";
-import { cards } from "../lib/catalog";
-import type { DuelStep } from "../lib/engine";
-import { CardArt } from "./card";
+import { useEffect } from "react";
 
-const moves: Record<string, [string, string, string]> = {
+export const signatureMoves: Record<string, [string, string, string]> = {
   B23: ["✦", "#69e6ff", "shock"], B24: ["✹", "#fda16e", "puff"],
   B25: ["✒", "#8eacff", "slash"], B26: ["✧", "#ffd199", "slash"],
   B27: ["◫", "#a9ddff", "guard"], B28: ["ϟ", "#92cdff", "pulse"],
@@ -17,28 +14,15 @@ const moves: Record<string, [string, string, string]> = {
   V30: ["☂", "#95f1ff", "pulse"], V31: ["✴", "#e3ffce", "guard"],
 };
 
-function SignatureMove({ id, next }: { id: string; next: () => void }) {
-  const [glyph, color, motion] = moves[id];
+const sounds = new Set(["B23", "B24", "R23", "V25"]);
+
+export function SignatureSound({ id }: { id: string }) {
   useEffect(() => {
+    if (!sounds.has(id)) return;
     const audio = new Audio(`/sfx/${id}.mp3`);
     audio.volume = .65;
     void audio.play().catch(() => {});
     return () => audio.pause();
   }, [id]);
-  useEffect(() => {
-    const timer = setTimeout(next, 4700);
-    return () => clearTimeout(timer);
-  }, [next]);
-
-  return <button className={`signature-scene signature-${motion}`} type="button" onClick={next} aria-label={`${cards[id].name} · Passer l’animation`}
-    style={{ "--accent": color } as CSSProperties}>
-    <span className="signature-picture"><CardArt id={id} eager /><span className="signature-effect" aria-hidden="true">{glyph}</span></span>
-    <strong role="status">{cards[id].name}</strong>
-  </button>;
-}
-
-export function SignatureReveal({ steps }: { steps: DuelStep[] }) {
-  const [index, setIndex] = useState(0);
-  const id = steps.flatMap(({ card, cancelled }) => !cancelled && card && Object.hasOwn(moves, card) ? [card] : [])[index];
-  return id ? <SignatureMove key={`${id}-${index}`} id={id} next={() => setIndex(index + 1)} /> : null;
+  return null;
 }

@@ -131,10 +131,27 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.deepEqual(duel, playerView(end, 1).duel);
   assert.deepEqual(duel?.steps.flatMap(step => step.card ? [step.card] : []), ["B01", "N03", "B03"]);
   assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -4 }]);
+  assert.equal(duel?.opening?.[1].hp, heroes.RP1.hp);
+  assert.deepEqual(duel?.steps[1].statChanges, [{ side: 1, hero: "RP1", stat: "spi", delta: 2 }]);
+  assert.deepEqual(duel?.steps[2].statChanges, [
+    { side: 1, hero: "RP1", stat: "amin", delta: -1 },
+    { side: 1, hero: "RP1", stat: "amax", delta: -1 },
+  ]);
   assert.equal(end.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin - 1 - heroes.BP1.def));
   assert.equal(end.players[1].line[0].hp, heroes.RP1.hp - 4);
   assert.deepEqual(end.log.slice(2, 6), ["Ilyr joue Sceau vif.", "Hald subit 4 dégât(s).", "Hald joue Sang-froid.", "Ilyr joue Encre froide."]);
   assert.equal(end.phase, "discard");
+  const summary = playerView(perform(end, 1, { kind: "resign" }, 4, min), 0).summary;
+  const returnedDamage = heroes.RP1.amin - 1 - heroes.BP1.def;
+  assert.deepEqual(summary, { perfect: true, turns: 2, players: [
+    { damageDealt: 4, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 10 },
+    { damageDealt: returnedDamage, damageTaken: 4, cardsPlayed: 1, remaining: 3, swords: 0 },
+  ] });
+  const wounded = structuredClone(end);
+  Object.assign(wounded.players[0].line[1], { hp: 0, dead: true });
+  const nonPerfect = playerView(perform(wounded, 1, { kind: "resign" }, 4, min), 0).summary;
+  assert.equal(nonPerfect?.perfect, false);
+  assert.equal(nonPerfect?.players[0].swords, 5);
   const next = perform(perform(end, 0, { kind: "discard", indices: [] }, 4, min), 1, { kind: "discard", indices: [] }, 5, min);
   assert.equal(next.active, 1);
   assert.equal(next.turn, 3);
