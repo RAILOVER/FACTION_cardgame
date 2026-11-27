@@ -112,6 +112,7 @@ export const cards: Record<string, Card> = {
   B20: entry("B", "common", "Sortilège", "Lecture à rebours", "L’adversaire du duel perd 1 en Attaque. Votre personnage gagne 1 en Esprit.", [e("foeAttack", -1), e("spirit", 1)]),
   B21: entry("B", "common", "Action", "Table des sceaux", "Votre personnage gagne 1 en Esprit. S’il porte une Armure, il gagne aussi 1 en Défense.", [e("spirit", 1), e("defense", 1, "armored")]),
   B22: entry("B", "rare", "Sortilège", "Dernier folio", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 5 si l’Ordre de votre personnage est actif.", [e("magic", 4), e("magic", 1, "order")], { unique: true }),
+  B23: entry("B", "common", "Sortilège", "MOG", "L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Attaque.", [e("foeSpirit", -1), e("attack", 1)]),
 
   R13: entry("R", "base", "Action", "Fer encore chaud", "Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne 1 en Attaque supplémentaire.", [e("attack", 1), e("attack", 1, "armed")]),
   R14: entry("R", "base", "Action", "Brèche du fjord", "Votre personnage gagne 1 en Attaque. À l’initiative, l’adversaire du duel perd aussi 1 en Défense.", [e("attack", 1), e("foeDefense", -1, "initiative")]),

@@ -10,7 +10,7 @@ const variants = [
   { ...alternate("Xibalba · Portée des jaguars", 2, ["V11", "V12", "V13", "V15", "V16", "V17", "V19", "V20", "V21", "N05", "V04"]), heroes: ["VP4", "VP5", "VP6"] },
 ];
 const mixed = [
-  { ...alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B15", "B18", "B20", "N04", "N09"]), heroes: ["BP7", "BP8", "BP2"] },
+  { ...alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B23", "B18", "B20", "N04", "N09"]), heroes: ["BP7", "BP8", "BP2"] },
   { ...alternate("Skald · Équipage de Runa", 1, ["R01", "R02", "R06", "R13", "R15", "N03", "N04", "N05", "N07", "N08"]), heroes: ["RP1", "RP5", "RP3"] },
   { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", "V06", "V13", "V15", "V16", "N01", "N04", "N05"]), heroes: ["VP4", "VP5", "VP3"] },
 ];

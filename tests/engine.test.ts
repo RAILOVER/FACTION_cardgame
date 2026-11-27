@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import artBriefs from "../docs/art_briefs.json";
 import { baseCollection, canUse, cards, drawBooster, heroes, starterDecks, validDeck, withBaseCollection } from "../src/lib/catalog";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
@@ -8,7 +9,7 @@ const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 20);
-  assert.equal(Object.keys(cards).length, 82);
+  assert.equal(Object.keys(cards).length, 83);
   assert.equal(Object.keys(baseCollection).length, 67);
   assert.ok(starterDecks.every(d => validDeck(d, baseCollection)));
   const unlocked = { ...starterDecks[0], heroes: ["BP1", "BP2", "BP4"] };
@@ -16,6 +17,28 @@ test("le catalogue et les trois starters sont complets, compatibles et possédé
   assert.equal(validDeck(unlocked, { ...baseCollection, BP4: 1 }), true);
   assert.equal(validDeck({ ...starterDecks[0], cards: Array(20).fill("B01") }, baseCollection), false);
   assert.equal(validDeck({ ...starterDecks[0], heroes: ["RP1", "BP2", "BP3"] }, baseCollection), false);
+});
+
+test("chaque carte a un brief de production cadré et un casting issu du catalogue", () => {
+  const catalog = { ...heroes, ...cards };
+  const byId = new Map(artBriefs.cards.map(brief => [brief.id, brief]));
+  assert.equal(byId.size, artBriefs.cards.length);
+  assert.deepEqual([...byId.keys()].sort(), Object.keys(catalog).sort());
+  assert.deepEqual(Object.keys(artBriefs.character_designs).sort(), Object.keys(heroes).sort());
+  for (const brief of artBriefs.cards) {
+    const hero = Object.hasOwn(heroes, brief.id);
+    assert.equal(brief.name, catalog[brief.id].name);
+    assert.equal(brief.type, hero ? "hero" : cards[brief.id].type);
+    assert.equal(brief.orientation, hero ? "portrait" : "landscape");
+    assert.equal(brief.size, hero ? "1024x1536" : "1536x1024");
+    assert.ok(["drôle", "stylé", "sérieux"].includes(brief.tone));
+    assert.ok(brief.brief.trim() && brief.brief_fr.trim() && brief.safe_zone.trim());
+    assert.ok(Object.hasOwn(artBriefs.lore, brief.lore));
+    assert.ok(brief.cast.length && brief.cast.every(id => Object.hasOwn(heroes, id)));
+    if (brief.pair) assert.equal(byId.get(brief.pair)?.pair, brief.id);
+  }
+  assert.deepEqual(byId.get("B23")?.cast, ["BP7", "BP8"]);
+  assert.equal(byId.get("B23")?.tone, "drôle");
 });
 
 test("le nouveau socle est acquis sans écraser les boosters ni les exemplaires existants", () => {
@@ -205,6 +228,24 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   const expired = advanceExpired(state(), 110_000, min);
   assert.equal(expired.winner, 1);
   assert.match(expired.reason!, /Forfait/);
+});
+
+test("MOG vient des boosters et ouvre une frappe ou un Sortilège plus puissant", () => {
+  assert.equal(baseCollection.B23, undefined);
+  const otherCommons = Object.fromEntries(Object.keys(cards)
+    .filter(id => id !== "B23" && cards[id].rarity === "common")
+    .map(id => [id, 3]));
+  assert.equal(drawBooster(otherCommons, min), "B23");
+  const resolve = (picks: { index: number }[]) => {
+    const s = state();
+    s.turn = 2;
+    s.players[0].hand = ["B23", "B01"];
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    return perform(perform(pair, 0, { kind: "play", picks }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const hp = (picks: { index: number }[]) => resolve(picks).players[1].line[0].hp;
+  assert.equal(hp([]) - hp([{ index: 0 }]), 1);
+  assert.equal(hp([{ index: 1 }]) - hp([{ index: 0 }, { index: 1 }]), 1);
 });
 
 test("les frères d’Ophir sont exclusifs aux boosters et se renforcent tant qu’ils sont vivants", () => {

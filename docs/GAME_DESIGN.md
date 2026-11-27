@@ -106,7 +106,7 @@ Stats vérifiées sur les scans cités, de **cette version historique** uniqueme
 
 **Xibalba.** Une jungle de kapoks et d’avens cache des passages vers le monde des esprits. Au bord des cénotes, les chamans-jaguars marchent entre les deux rives ; les totems serpent-plume indiquent le chemin du retour. Les offrandes ne paient pas un péage : elles rappellent aux vivants les noms de ceux qui leur ont ouvert la voie. Le nom Xibalba vient du monde souterrain de la tradition maya k’iche’ ; la faction FACTION est une fiction et ses motifs mésoaméricains ne prétendent pas décrire une culture unique.
 
-**102 cartes distinctes** : 20 personnages (3 de base par faction, 5 de booster chez Ophir et 3 dans chacune des autres factions), 58 autres cartes de base (45 affiliées, 13 neutres), 24 autres cartes de booster (14 courantes, 10 rares). Le socle garantit à tout compte les **9 héros de base** et trois exemplaires de chaque autre carte de base, ou un si Unique. Les anciens comptes reçoivent les nouveaux droits de base à la lecture, sans perdre les doublons ni les boosters déjà acquis. Les starters officiels B/R/V sont actualisés ; les decks personnalisés restent à leur propriétaire. Les boosters ajoutent des options, pas des améliorations de personnage. Aucun niveau, aucune XP, aucune évolution.
+**103 cartes distinctes** : 20 personnages (3 de base par faction, 5 de booster chez Ophir et 3 dans chacune des autres factions), 58 autres cartes de base (45 affiliées, 13 neutres), 25 autres cartes de booster (15 courantes, 10 rares). Le socle garantit à tout compte les **9 héros de base** et trois exemplaires de chaque autre carte de base, ou un si Unique. Les anciens comptes reçoivent les nouveaux droits de base à la lecture, sans perdre les doublons ni les boosters déjà acquis. Les starters officiels B/R/V sont actualisés ; les decks personnalisés restent à leur propriétaire. Les boosters ajoutent des options, pas des améliorations de personnage. Aucun niveau, aucune XP, aucune évolution.
 
 **Construction.** Un deck = exactement trois personnages distincts de la même faction, plus exactement 20 cartes de pioche de cette faction ou neutres. 3 exemplaires maximum par ID et pas plus que le nombre détenu ; 1 pour une carte marquée Unique. Chaque carte doit avoir au moins un utilisateur compatible parmi les trois. Pas de Mercenaires, de caste ni de multi-affiliation. Trois decks prêts à jouer sont fournis, un par faction. Pas de système de mana : l’appariement, les restrictions, l’Enchaînement et la fatigue font office de budget.
 
@@ -165,7 +165,7 @@ Les restrictions de race et de classe se cumulent sur **le même héros** : Lich
 | VP5 | Chaak | Booster | Serpentin + Esprit | Prêtre | 3–4 / 2 / 3 / 12 | Tours 1 et 4 : sa première Théurgie de soin rend 1 PV de plus à la même cible. *Elle appelle la pluie pour que les morts retrouvent l’odeur de la terre.* |
 | VP6 | Ek | Booster | Serpentin | Mage + Prêtre | 4–6 / 2 / 1 / 13 | Tours 3 et 6 : gagne 2 en Esprit. *Il compte les étoiles qu’on ne voit que depuis le fond du cénote.* |
 
-### 2.4 Catalogue : 82 cartes de pioche
+### 2.4 Catalogue : 83 cartes de pioche
 
 **Syntaxe.** « Votre personnage » désigne votre combattant. Un allié hors combat est choisi à l’engagement, vivant et redressé ou incliné. « Après les coups » désigne la clôture du combat avant le contrôle des morts. Les modificateurs temporaires s’additionnent. La puissance magique est indiquée avant réduction. La colonne « Réservé à » indique les restrictions explicites en plus des règles du type de carte. Le préfixe d’un ID indique sa série d’origine, pas la faction d’une carte convertie en neutre.
 
@@ -249,6 +249,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 | B20 | Lecture à rebours | Courante · Sortilège | — | L’adversaire du duel perd 1 en Attaque. Votre personnage gagne 1 en Esprit. |
 | B21 | Table des sceaux | Courante · Action | — | Votre personnage gagne 1 en Esprit. S’il porte une Armure, il gagne aussi 1 en Défense. |
 | B22 | Dernier folio | Rare · Sortilège · Unique | — | Inflige 4 dégâts magiques à l’adversaire du duel, ou 5 si l’Ordre de votre personnage est actif. |
+| B23 | MOG | Courante · Sortilège | — | L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Attaque. |
 | R13 | Fer encore chaud | Base · Action | — | Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne 1 en Attaque supplémentaire. |
 | R14 | Brèche du fjord | Base · Action | — | Votre personnage gagne 1 en Attaque. À l’initiative, l’adversaire du duel perd aussi 1 en Défense. |
 | R15 | Serment du rempart | Base · Action | — | Votre personnage gagne 1 en Défense. S’il porte une Armure, il gagne aussi 1 en Esprit. |
@@ -296,7 +297,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Barème de départ (repères, pas formule de victoire).** Un point vaut environ un PV évité/infligé, ou 1 point d’Attaque/Défense effectivement converti ; l’Esprit est contextuel, souvent nul contre un deck physique mais vaut jusqu’à 1 PV par sort intercepté. Action libre : environ 2 points instantanés ; plafond de 3 avec fenêtre d’Ordre, exposition ou coût d’une seconde carte. Soin : jusqu’à 3 PV sur cible blessée, plus étroit qu’un dégât direct ; les Offrandes retranchent le coût avant de compter le gain. Un Sortilège offensif typique a 4–5 de puissance avant Esprit et remplace une frappe ; une Théurgie offensive conserve la frappe et part plutôt à 3 de puissance. Un permanent donne usuellement 1–2 de stat mais paie l’attente, l’exclusivité de l’emplacement et le risque de Dénouer ; la défense de banc demande de distribuer les ressources entre trois héros. Les diptyques coûtent deux cartes et un tirage précis, ou ne donnent qu’une moitié modeste. La rareté ne paie pas un avantage de puissance : les restrictions et les fenêtres le paient. Un deck vidant deux cartes par tour sans défausse est marqué fatigué à T9 ; à une carte par tour, T17.
 
-**Fil narratif.** Les réserves d’Ophir sont attaquées par un clan à la recherche d’un registre de serments. Le raid tourne court, mais provoque l’incident de la tempête à un gué partagé avec Xibalba. Après la trêve, Runa et Veyra comparent leurs protections (B21), Sak soigne Brynja (N04), et Ixïm transmet à Oris l’usage du lichen (V10). Chaque faction garde ses propres rites ; les cartes neutres montrent les gestes et objets que leurs voyageurs se transmettent. À la Tour, la scène de Chudus pris en flagrant délit de lecture légère montre aussi le quotidien des mages hors des raids. Les [102 briefs](art_briefs.json) distinguent casting, épisode et raccord éventuel.
+**Fil narratif.** Les réserves d’Ophir sont attaquées par un clan à la recherche d’un registre de serments. Le raid tourne court, mais provoque l’incident de la tempête à un gué partagé avec Xibalba. Après la trêve, Runa et Veyra comparent leurs protections (B21), Sak soigne Brynja (N04), et Ixïm transmet à Oris l’usage du lichen (V10). Chaque faction garde ses propres rites ; les cartes neutres montrent les gestes et objets que leurs voyageurs se transmettent. À la Tour, la scène de Chudus pris en flagrant délit de lecture légère montre aussi le quotidien des mages hors des raids. Les [103 briefs](art_briefs.json) distinguent casting, épisode et raccord éventuel.
 
 **Simulation reproductible.** `npx tsx scripts/simulate-balance.ts --starter-games=400 --games=200 --mixed` (graine 1729, **7 800 parties**). Les deux politiques alternent la valeur accordée aux cartes conservées et aux dégâts subis. Les bots utilisent le vrai moteur et simulent leurs choix contre une passe, sans voir la main ennemie. Un nul compte pour une demi-victoire. La cible de 45–55 % s’applique au résultat agrégé d’une variante sur les cinq autres listes de référence, et non à chaque face-à-face.
 
@@ -310,9 +311,9 @@ La Garde gagne en fiabilité physique et couvre mieux ses temps faibles avec Enc
 
 | Trio mixte base / booster | Contre les six listes de référence | Contre l’ensemble des huit adversaires |
 | --- | ---: | ---: |
-| Frères de la Tour (Chudus, Chadus, Miren) | 49,3 % | 46,7 % |
-| Équipage de Runa (Hald, Runa, Yrsa) | 55,5 % | 60,3 % |
-| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 45,8 % | 43,5 % |
+| Frères de la Tour (Chudus, Chadus, Miren ; MOG remplace Marge rouge) | 49,9 % | 47,9 % |
+| Équipage de Runa (Hald, Runa, Yrsa) | 55,5 % | 60,5 % |
+| Veilleurs du seuil (Kaan, Chaak, Ixïm) | 45,8 % | 42,6 % |
 
 Les variantes restent sensibles aux appariements : par exemple, Équipage de Runa domine les Frères de la Tour, tandis que Portée des jaguars prend l’avantage contre le starter Skald. À confirmer entre humains avant de généraliser l’équilibre à toutes les listes.
 
@@ -320,7 +321,7 @@ Les variantes restent sensibles aux appariements : par exemple, Équipage de Run
 
 | Tirage sur 10 000 | Probabilité par ouverture | Lot |
 | --- | ---: | --- |
-| 0–7 949 | 79,50 % | Une des 14 cartes courantes : B09/B10/B20/B21, R09/R10/R20/R21, V09/V10/V20/V21, N14/N15. |
+| 0–7 949 | 79,50 % | Une des 15 cartes courantes : B09/B10/B20/B21/B23, R09/R10/R20/R21, V09/V10/V20/V21, N14/N15. |
 | 7 950–9 949 | 20,00 % | Une des 10 cartes rares : B11/B12/B22, R11/R12/R22, V11/V12/V22, N16. |
 | 9 950–9 999 | **0,50 %** | **Un personnage ultra rare** parmi les onze BP4–8, RP4–6, VP4–6. |
 
@@ -342,22 +343,14 @@ Les variantes restent sensibles aux appariements : par exemple, Équipage de Run
 
 **Générateur.** Utiliser le même générateur d’images que pour les vidéos Ismatech, comme demandé, après identification/confirmation du workflow. Ne pas prétendre l’avoir utilisé à ce stade. Générer uniquement l’illustration, pas les textes, chiffres, icônes ou bordures ; la maquette FACTION est une couche UI séparée, avec un picto et un libellé par faction et type (pas seulement la couleur). En portrait, les stats, le type et l’Ordre restent lisibles à taille de jeu. Pas de badge de niveau.
 
-```text
-Carte de fantasy originale pour FACTION, illustration verticale 4:5 seule.
-[NOM, rôle, silhouette, âge apparent, tenue et matériaux originaux].
-[GESTE unique / OBJET lisible / EFFET magique], cadrage [plan américain ou objet isolé].
-Héros : silhouette de pied, contour modulé, couleurs en aplats et ombres nettes.
-Prévoir un détourage transparent pour l’arène ; le personnage est le point focal.
-Autres cartes : une scène et son effet, pas un portrait. [LIEU] en masses colorées,
-cause et conséquence lisibles, cadrage et profondeur adaptés au type de carte.
-Zone de respiration en haut et en bas pour la maquette séparée, sans sacrifier mains et visage.
-Pas de texte, logo, bordure de carte, signature, personnage existant, ni imitation de planche.
-```
+**Briefs de production.** Dans [art_briefs.json](art_briefs.json), lire `brief` (anglais), `type`, `tone`, `size` et `safe_zone` ; `brief_fr` conserve le texte antérieur. Résoudre d’abord les héros de `cast` avec leur fiche `character_designs`, puis utiliser le même portrait FACTION approuvé dans les scènes. Garder visage, tenue, proportions et accessoires ; un changement de plan ne redessine pas le personnage.
+
+**Cadrage.** Héros : master portrait 1024 × 1536, silhouette entière et version détourée pour l’arène. Sur les maquettes full art, laisser libres le bandeau du nom en haut, les races/classes et règles dans le quart inférieur, et les gemmes à droite. Autres cartes : master paysage 1536 × 1024, action et réactions dans les 78 % centraux en largeur. La fenêtre actuelle est à 1,24:1 pour tous les types, recadrée en `cover`, hors bordure inférieure de 3 px. Au ratio nominal, retirer environ 133 px de chaque côté du master paysage ; recadrer le portrait en 1024 × 826 autour du visage et du geste. Sans préparation, la position CSS à 32 % montre approximativement y = 227 à 1 053 sur le portrait.
 
 - **Ophir, Ilyr** : bleu pétrole et cyan, silhouette à col haut, grimoire animé par un glyphe triangulaire ; étagères courbes perdues dans la brume de la Tour.
 - **Skald, Brynja** : vermillon, cuivre noirci et laine sombre, bouclier rond à bord martelé, corbeau sur un fjord volcanique ; armement et ornements originaux.
 - **Xibalba, Balam** : verts froids, jade et obsidienne, masque stylisé de jaguar et cordons tressés ; végétation en contre-jour autour d’un cénote.
-- **QA** : à 120 px, un héros se reconnaît à sa silhouette ; une autre carte se reconnaît à ce qui s’y passe. Conserver une fiche couleur et une version de prompt par personnage. Les références Feerik restent locales pour l’étude graphique ; elles ne sont ni des assets ni des livrables publics. Ne reprendre aucun costume, symbole ou plan de façon identifiable.
+- **QA** : à 120 px, un héros se reconnaît à sa silhouette ; une autre carte se reconnaît à ce qui s’y passe. Seules des illustrations provenant de cartes Eredan iTCG attestées servent de références, jamais des visuels Arena, des portfolios ou l’artbook. Ne pas intégrer de référence ni reprendre ses costumes ou sa composition dans le jeu.
 
 ### 2.8 Décisions ouvertes avant production
 
