@@ -132,6 +132,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const signatureCard = displayedCards.filter({ has: first.locator(".signature-seal") }).first();
   await expect(signatureCard).toHaveAttribute("data-signature", /P\d/);
   expect(await signatureCard.evaluate(face => getComputedStyle(face, "::after").borderImageSource)).toContain("frame-signature.webp");
+  for (const id of ["B40", "V39"]) {
+    const image = first.locator(`.catalog .art[src="/cards/${id}.webp"]`);
+    await image.scrollIntoViewIfNeeded();
+    expect(await image.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    })).toEqual([744, 600]);
+  }
   if (evidence) {
     for (const [name, selector] of [
       ["action", '[data-card-kind="action"]'],
@@ -140,6 +148,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       ["equipment", '[data-card-kind="equipment"]'], ["familier", '[data-card-kind="familiar"]'],
       ["signature-card", '[data-signature]'],
       ["hypergamy", '.card:has(.art[src="/cards/B40.webp"])'],
+      ["fin-de-la-saison", '.card:has(.art[src="/cards/V39.webp"])'],
       ["chudus", '.card:has(.art[src="/cards/BP7.webp"])'], ["chadus", '.card:has(.art[src="/cards/BP8.webp"])'],
     ]) {
       const face = first.locator(`.catalog ${selector}`).first();
