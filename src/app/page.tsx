@@ -3,7 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
-import type { GameView, Pick } from "../lib/engine";
+import { attritionHpLimit, decisiveTurn, type GameView, type Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
@@ -347,13 +347,16 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     <span className="initiative-coin" title={s === g.active ? "Joue en premier" : "Joue en second"}>{s === g.active ? "1" : "2"}</span>
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
+  const hpLimit = attritionHpLimit(g.turn);
+  const turnRule = g.turn >= decisiveTurn ? "Duel décisif : si les deux duellistes survivent, ils sont éliminés." :
+    Number.isFinite(hpLimit) ? `Attrition : plafond de ${hpLimit} PV à la clôture.` : undefined;
   return <section className="arena arena-canvas">
     {plate(vs)}{plate(side)}
     <div className="duel-roster enemy-roster">{line(vs)}</div>
     <div className="duel-roster own-roster">{line(side)}</div>
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
-      <h2>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
+      <h2 title={turnRule}>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
       <div className="rail-cards">{committed.length ? committed.map((step, i) => i < replay.revealed ?
         <span className="rail-card" key={i} title={step.label}><CardArt id={step.card!} eager /></span> :
         <span className="rail-card rail-back is-committed" key={i} aria-hidden="true">◇</span>) :

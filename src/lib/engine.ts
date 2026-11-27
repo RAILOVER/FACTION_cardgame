@@ -28,6 +28,9 @@ const other = (i: Side): Side => i === 0 ? 1 : 0;
 const sides: Side[] = [0, 1];
 const slots: Slot[] = ["Arme", "Armure", "Bijou", "Familier"];
 const phaseTime = { pair: 45000, play: 45000, discard: 20000 };
+const attritionStart = 11;
+export const decisiveTurn = 14;
+export const attritionHpLimit = (turn: number) => turn < attritionStart ? Infinity : Math.max(1, 7 - 3 * (turn - attritionStart));
 const announce = (s: State, text: string) => { s.log.push(text); if (s.log.length > 200) s.log.shift(); };
 const setPhase = (s: State, p: Exclude<Phase, "done">, now: number) => { s.phase = p; s.deadline = now + phaseTime[p]; };
 
@@ -259,7 +262,8 @@ function resolve(s: State, rng: Random) {
   }
   function heal(i: Side, target: Fighter, power: number) {
     const old = target.hp;
-    target.hp = Math.min(heroes[target.id].hp, old + power);
+    const limit = Math.min(heroes[target.id].hp, Math.max(old, attritionHpLimit(s.turn)));
+    target.hp = Math.min(limit, old + power);
     recovered[i] += Math.max(0, Math.max(0, target.hp) - Math.max(0, old));
     if (target.hp > old) stage.impacts.push({ side: i, hero: target.id, delta: target.hp - old });
     s.players[i].score += Math.max(0, target.hp) - Math.max(0, old);
@@ -602,6 +606,21 @@ function resolve(s: State, rng: Random) {
     if (fatigue) {
       stage = step("Fatigue · cartes manquantes", i);
       hurt(other(i), f[i], fatigue, "combat");
+    }
+  }
+  if (s.turn >= attritionStart) {
+    const limit = attritionHpLimit(s.turn);
+    stage = step(`Attrition · plafond de ${limit} PV`);
+    for (const i of sides) for (const q of s.players[i].line) if (!q.dead && q.hp > limit) {
+      stage.impacts.push({ side: i, hero: q.id, delta: limit - q.hp });
+      q.hp = limit;
+    }
+  }
+  if (s.turn >= decisiveTurn && f.every(q => q.hp > 0)) {
+    stage = step("Duel décisif · élimination des deux duellistes");
+    for (const i of sides) {
+      stage.impacts.push({ side: i, hero: f[i].id, delta: -f[i].hp });
+      f[i].hp = 0;
     }
   }
   stage = step("Usure des équipements");

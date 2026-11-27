@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
 import { baseCollection, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
-import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
+import { advanceExpired, attritionHpLimit, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
@@ -456,6 +456,58 @@ const oneCardDuel = (own: string, ownCard: string, foe: string, foeCard?: string
   const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
   return perform(locked, 1, { kind: "play", picks: foeCard ? [{ index: 0 }] : [] }, 3, min);
 };
+
+test("l’attrition plafonne les PV de toute la ligne sans gonfler les dégâts ni le score", () => {
+  assert.deepEqual([10, 11, 12, 13, 14, 30].map(attritionHpLimit), [Infinity, 7, 4, 1, 1, 1]);
+  const duel = (turn: number) => {
+    const s = start([starterDecks[2], starterDecks[0]], 0, min);
+    s.turn = turn;
+    s.players[0].line[0].hp = 6;
+    s.players[0].hand = ["V16"];
+    const pair = perform(s, 0, { kind: "pair", own: 1, enemy: 0 }, 1, min);
+    const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0, target: 0 }] }, 2, min);
+    return perform(locked, 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const before = duel(10), after = duel(11);
+  assert.equal(before.players[0].line[0].hp, 9);
+  assert.ok(!before.duel?.steps.some(step => step.label.startsWith("Attrition")));
+  assert.equal(after.players[0].line[0].hp, 7);
+  assert.equal(after.players[1].line[1].hp, 7);
+  assert.ok(after.duel?.steps.find(step => step.label === "Attrition · plafond de 7 PV")?.impacts
+    .some(impact => impact.hero === "BP2" && impact.delta === 7 - heroes.BP2.hp));
+  assert.equal(after.players[0].score, before.players[0].score - 2);
+  assert.equal(after.players[1].score, before.players[1].score);
+  assert.deepEqual(after.totals, before.totals);
+  const decisive = duel(14);
+  assert.equal(decisive.players[0].line[1].dead, true);
+  assert.equal(decisive.players[1].line[0].dead, true);
+  assert.equal(decisive.players[0].line[0].hp, 1);
+  assert.ok(decisive.duel?.steps.some(step => step.label.startsWith("Duel décisif")));
+  assert.deepEqual(decisive.totals, before.totals);
+});
+
+test("Sève sacrée renvoie au plus deux dégâts et exige un Familier pour le Renvoi", () => {
+  const duel = (bonded: boolean) => {
+    const s = start([starterDecks[2], starterDecks[1]], 0, min);
+    s.turn = 7;
+    s.players[0].hand = ["V05"];
+    s.players[1].hand = ["R17"];
+    if (bonded) s.players[0].line[2].attached.Familier = { id: "V02", serial: 0, active: true };
+    const pair = perform(s, 0, { kind: "pair", own: 2, enemy: 0 }, 1, min);
+    const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+    return perform(locked, 1, { kind: "play", picks: [{ index: 0 }] }, 3, upper => upper - 1);
+  };
+  const reflected = (bonded: boolean) => duel(bonded).duel?.steps
+    .find(step => step.label === "Fin du duel")?.impacts.find(impact => impact.side === 1)?.delta;
+  assert.equal(reflected(false), undefined);
+  assert.equal(reflected(true), -3);
+});
+
+test("Peau de kapok donne une Défense de duel et conserve son soin", () => {
+  const end = oneCardDuel("VP3", "V06", "RP1");
+  assert.equal(end.duel?.steps.find(step => step.card === "V06")?.statChanges?.find(change => change.stat === "def")?.delta, 1);
+  assert.ok(end.duel?.steps.some(step => step.impacts.some(impact => impact.hero === "VP3" && impact.delta === 1)));
+});
 
 test("les dégâts directs ignorent Défense et Esprit", () => {
   const end = oneCardDuel("BP1", "B31", "RP1", "R10");

@@ -2,7 +2,26 @@
 
 Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
 
-## Roster de 15 héros : contrôle des starters
+## Passe ciblée : Xibalba et l’attrition
+
+La règle d’attrition limite les soins tardifs et tous les héros redescendent au plafond de 7 / 4 / 1 PV à la clôture des tours 11 / 12 / 13. Dès le tour 14, un duel qui laisserait ses deux combattants en vie les élimine tous les deux. Aucune de ces pertes ne donne de points. Les soins, Familiers et Enchaînements de Xibalba restent inchangés en début de partie. **Sève sacrée** limite le Renvoi à 2, et seulement avec un Familier. **Peau de kapok** donne 1 Défense au lieu de 2 et garde son soin. Sak passe de 0 à 2 Esprit de base pour compenser la pression des Sortilèges d’Ophir. Aucun changement à Ophir, à Skald ni aux listes de départ.
+
+Contrôle : graine maîtresse 1729, 2 000 paires par confrontation et par politique, une partie avec chaque initiative, soit 24 000 parties. Un nul vaut un demi-point ; l’IC à 95 % est calculé sur les scores moyens des paires.
+
+`node_modules/.bin/tsx scripts/simulate-balance.ts --starters-only --pairs=2000 --match=0-1 --policy=tempo --card-stats` ; répéter pour `0-2` et `1-2`, puis avec `--policy=endurance`.
+
+| Politique | Premier deck contre le second | Score [IC 95 %] | Éliminations | Tours | Ligne éliminée / mutuelle |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tempo | Ophir – Skald | 51,5 % [49,9–53,2] | 100,0 % | 10,2 | 3 271 / 729 |
+| Tempo | Ophir – Xibalba | 50,4 % [48,8–51,9] | 100,0 % | 14,2 | 3 333 / 667 |
+| Tempo | Skald – Xibalba | 53,2 % [51,7–54,8] | 100,0 % | 15,8 | 2 848 / 1 152 |
+| Endurance | Ophir – Skald | 53,9 % [52,2–55,5] | 100,0 % | 10,4 | 3 375 / 625 |
+| Endurance | Ophir – Xibalba | 51,5 % [49,9–53,1] | 100,0 % | 14,2 | 3 546 / 454 |
+| Endurance | Skald – Xibalba | 47,4 % [45,8–48,9] | 100,0 % | 15,9 | 3 046 / 954 |
+
+Les six scores sont dans la bande de 45–55 %, les six IC la recoupent et les six moyennes sont à 16 tours ou moins. Skald – Xibalba passe de 22,4 à 15,8 tours en tempo et de 26,4 à 15,9 en endurance. Aucune des 24 000 parties n’atteint le départage au tour 30. Les éliminations mutuelles sont plus fréquentes avec le duel décisif : 28,8 % de Skald – Xibalba en tempo et 23,9 % en endurance.
+
+## Roster de 15 héros : contrôle avant la passe Xibalba
 
 Graine maîtresse 1729, 2 000 paires par confrontation et par politique, soit 24 000 parties. Chaque paire rejoue la même graine en inversant l’initiative ; un nul vaut un demi-point. L’IC à 95 % est calculé sur les scores moyens des paires, pas sur les parties supposées indépendantes.
 
