@@ -156,7 +156,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
-  await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/badge-B.webp");
+  await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
   await first.getByLabel("Faction").selectOption("B");
   await first.getByLabel("Possession").selectOption("owned");
   await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
@@ -193,7 +193,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByRole("button", { name: "Utiliser le deck de départ" }).click();
   const contents = first.getByRole("complementary", { name: "Contenu du deck" });
   await expect(contents.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
-  await first.getByLabel("Origine").selectOption("neutral");
+  await expect(first.locator(".grimoire-leaf .card-tile")).toHaveCount(8);
+  if (evidence) await first.screenshot({ path: `${evidence}-grimoire-spread.png` });
+  await first.getByRole("button", { name: "Page suivante" }).click();
+  await expect(first.locator(".grimoire-pages output")).toContainText("Page 2");
+  await first.getByRole("button", { name: "Neutres", exact: true }).click();
   await first.getByLabel("Rechercher une carte").fill("Parade");
   await expect(first.getByRole("button", { name: "Ajouter Parade" })).toBeVisible();
   const parade = first.locator(".grimoire .card-tile").filter({ hasText: "Parade" });
@@ -225,8 +229,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
     const src = await first.locator(`${roster} .art`).first().getAttribute("src");
-    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!);
+    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!.replace(".webp", "-arena.webp"));
   }
+  await expect(first.locator(".duelist-portrait.opposing .art")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await expect(first.locator(".duel-gems")).toHaveCount(2);
   await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
   for (const page of [first, second]) {
@@ -498,7 +503,7 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   const rng = () => 0;
   const now = Date.now();
   const deck = starterDecks[0];
-  const state = start([{ ...deck, heroes: ["BP7", "BP1", "BP2"] }, { ...deck, heroes: ["BP8", "BP1", "BP2"] }], now, rng);
+  const state = start([{ ...deck, heroes: ["BP7", "BP1", "BP2"] }, { ...deck, heroes: ["BP8", "BP7", "BP2"] }], now, rng);
   state.players[0].hand = ["B24"];
   state.players[1].hand = ["B23"];
   const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
@@ -625,7 +630,8 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   const deck = starterDecks[0];
   const now = Date.now(), rng = () => 0;
   const resolutions = signatures.map(([id, card]) => {
-    const state = start([{ ...deck, heroes: [card.signature!, ...deck.heroes.filter(hero => hero !== card.signature).slice(0, 2)] }, starterDecks[1]], now, rng);
+    const line = id === "B23" ? ["BP8", "BP7", "BP1"] : [card.signature!, ...deck.heroes.filter(hero => hero !== card.signature).slice(0, 2)];
+    const state = start([{ ...deck, heroes: line }, starterDecks[1]], now, rng);
     state.players[0].hand = [id];
     const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
     const played = perform(paired, 0, { kind: "play", picks: [playerView(paired, 0).first[0]] }, now, rng);

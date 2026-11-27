@@ -4,7 +4,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
-import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
+import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
 import { GameAudio, soundCue } from "./game-audio";
@@ -52,14 +52,24 @@ function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string
 function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; refresh: () => Promise<void> }) {
   const [deck, setDeck] = useState<Deck>({ name: "", heroes: [], cards: [] }), [id, setId] = useState(""), [busy, setBusy] = useState(false);
   const [faction, setFaction] = useState<Faction>();
-  const [search, setSearch] = useState(""), [type, setType] = useState(""), [pool, setPool] = useState("");
+  const [search, setSearch] = useState(""), [type, setType] = useState(""), [pool, setPool] = useState<Faction | "N" | "heroes">("heroes");
+  const [rarity, setRarity] = useState(""), [ownership, setOwnership] = useState("owned"), [spread, setSpread] = useState(0);
+  const [preview, setPreview] = useState<string>();
+  const types = ["Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"];
+  const identities = { B: "Lire les noms, accumuler l’Esprit, frapper par la magie.", R: "Graver des serments dans l’acier, les payer de son sang.", V: "Rappeler les noms, soigner les alliés, renvoyer les coups." };
   const matches = (name: string) => name.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"));
-  const compatible = Object.keys(cards).filter(k => {
+  const owns = (k: string) => !ownership || !!profile.collection[k] === (ownership === "owned");
+  const compatible = pool === "heroes" ? Object.keys(heroes).filter(k =>
+    isActiveHero(k) && heroes[k].faction === faction && owns(k) && (!rarity || heroes[k].rarity === rarity) && matches(heroes[k].name)) : Object.keys(cards).filter(k => {
     const card = cards[k];
-    return isActiveCard(k) && profile.collection[k] && (card.faction === faction || card.faction === "N") &&
-      (!pool || (pool === "neutral") === (card.faction === "N")) &&
-      (!type || card.type === type || card.slot === type) && matches(card.name);
+    return isActiveCard(k) && owns(k) && card.faction === pool &&
+      (!rarity || card.rarity === rarity) && (!type || card.type === type || card.slot === type) && matches(card.name);
   });
+  const lastSpread = Math.max(0, Math.ceil(compatible.length / 8) - 1);
+  const page = Math.min(spread, lastSpread);
+  const missing = [3 - deck.heroes.length, 20 - deck.cards.length, Number(!deck.cards.some(k => cards[k].signature))];
+  const needed = missing.map((n, i) => n ? `${n} ${["héros", n === 1 ? "carte" : "cartes", "signature"][i]}` : "").filter(Boolean);
+  const distribution = types.map(t => [t, deck.cards.filter(k => (cards[k].slot ?? cards[k].type) === t).length] as const).filter(([, n]) => n);
   const allowed = validDeck(deck, profile.collection);
   const signature = deck.cards.find(k => cards[k].signature);
   function remove(k: string) {
@@ -70,7 +80,11 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     setId(nextId);
     setDeck(next ? structuredClone(next) : { name: "", heroes: [], cards: [] });
     setFaction(next ? heroes[next.heroes[0]].faction : undefined);
-    setPool(""); setType(""); setSearch("");
+    setPool("heroes"); setType(""); setSearch(""); setRarity(""); setOwnership("owned"); setSpread(0); setPreview(undefined);
+  }
+  function choose(key: Faction, starter = false) {
+    setFaction(key); setPool(starter ? key : "heroes"); setSpread(0);
+    if (starter) setDeck(structuredClone(starterDecks.find(d => heroes[d.heroes[0]].faction === key)!));
   }
   function pickHero(h: string) {
     const list = deck.heroes.includes(h) ? deck.heroes.filter(x => x !== h) : deck.heroes.length < 3 ? [...deck.heroes, h] : deck.heroes;
@@ -81,59 +95,81 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     try { const res = await call<{ id: string }>({ op: "deck", id, deck }); setId(res.id); await refresh(); }
     finally { setBusy(false); }
   }
-  return <section className="panel collection-panel">
-    <h2>Grimoire</h2>
-    <div className="toolbar">
+  function slot(k: string) {
+    const count = deck.cards.filter(c => c === k).length, available = profile.collection[k] ?? 0;
+    if (pool === "heroes") return <CardTile key={k} id={k}><button aria-pressed={deck.heroes.includes(k)}
+      disabled={!available || (deck.heroes.length === 3 && !deck.heroes.includes(k))}
+      onClick={() => pickHero(k)}>{deck.heroes.includes(k) ? "Retirer" : "Choisir"} {nameOf(k)}</button></CardTile>;
+    const usable = !!available && (cards[k].faction === faction || cards[k].faction === "N") && deck.heroes.some(h => canUse(heroes[h], cards[k]));
+    const disabled = !usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), available));
+    return <CardTile id={k} key={k} count={available} deckCount={count} deckMax={Math.min(deckLimit(k), available)}>
+      <button className="grimoire-add" aria-label={`Ajouter ${nameOf(k)}`} disabled={disabled} title={!usable ? "Carte indisponible pour ce deck" : undefined}
+        onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
+    </CardTile>;
+  }
+  return <section className="panel collection-panel grimoire-panel">
+    <header className="grimoire-header">
+      <h2>Grimoire</h2>
       <label>Ouvrir un deck<select value={id} onChange={e => open(e.target.value)}>
         <option value="">Nouveau</option>{Object.entries(profile.decks).map(([k, d]) => <option key={k} value={k}>{d.name}</option>)}</select></label>
-    </div>
+      {faction && <button onClick={() => open("")}>Nouveau deck</button>}
+    </header>
     {!faction ? <>
       <h3>Choisissez votre faction</h3>
-      <div className="toolbar">{(Object.keys(factions) as Faction[]).map(key => <button key={key} className="primary" onClick={() => setFaction(key)}>{factions[key].name}</button>)}</div>
+      <div className="grimoire-factions">{(Object.keys(factions) as Faction[]).map(key => <article key={key} className={`f${key}`}>
+        <button className="grimoire-faction" aria-label={factions[key].name} onClick={() => choose(key)}>
+          <img src={`/ui/emblem-${emblems[key]}.webp`} alt="" /><strong>{factions[key].name}</strong>
+        </button>
+        <p>{identities[key]}</p>
+        <button aria-label={`Partir du deck de départ : ${factions[key].name}`} onClick={() => choose(key, true)}>Partir du deck de départ</button>
+      </article>)}</div>
     </> : <div className="grimoire">
-    <div>
-      <div className="toolbar">
-        <strong>{factions[faction].name}</strong>
-        <button onClick={() => open("")}>Nouveau deck</button>
-        {!id && !deck.heroes.length && <button onClick={() => setDeck(structuredClone(starterDecks.find(d => heroes[d.heroes[0]].faction === faction)!))}>Utiliser le deck de départ</button>}
-      </div>
-    <h3>Héros de la faction</h3>
-    <div className="catalog">{Object.keys(heroes).filter(k => isActiveHero(k) && heroes[k].faction === faction && profile.collection[k]).map(h =>
-      <CardTile key={h} id={h}><button aria-pressed={deck.heroes.includes(h)} onClick={() => pickHero(h)}>{deck.heroes.includes(h) ? "Retirer" : "Choisir"} {nameOf(h)}</button></CardTile>)}</div>
-    <h3>Cartes de la collection</h3>
-    <div className="toolbar">
-      <label>Rechercher une carte<input type="search" value={search} onChange={e => setSearch(e.currentTarget.value)} /></label>
-      <label>Type<select value={type} onChange={e => setType(e.currentTarget.value)}>
-        <option value="">Tous les types</option>{["Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"].map(t => <option key={t}>{t}</option>)}
+    <div className="grimoire-book">
+      <nav className="grimoire-bookmarks" aria-label="Signets">{(["B", "R", "V", "N", "heroes"] as const).map(key =>
+        <button key={key} aria-pressed={pool === key} onClick={() => { setPool(key); setSpread(0); }}>
+          {key === "heroes" ? <span aria-hidden="true">♜</span> : <img src={`/ui/emblem-${emblems[key]}.webp`} alt="" />}
+          {key === "heroes" ? "Héros" : key === "N" ? "Neutres" : factions[key].name}
+        </button>)}</nav>
+    <div className="toolbar grimoire-filters">
+      <label>Rechercher une carte<input type="search" value={search} onChange={e => { setSearch(e.currentTarget.value); setSpread(0); if (pool === "heroes") setPool(faction); }} /></label>
+      <label>Type<select value={type} disabled={pool === "heroes"} onChange={e => { setType(e.currentTarget.value); setSpread(0); }}>
+        <option value="">Tous</option>{types.map(t => <option key={t}>{t}</option>)}
       </select></label>
-      <label>Origine<select value={pool} onChange={e => setPool(e.currentTarget.value)}>
-        <option value="">Faction et neutres</option><option value="faction">Faction</option><option value="neutral">Neutres</option>
+      <label>Rareté<select value={rarity} onChange={e => { setRarity(e.currentTarget.value); setSpread(0); }}>
+        <option value="">Toutes</option>{Object.entries({ base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" }).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select></label>
+      <label>Possession<select value={ownership} onChange={e => { setOwnership(e.currentTarget.value); setSpread(0); }}>
+        <option value="owned">Possédées</option><option value="missing">Non possédées</option><option value="">Toutes</option>
       </select></label>
     </div>
-    <div className="catalog">{compatible.map(k => {
-      const count = deck.cards.filter(c => c === k).length;
-      const usable = deck.heroes.some(h => canUse(heroes[h], cards[k]));
-      return <CardTile id={k} key={k} count={profile.collection[k]} deckCount={count} deckMax={Math.min(deckLimit(k), profile.collection[k])}><div className="toolbar">
-        <button aria-label={`Ajouter ${nameOf(k)}`} title={!usable ? "Choisissez d’abord un héros compatible" : undefined}
-          disabled={!usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), profile.collection[k]))}
-          onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
-      </div></CardTile>;
-    })}</div>
+    {compatible.length ? <div className="grimoire-spread">{[0, 4].map(offset =>
+      <div className="grimoire-leaf" key={offset}>{compatible.slice(page * 8 + offset, page * 8 + offset + 4).map(slot)}</div>)}</div> : <p className="grimoire-empty">Aucune carte dans cette page.</p>}
+    <div className="grimoire-pages">
+      <button aria-label="Page précédente" disabled={!page} onClick={() => setSpread(page - 1)}>‹</button>
+      <output aria-live="polite">Page {page + 1} / {lastSpread + 1}</output>
+      <button aria-label="Page suivante" disabled={page === lastSpread} onClick={() => setSpread(page + 1)}>›</button>
+    </div>
     </div>
     <aside className="grimoire-list" aria-label="Contenu du deck">
       <label>Nom du deck<input value={deck.name} maxLength={40} onChange={e => setDeck({ ...deck, name: e.target.value })} /></label>
-      <ol className="grimoire-heroes">{[0, 1, 2].map(i => <li key={i}>{deck.heroes[i] ? <button onClick={() => pickHero(deck.heroes[i])} aria-label={`Retirer ${nameOf(deck.heroes[i])}`}>{nameOf(deck.heroes[i])} ×</button> : "Emplacement libre"}</li>)}</ol>
+      {!id && !deck.heroes.length && <button onClick={() => choose(faction, true)}>Utiliser le deck de départ</button>}
+      <ol className="grimoire-heroes">{[0, 1, 2].map(i => <li key={i}>{deck.heroes[i] ? <button onClick={() => pickHero(deck.heroes[i])} aria-label={`Retirer ${nameOf(deck.heroes[i])}`}><CardArt id={deck.heroes[i]} />{nameOf(deck.heroes[i])}</button> : "Emplacement libre"}</li>)}</ol>
       <h3>{deck.cards.length}/20 cartes</h3>
       <p className="signature-label">{signature ? `Signature : ${nameOf(signature)}` : "Ajoutez une signature liée à un héros du deck."}</p>
+      {needed.length > 0 && <p className="grimoire-missing">Manque : {needed.join(", ")}</p>}
+      <div className="grimoire-distribution">{[...distribution, ["Enchaînements", deck.cards.filter(k => cards[k].chainTo?.length || cards[k].sequel).length] as const].map(([label, n]) =>
+        <label key={label}>{label}<meter min={0} max={20} value={n}>{n}/20</meter><span>{n}</span></label>)}</div>
       <ul>{[...new Set(deck.cards)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "fr")).map(k =>
-        <li key={k}><button aria-label={`Retirer ${nameOf(k)}`} onClick={() => remove(k)}>
-          <small>{cards[k].slot ?? cards[k].type}</small><strong>{nameOf(k)}</strong><span>×{deck.cards.filter(c => c === k).length}</span>
+        <li key={k}><button aria-label={`Retirer ${nameOf(k)}`} onClick={() => { remove(k); setPreview(undefined); }} onMouseEnter={() => setPreview(k)} onMouseLeave={() => setPreview(undefined)} onFocus={() => setPreview(k)} onBlur={() => setPreview(undefined)}>
+          <CardArt id={k} /><span><strong>{nameOf(k)}</strong><small>{cards[k].slot ?? cards[k].type}</small></span><span>×{deck.cards.filter(c => c === k).length}</span>
         </button></li>)}</ul>
     <div className="toolbar">
       <button className="primary" disabled={!allowed || busy} onClick={() => void save().catch(() => {})}>Enregistrer</button>
       {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { open(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
     </div>
-    </aside></div>}
+    </aside>
+    {preview && <div className="grimoire-preview"><CardFace id={preview} eager /></div>}
+    </div>}
   </section>;
 }
 
@@ -266,6 +302,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         ["✦", f.lastingSpirit, "Esprit permanent"],
         ["✚", f.regeneration, "Régénération : +1 PV à la fin de chaque duel restant"],
         ["◉", f.poison, "Poison : 1 dégât direct à la fin de chaque duel restant"],
+        ["◉", f.delayedDamage, "Sève du revers : dégâts directs à la fin du prochain duel"],
         ["↓", f.wither, "Affaiblissement : malus d’Attaque au prochain duel"],
         ["☾", f.sleepTurn === g.turn ? 1 : undefined, "Sommeil : ni carte ni frappe ce tour"],
         ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
@@ -295,7 +332,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     const values = replay.values?.[s];
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
     return <div className={`duel-hero f${stats.faction}`}>
-      <div className="duelist-portrait"><CardArt id={hero.id} eager /></div>
+      <div className={`duelist-portrait${s !== side ? " opposing" : ""}`}><CardArt id={hero.id} eager arena /></div>
       <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.map(effect => effect.gem)} large />
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {g.phase !== "done" && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
@@ -459,7 +496,7 @@ export default function Home() {
     const active = isActiveHero(id) || isActiveCard(id), owned = (profile.collection[id] ?? 0) > 0;
     return ownership === "archive" ? !active && owned : active && (ownership === "all" || owned === (ownership === "owned"));
   }) : [];
-  return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>
+  return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}${session && tab === "Decks" ? " grimoire-screen" : ""}`}>
     {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>

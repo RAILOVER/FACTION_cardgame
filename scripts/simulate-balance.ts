@@ -126,9 +126,10 @@ function evaluate(before: State, after: State, side: Side, picks: Pick[], policy
       const spirit = (f.lastingSpirit ?? 0) * (heroes[f.id].faction === "B" ? 1.05 : .6);
       const familiarAllies = f.id === "VP8" ? player.line.filter(a => a !== f && !a.dead && a.attached.Familier && a.hp < heroes[a.id].hp).length : 0;
       const recovery = Math.min(f.regeneration ?? 0, heroes[f.id].hp - f.hp) * (.55 + .2 * familiarAllies);
-      const opposingMages = state.players[other(i)].line.filter(a => !a.dead && heroes[a.id].woman && heroes[a.id].classes.includes("Mage")).length;
-      const hypergamy = f.hypergamyUntil !== undefined && f.hypergamyUntil > state.turn ? opposingMages * .75 : 0;
-      return n + life * (gear + spirit + recovery + hypergamy - (f.poison ?? 0) * .4 - (f.wither ?? 0) * .28);
+      const opposingHeroines = state.players[other(i)].line.filter(a => !a.dead && heroes[a.id].woman && !f.hypergamyCaptured?.includes(a.id)).length;
+      const hypergamy = f.hypergamyUntil !== undefined && f.hypergamyUntil > state.turn ? opposingHeroines * .75 : 0;
+      return n + life * (gear + spirit + recovery + hypergamy + .3 * (f.chudusDrawSpirit ?? 0)
+        - (f.poison ?? 0) * .4 - (f.delayedDamage ?? 0) * .4 - (f.wither ?? 0) * .28);
     }, drawPayoffs);
   };
   const cost = (policy === "endurance" ? 1.5 : .85) + (remaining <= 7 ? .75 : 0);
@@ -159,8 +160,8 @@ function playChoice(s: State, side: Side, policy: Policy) {
   }, { ...move([]), value: -Infinity });
 }
 
-function play(decks: [Deck, Deck], rng: ReturnType<typeof random>, policy: Policy) {
-  let s = start(decks, 0, rng);
+function play(decks: [Deck, Deck], rng: ReturnType<typeof random>, policy: Policy, initiative: Side) {
+  let s = start(decks, 0, rng, initiative);
   const sequels = new Map<string, number>();
   const seen = [new Set<string>(), new Set<string>()];
   const resolved = [new Set<string>(), new Set<string>()];
@@ -201,7 +202,7 @@ function numberOption(name: string, fallback: number) {
   if (!Number.isSafeInteger(value) || value < 1) throw Error(`--${name} attend un entier positif`);
   return value;
 }
-const games = numberOption("games", 200);
+const games = numberOption("pairs", numberOption("games", 200));
 const seed = numberOption("seed", 1729);
 const starterGames = numberOption("starter-games", games);
 const requestedPolicy = process.argv.find(a => a.startsWith("--policy="))?.split("=")[1];
@@ -210,6 +211,18 @@ if (requestedPolicy && !policyArg) throw Error("--policy=tempo ou --policy=endur
 const decks = process.argv.includes("--starters-only") ? starterDecks :
   [...starterDecks, ...variants, ...(process.argv.includes("--mixed") ? mixed : []),
     ...(process.argv.includes("--signatures") ? newSignatures : [])];
+const experiment = process.argv.find(a => a.startsWith("--variant="))?.slice("--variant=".length);
+if (experiment && !["skald", "ophir"].includes(experiment)) throw Error("--variant=skald ou --variant=ophir");
+const onlyPair = process.argv.find(a => a.startsWith("--match="))?.slice("--match=".length);
+if (onlyPair && !decks.some((_, a) => decks.some((_, b) => a < b && onlyPair === `${a}-${b}`))) throw Error("--match attend deux indices croissants");
+if (experiment) {
+  const i = experiment === "skald" ? 1 : 0;
+  const from = experiment === "skald" ? "N05" : "B08", to = experiment === "skald" ? "R18" : "B31";
+  const list = [...decks[i].cards], index = list.indexOf(from);
+  if (index < 0) throw Error(`Variante indisponible : ${from}`);
+  list[index] = to;
+  decks[i] = { ...decks[i], cards: list };
+}
 for (const deck of decks) {
   const name = deck.name;
   if (!validDeck(deck, collection)) throw Error(`Deck de simulation invalide : ${name}`);
@@ -220,22 +233,35 @@ const pairs = new Map<string, number>();
 const reasons = new Map<string, number>();
 let turns = 0, count = 0;
 const percent = (score: number, n: number) => `${(100 * score / n).toFixed(1)} %`;
-console.log(`Graine ${seed} · ${starterGames} parties / paire de starters, ${games} / autre paire · ${policyArg ?? "tempo et endurance alternés"}`);
+const interval = (xs: number[]) => {
+  const mean = xs.reduce((sum, x) => sum + x, 0) / xs.length;
+  if (xs.length < 2) return "IC 95 % indisponible (1 paire)";
+  const squared = xs.reduce((sum, x) => sum + (x - mean) ** 2, 0);
+  const half = 1.96 * Math.sqrt(squared / ((xs.length - 1) * xs.length));
+  return `IC 95 % [${percent(Math.max(0, mean - half), 1)} – ${percent(Math.min(1, mean + half), 1)}]`;
+};
+console.log(`Graine ${seed} · ${starterGames} paires de graines / confrontation starter, ${games} / autre · ${policyArg ?? "tempo et endurance séparés par exécution"} · ${experiment ?? "contrôle"}`);
 for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++) {
-  const n = b < starterDecks.length ? starterGames : games;
+  if (onlyPair && onlyPair !== `${a}-${b}`) continue;
+  const n = 2 * (b < starterDecks.length ? starterGames : games);
   const rng = random(seed + 101 * a + 1171 * b);
   const usage = [a, b].map(i => new Map([...new Set(decks[i].cards)].map(id =>
     [id, { resolved: samples(), held: samples() }] as const)));
-  let won = 0, lost = 0, drawn = 0;
+  let won = 0, lost = 0, drawn = 0, eliminated = 0, pairTurns = 0, seedForPair = 0;
+  const pairedScores: number[] = [];
+  const endings = new Map<string, number>();
   for (let run = 0; run < n; run++) {
     const seat = (run % 2) as Side;
-    const policy: Policy = policyArg ?? (run % 4 < 2 ? "tempo" : "endurance");
-    const result = play(seat === 0 ? [decks[a], decks[b]] : [decks[b], decks[a]], rng, policy);
-    if (result.winner === seat) won++;
-    else if (result.winner === other(seat)) lost++;
+    if (seat === 0) seedForPair = rng(0x100000000);
+    const result = play([decks[a], decks[b]], random(seedForPair), policyArg ?? "tempo", seat);
+    const score = result.winner === 0 ? 1 : result.winner === 1 ? 0 : .5;
+    if (!seat) pairedScores.push(score / 2);
+    else pairedScores[pairedScores.length - 1] += score / 2;
+    if (result.winner === 0) won++;
+    else if (result.winner === 1) lost++;
     else drawn++;
     if (cardStats) for (const i of sides) {
-      const side = i === 0 ? seat : other(seat);
+      const side = i as Side;
       const score = result.winner === side ? 1 : result.winner === other(side) ? 0 : .5;
       for (const id of result.seen[side]) {
         const entry = usage[i].get(id)!;
@@ -246,8 +272,11 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
     }
     for (const [id, occurrences] of result.sequels) pairs.set(id, (pairs.get(id) ?? 0) + occurrences);
     const reason = result.reason ?? "Inconnue";
+    if (reason.includes("éliminée") || reason.startsWith("Élimination")) eliminated++;
+    endings.set(reason, (endings.get(reason) ?? 0) + 1);
     reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
     turns += result.turn;
+    pairTurns += result.turn;
     count++;
   }
   for (const [i, wins] of [[a, won], [b, lost]]) {
@@ -267,7 +296,7 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
       totals[i].starterGames += n;
     }
   }
-  console.log(`${decks[a].name} vs ${decks[b].name} : ${percent(won + drawn / 2, n)} · ${won} V / ${lost} D / ${drawn} N`);
+  console.log(`${decks[a].name} vs ${decks[b].name} : ${percent(won + drawn / 2, n)} · ${interval(pairedScores)} · ${won} V / ${lost} D / ${drawn} N · éliminations ${percent(eliminated, n)} · ${(pairTurns / n).toFixed(1)} tours · ${[...endings].map(([key, value]) => `${key} : ${value}`).join(" / ")}`);
   if (cardStats) for (const i of sides) {
     console.log(`  ${decks[i === 0 ? a : b].name} · carte : résolution si vue ; score résolue / vue sans résolution`);
     for (const [id, { resolved, held }] of usage[i]) {
@@ -279,13 +308,15 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
 }
 for (const [i, deck] of decks.entries()) {
   const t = totals[i];
+  if (!t.games) continue;
   const core = t.coreGames < t.games ? ` · contre listes de référence : ${percent(t.core, t.coreGames)} (${t.coreGames})` : "";
   const refs = t.referenceGames ? ` · contre toutes les autres références : ${percent(t.references, t.referenceGames)} (${t.referenceGames})` : "";
   console.log(`${deck.name} : ${percent(t.score, t.games)} (${t.games})${t.starterGames ? ` · contre starters : ${percent(t.starters, t.starterGames)} (${t.starterGames})` : ""}${core}${refs}`);
 }
 for (const faction of ["B", "R", "V"]) {
   const team = totals.filter((_, i) => heroes[decks[i].heroes[0]].faction === faction);
-  console.log(`${faction} · tous archétypes : ${percent(team.reduce((n, t) => n + t.score, 0), team.reduce((n, t) => n + t.games, 0))}`);
+  const n = team.reduce((n, t) => n + t.games, 0);
+  if (n) console.log(`${faction} · tous archétypes : ${percent(team.reduce((n, t) => n + t.score, 0), n)}`);
 }
 console.log(`Diptyques joués : ${[...pairs].map(([id, n]) => `${id} → ${cards[id].sequel} : ${n}`).join(" · ")}`);
 console.log(`${count} parties · ${(turns / count).toFixed(1)} tours en moyenne · ${[...reasons].map(([reason, n]) => `${reason} : ${n}`).join(" · ")}`);
