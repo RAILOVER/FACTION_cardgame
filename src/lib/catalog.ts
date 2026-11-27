@@ -91,8 +91,8 @@ export const cards: Record<string, Card> = {
   V11: {"name":"Serpent-plume","faction":"V","rarity":"rare","type":"Familier","slot":"Familier","unique":true,"zone":false,"text":"Le Familier s’active après les coups. Au début de chaque combat suivant où il est toujours attaché et où son porteur est en défense, celui-ci gagne 1 en Défense et se soigne de 1 PV.","race":"Jaguar"},
   V12: {"name":"Veille du jaguar","faction":"V","rarity":"rare","type":"Action","unique":true,"zone":false,"text":"À l’initiative, votre personnage gagne 1 en Attaque. En défense, il gagne 1 en Défense. Après les coups, un allié vivant hors du duel choisi à l’engagement récupère 2 PV. S’il n’y en a pas, appliquez seulement le bonus.","race":"Jaguar"},
 
-  N07: entry("N", "base", "Action", "Qui sème le vent…", "Votre personnage gagne 1 en Attaque. Vous pouvez enchaîner avec « …récolte la cendre ».", [e("attack", 1)], { sequel: "N08" }),
-  N08: entry("N", "base", "Action", "…récolte la cendre", "Votre personnage gagne 1 en Défense. Si vous avez joué « Qui sème le vent… » en première carte et que votre frappe blesse l’adversaire du duel, infligez-lui 3 dégâts directs après les coups.", [e("defense", 1), e("strike", 3, "sequel")]),
+  N07: entry("N", "base", "Action", "Qui sème le vent…", "Votre personnage gagne 1 en Attaque. Vous pouvez enchaîner avec « …récolte la tempête ».", [e("attack", 1)], { sequel: "N08" }),
+  N08: entry("N", "base", "Action", "…récolte la tempête", "Votre personnage gagne 1 en Défense. Si vous avez joué « Qui sème le vent… » en première carte et que votre frappe blesse l’adversaire du duel, infligez-lui 3 dégâts directs après les coups.", [e("defense", 1), e("strike", 3, "sequel")]),
   N09: entry("N", "base", "Action", "Rempart de fortune", "Votre personnage gagne 1 en Défense et 1 en Esprit.", [e("defense", 1), e("spirit", 1)]),
   N10: entry("N", "base", "Action", "Relève", "Votre personnage gagne 1 en Défense. Après les coups, soignez de 2 PV un allié hors du duel, choisi à l’engagement.", [e("defense", 1), e("healAlly", 2)], { race: "Humain" }),
   N11: entry("N", "base", "Action", "Défi loyal", "Votre personnage gagne 1 en Attaque, ou 3 si son Ordre est actif.", [e("attack", 1), e("attack", 2, "order")], { restriction: "Combattant" }),
@@ -102,8 +102,8 @@ export const cards: Record<string, Card> = {
   N15: entry("N", "common", "Objet", "Fil d’argent", "Après les coups, ce Bijou s’active. Son porteur gagne 1 en Esprit tant qu’il le porte.", [], { slot: "Bijou", gear: { spirit: 1 }, race: "Esprit" }),
   N16: entry("N", "rare", "Action", "Serment d’hospitalité", "Votre personnage gagne 1 en Défense. Si son Ordre est actif, il gagne aussi 2 en Esprit.", [e("defense", 1), e("spirit", 2, "order")], { race: "Nordique", unique: true }),
 
-  B13: entry("B", "base", "Action", "Pas ce grimoire…", "Votre personnage gagne 1 en Esprit. Vous pouvez enchaîner avec « …il mord ».", [e("spirit", 1)], { restriction: "Mage", sequel: "B14" }),
-  B14: entry("B", "base", "Sortilège", "…il mord", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 6 si vous avez enchaîné ce sort après « Pas ce grimoire… ».", [e("magic", 4), e("magic", 2, "sequel")]),
+  B13: entry("B", "base", "Action", "Il ne faut pas juger un livre…", "Votre personnage gagne 1 en Esprit. Vous pouvez enchaîner avec « …à sa couverture ».", [e("spirit", 1)], { restriction: "Mage", sequel: "B14" }),
+  B14: entry("B", "base", "Sortilège", "…à sa couverture", "Inflige 4 dégâts magiques à l’adversaire du duel, ou 6 si vous avez enchaîné ce sort après « Il ne faut pas juger un livre… ».", [e("magic", 4), e("magic", 2, "sequel")]),
   B15: entry("B", "base", "Sortilège", "Marge rouge", "L’adversaire du duel perd 1 en Esprit. Votre personnage gagne 1 en Défense.", [e("foeSpirit", -1), e("defense", 1)]),
   B16: entry("B", "base", "Sortilège", "Paragraphe clos", "Votre personnage gagne 1 en Esprit. En défense, il gagne aussi 1 en Défense et vous piochez une carte après les coups.", [e("spirit", 1), e("defense", 1, "defense"), e("draw", 1, "defense")]),
   B17: entry("B", "base", "Sortilège", "Glose d’acier", "Votre personnage gagne 1 en Attaque. S’il porte une Arme, il gagne aussi 1 en Défense.", [e("attack", 1), e("defense", 1, "armed")]),

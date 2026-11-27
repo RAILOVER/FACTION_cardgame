@@ -126,6 +126,10 @@ test("une arme ouvre une Action, mais son bonus attend la fin du combat", () => 
 });
 
 test("un diptyque n’ouvre que sa suite ; le bonus magique ne subit qu’une réduction", () => {
+  assert.equal(cards.B13.name, "Il ne faut pas juger un livre…");
+  assert.equal(cards.B14.name, "…à sa couverture");
+  assert.ok(cards.B13.text.includes(cards.B14.name));
+  assert.ok(cards.B14.text.includes(cards.B13.name));
   const s = state();
   s.players[0].hand = ["B13", "B14", "B01"];
   s.players[1].hand = ["N03"];
@@ -138,7 +142,9 @@ test("un diptyque n’ouvre que sa suite ; le bonus magique ne subit qu’une r�
   assert.equal(impact(resolve([{ index: 2 }, { index: 1 }])), -1);
 });
 
-test("la cendre demande son préfixe, ce combat, et une frappe qui blesse", () => {
+test("la tempête demande son préfixe, ce combat, et une frappe qui blesse", () => {
+  assert.equal(cards.N08.name, "…récolte la tempête");
+  assert.ok(cards.N07.text.includes(cards.N08.name));
   const s = state();
   s.players[1].hand = ["N07", "N08"];
   const p = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
