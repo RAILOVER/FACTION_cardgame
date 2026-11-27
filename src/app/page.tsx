@@ -188,7 +188,7 @@ function Arena({ view: g, call, update, exit, onFinish }: { view: View; call: Ap
       </>}
       {g.phase === "discard" && g.locked && <p>En attente de l’adversaire.</p>}
       </div>
-      {preview && <aside className="hand-preview" aria-label="Aperçu de la carte"><CardFace id={preview} eager /></aside>}
+      {preview && !detail && <aside className="hand-preview" aria-label="Aperçu de la carte"><CardFace id={preview} eager /></aside>}
       <div className="hand" role="group" aria-label="Votre main">{g.hand.map((id, i) => {
         const eligible = choices.some(p => p.index === i);
         const available = !busy && !g.locked && (g.phase === "discard" || eligible);

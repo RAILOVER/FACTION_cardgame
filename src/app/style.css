@@ -241,9 +241,10 @@ body:has(.hub-screen) { background: #291b2d; }
 
 .combat-screen { width: 100%; margin: 0; padding: 0; position: relative; }
 .arena-canvas { position: relative; isolation: isolate; height: 100dvh; overflow: clip;
+  --roster-width: min(31vw, 56dvh); --roster-gutter: 2.4%; --duel-side: calc(var(--roster-gutter) + var(--roster-width) + 1%);
   background: linear-gradient(90deg,#17191355,#24160825), url(/ui/arena_bg.webp) center / cover no-repeat; color: #fff3d2; }
 .combat-screen > .error { position: fixed; z-index: 12; top: 0; left: 28%; right: 28%; margin: .25rem; }
-.arena-canvas .duel-roster { position: absolute; z-index: 2; left: 2.4%; width: min(43%, 46dvh); height: 20.5%; }
+.arena-canvas .duel-roster { position: absolute; z-index: 2; left: var(--roster-gutter); width: var(--roster-width); height: 28%; }
 .arena-canvas .enemy-roster { top: 8%; }
 .arena-canvas .own-roster { top: 45.5%; }
 .arena-canvas .line { max-width: none; height: 100%; margin: 0; gap: clamp(.35rem,1vw,1rem); }
@@ -252,14 +253,15 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter > small { position: absolute; z-index: 1; bottom: 1rem; left: 0; right: 0; text-shadow: 0 1px 3px black; font-size: .65rem; }
 .arena-canvas .fighter > small + small { bottom: 1.8rem; }
 .arena-canvas .fighter .card { height: 100%; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
-.arena-canvas .fighter .card-picture { min-height: 0; flex: 1; }
-.arena-canvas .fighter .card-picture .art { height: calc(100% - 1.25rem); width: 100%; position: absolute; inset: 1.25rem 0 0; object-fit: cover; object-position: top; }
-.arena-canvas .fighter .card-name { position: absolute; inset: 0 0 auto; }
+.arena-canvas .fighter .card-picture { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); min-height: 0; flex: 1; }
+.arena-canvas .fighter .card-picture .art { grid-area: 2 / 1; height: 100%; object-fit: cover; object-position: top; }
+.arena-canvas .fighter .card-name { grid-area: 1 / 1; }
 .arena-canvas .fighter .card-crest { z-index: 1; top: .03rem; left: .19rem; width: 1.12rem; }
 .arena-canvas .fighter .card-name { background: #1c130fe8; min-height: 1.25rem; padding: .13rem .95rem; font-size: clamp(.71rem,1.2vw,1.12rem); }
 .arena-canvas .fighter .card-kind { padding: .17rem .13rem; font-size: clamp(.43rem,.82vw,.76rem); text-align: center; }
 .arena-canvas .fighter .card-body { display: none; }
-.arena-canvas .fighter .hero-stats { --gem-size: clamp(1.02rem,3.05dvh,1.7rem); }
+.arena-canvas .fighter .hero-stats { grid-area: 2 / 1; position: relative; inset: auto; place-self: end; margin: 0 .22rem .28rem 0;
+  --gem-size: clamp(.9rem,2.65dvh,1.7rem); }
 .arena-canvas .fighter:hover { transform: translateY(-2px); }
 .arena-canvas .duel-champions { position: absolute; inset: 0 1.5% 6% 48%; grid-template-columns: 1fr; grid-template-rows: 45% 53%; gap: 2%; }
 .arena-canvas .duel-hero { background: none; border: 0; }
@@ -287,16 +289,16 @@ body:has(.hub-screen) { background: #291b2d; }
 .rail-card .art { height: 100%; object-fit: cover; border: 0; }
 .rail-back { font-size: 1.4rem; color: #ddaf60; background: repeating-linear-gradient(26deg,#372715 0 2px,#211711 2px 8px); opacity: .48; }
 .rail-back.is-committed { opacity: 1; box-shadow: 0 0 8px #d2903e; }
-.arena-actions { position: absolute; left: 1.5%; top: 66.6%; bottom: calc(24dvh + .65rem); z-index: 5; width: 31%; overflow: auto;
-  display: flex; flex-wrap: wrap; align-content: safe center; align-items: center; gap: .2rem .3rem; }
+.arena-actions { position: absolute; inset: 49% 53% 27% var(--duel-side); z-index: 5; overflow: auto; padding: .25rem;
+  display: grid; align-content: safe center; justify-items: start; gap: .3rem; }
 .arena-actions:empty { display: none; }
 .arena-actions h3, .arena-actions p { margin: 0; padding: .18rem .35rem; border-radius: .2rem;
   background: #1e160fec; font: .75rem system-ui,sans-serif; }
 .arena-canvas .arena-actions .toolbar { align-items: center; margin: 0; gap: .2rem .3rem; }
-.arena-actions .toolbar:has(b) { flex-basis: 100%; }
 .arena-actions button { min-height: 1.75rem; padding: .15rem .48rem; font-size: .82rem; }
 .arena-canvas .hand { position: absolute; left: 1.5%; bottom: .4rem; width: 45%; height: 24dvh; gap: .34rem; z-index: 5; }
 .hand-slot { flex: 0 1 min(9.4vw, 8.9rem); }
+.hand-slot:hover { transform: translateY(-.25rem); }
 .hand-slot[data-unplayable] .card { filter: saturate(.22) brightness(.68); }
 .hand-slot .card { height: 100%; border-width: 3px; }
 .hand-slot .card-name { font-size: clamp(.51rem, .93vw, .86rem); min-height: 1.55rem; padding: .12rem .86rem; line-height: 1.04; overflow-wrap: anywhere; }
@@ -305,13 +307,18 @@ body:has(.hub-screen) { background: #291b2d; }
 .hand-slot .card-picture .art { height: clamp(1.65rem, 8dvh, 5.35rem); object-fit: cover; }
 .hand-slot .card-kind { font-size: clamp(.48rem, .78vw, .73rem); padding: .04rem .15rem; }
 .hand-slot .scene-card .card-body { font-size: clamp(.46rem, .70vw, .66rem); line-height: 1.13; margin: .14rem; padding: .18rem .2rem; overflow: hidden; }
-.hand-preview { position: absolute; z-index: 7; left: 40.4%; bottom: calc(26dvh + .4rem); width: min(15vw, 13.6rem, 33dvh);
-  transform: translateX(-50%); pointer-events: none; }
+.hand-preview, .arena-detail { position: absolute; inset: 8% 53% calc(57% + 2rem) var(--duel-side); z-index: 7;
+  width: auto; max-width: 13.6rem; pointer-events: none; }
+.hand-preview .card, .arena-detail .card { max-height: 100%; }
+.hand-preview .card-picture, .arena-detail .card-picture { min-height: 0; }
+.hand-preview .art, .arena-detail .art { min-height: 0; object-fit: cover; object-position: top; }
+.hand-preview .scene-card .card-body { flex: 1 0 auto; }
 .hand-preview .card { border-color: #d5b375; box-shadow: 0 .4rem 1.4rem #140d08dd; }
+.arena-detail { z-index: 8; }
 @media (max-width: 700px) {
-  .hand-preview { left: 24%; width: min(44vw, 13.6rem, 42dvh); }
+  .arena-canvas { --roster-width: 30%; }
+  .hand-preview, .arena-detail { right: 42%; }
 }
-.arena-detail { position: absolute; z-index: 8; left: 36%; top: 5%; width: min(12rem,27vw); pointer-events: none; }
 .arena-resign, .arena-canvas .log, .compact-resolution { position: absolute; z-index: 9; right: .7rem; bottom: .25rem; margin: 0; padding: 0; }
 .arena-resign { bottom: 1.9rem; }
 .arena-canvas .log summary, .compact-resolution summary, .arena-resign button { font-size: .73rem; line-height: 1.25; color: #ffe9b9; padding: .18rem .42rem; min-height: 0; border-radius: .23rem; background: #21170eea; }
@@ -400,7 +407,6 @@ body:has(.hub-screen) { background: #291b2d; }
   .hub-screen .main-menu { flex-wrap: wrap; }
   .hub-screen .main-menu button span { font-size: .76rem; }
   .landing-screen .masthead { padding-top: 4.9rem; }
-  .arena-canvas .duel-roster { width: 50%; }
   .arena-canvas .duel-gems { gap: .1rem; }
   .initiative { left: 4.55rem; }
   .arena-rail .next-turn { right: 2.8rem; }
