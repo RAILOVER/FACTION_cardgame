@@ -3,6 +3,7 @@ import { cards, heroes } from "../lib/catalog";
 import type { DuelStep, GameView, Side } from "../lib/engine";
 import { CardFace, type Gem } from "./card";
 import { SignatureSound, signatureMoves } from "./signature";
+import { soundCue } from "./game-audio";
 
 type Phase = "reveal" | "effect" | "land";
 type Effect = { hero: string; side: Side; gem: Gem; label: string; negative: boolean };
@@ -25,7 +26,7 @@ export function stepEffects(step?: DuelStep): Effect[] {
 }
 
 export function useDuelReplay(duel: GameView["duel"]) {
-  const steps = (duel?.steps ?? []).filter(step => step.card || step.impacts.some(({ delta }) => delta) || step.statChanges?.length);
+  const steps = (duel?.steps ?? []).filter(step => step.card || step.draws || step.impacts.some(({ delta }) => delta) || step.statChanges?.length);
   const [{ index, phase }, setFrame] = useState<{ index: number; phase: Phase }>({ index: 0, phase: "reveal" });
   const step = steps[index], id = step?.card;
   const move = id && !step.cancelled ? signatureMoves[id] : undefined;
@@ -40,6 +41,17 @@ export function useDuelReplay(duel: GameView["duel"]) {
     return () => clearTimeout(timer);
   }, [duration, id, index, phase]);
   const showingEffect = !!step && (!id || phase === "effect");
+  useEffect(() => {
+    if (!step) return;
+    if (id && phase === "reveal") soundCue("play");
+    if (!showingEffect) return;
+    if (step.draws) soundCue("draw");
+    if (step.impacts.some(x => x.delta < 0)) soundCue("damage");
+    if (step.impacts.some(x => x.delta > 0)) soundCue("heal");
+    if (step.statChanges?.some(x => x.delta > 0)) soundCue("boost");
+    if (step.cancelled || step.statChanges?.some(x => x.delta < 0) ||
+      (id && cards[id].effects?.some(x => x.kind === "wither" || x.kind === "poison"))) soundCue("debuff");
+  }, [step, id, phase, showingEffect]);
   const applied = steps.slice(0, index + (showingEffect || phase === "land" ? 1 : 0));
   const values = duel?.opening?.map(({ hero, hp, stats }, side) => {
     const next = { ...stats };

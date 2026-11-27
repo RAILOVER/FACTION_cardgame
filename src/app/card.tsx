@@ -8,14 +8,7 @@ export function CardArt({ id, eager }: { id: string; eager?: boolean }) {
   const hero = Object.hasOwn(heroes, id);
   return <img key={id} className="art" src={`/cards/${id}.webp`}
     width={hero ? 640 : 744} height={hero ? 960 : 600} alt="" loading={eager ? "eager" : "lazy"}
-    decoding="async" onError={e => {
-      const img = e.currentTarget;
-      const placeholder = cards[id]?.placeholder;
-      if (placeholder && !img.dataset.placeholder) {
-        img.dataset.placeholder = "";
-        img.src = `/cards/${placeholder}.webp`;
-      } else img.dataset.unavailable = "";
-    }} />;
+    decoding="async" onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
 }
 
 export type Gem = "defense" | "attack" | "spirit" | "hp";
@@ -51,6 +44,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
     card.effects?.some(({ kind }) => kind === "immunity") && "L’Immunité ne protège pas des frappes.",
     card.charges && "L’équipement perd une charge après chaque duel de son porteur ; à zéro, il est défaussé.",
+    card.chainTo && "Après cette carte, vous pouvez jouer une deuxième carte du type indiqué, même sans pouvoir d’Enchaînement du héros.",
     card.artisan && "Aster et Styr peuvent jouer une Action après un Objet Artisan.",
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
@@ -69,9 +63,9 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, ch
     <span className="card-body">
       {!hero && card.signature && <span className="signature-label">Signature · {heroes[card.signature].name}</span>}
       {!hero && (card.restriction || card.race) && <span>Réservé : {[card.restriction, card.race].filter(Boolean).join(" + ")}.</span>}
-      {order && <span className="card-order"><b>Ordre</b> {order}</span>}
-      {effect && <span title={reminder || undefined}>{effect}</span>}
-      {hero && <em>{hero.flavor}</em>}
+      {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
+      {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
+      {hero && <em className="card-flavor">{hero.flavor}</em>}
     </span>
     {count !== undefined && <span className="card-count">×{count}</span>}
     {children}

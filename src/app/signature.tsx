@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useSoundLevel } from "./game-audio";
 
 export const signatureMoves: Record<string, [string, string, string]> = {
   B23: ["✦", "#69e6ff", "shock"], B24: ["✹", "#fda16e", "puff"],
@@ -17,12 +18,13 @@ export const signatureMoves: Record<string, [string, string, string]> = {
 const sounds = new Set(["B23", "B24", "R23", "V25"]);
 
 export function SignatureSound({ id }: { id: string }) {
+  const volume = useSoundLevel();
   useEffect(() => {
-    if (!sounds.has(id)) return;
+    if (!sounds.has(id) || volume === 0) return;
     const audio = new Audio(`/sfx/${id}.mp3`);
-    audio.volume = .65;
+    audio.volume = .65 * volume;
     void audio.play().catch(() => {});
     return () => audio.pause();
-  }, [id]);
+  }, [id, volume]);
   return null;
 }

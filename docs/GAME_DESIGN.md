@@ -314,32 +314,7 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Mots-clés et logique du lore.** L’Ordre représente un rendez-vous connu (gardes de la Tour, marées de Skald, rythme du seuil). L’Enchaînement des grimoires associe des glyphes cohérents ; la pioche anticipée de Paragraphe clos améliore le choix de défausse sans dépasser cinq cartes ni produire une réserve hors deck. À Skald, une Arme ou Armure retarde son rendement jusqu’aux coups ; le serment protège le porteur équipé et le raid expose sa Défense. À Xibalba, un Familier vivant ou modelé rend possible la chasse de flanc ; une **Offrande** retire les PV du porteur sans donner de score à l’adversaire. Un soin de retour peut sauver un allié encore en cours de résolution ; il ne ressuscite jamais un mort déclaré. Une attaque de **flanc** vise un survivant hors duel, choisi à l’engagement ; faute de cible, le reste de la carte est conservé. **Zone** affecte toute la ligne et interdit l’Enchaînement. **Unique** limite à un exemplaire dans un deck.
 
-**Signatures.** Chaque héros exprime son rôle : Ophir retourne le savoir de l’adversaire contre lui, Skald parie sur la frappe et la protection, Xibalba joue sur les états du corps et les soins. Le sommeil de Miloudi dure le prochain tour : un héros endormi ne peut ni engager de carte ni frapper s’il est pris dans un duel. La fenêtre de PV de Headshot est mesurée au début du duel. Les animations se déclenchent sur la résolution serveur, pas sur la sélection ; une carte annulée ne lance ni animation ni son.
-
-| ID | Héros | Signature | Type | Effet |
-| --- | --- | --- | --- | --- |
-| B23 | BP8 | Brutal Mog | Sortilège | L’adversaire du duel perd 2 en Esprit. Chadus gagne 3 en Attaque. |
-| B24 | BP7 | Nothing ever happens | Sortilège | Annule la première carte adverse de ce duel. Chudus gagne 1 en Défense. |
-| R23 | RP2 | Headshot | Action | Jarly Kyrk gagne 2 en Attaque, ou 5 si l’adversaire a 4 PV ou moins au début du duel. |
-| V24 | VP7 | Le cousin | Théurgie | Miloudi gagne 2 en Défense. Au prochain tour, l’adversaire du duel dort : s’il est choisi, il ne peut ni jouer de cartes ni frapper. |
-| V25 | VP8 | Le jus | Théurgie | Le jus d’orangeee donne 2 en Attaque à Arbre Zouza. Après les coups, il récupère 4 PV. |
-| B25 | BP1 | Dernière annotation | Sortilège | Inflige 4 dégâts magiques à l’adversaire. Ilyr gagne 1 en Défense. |
-| B26 | BP2 | Couture de cuivre | Action | Miren gagne 2 en Défense. Après les coups, elle récupère 2 PV. |
-| B27 | BP3 | La porte veille | Sortilège | Oris gagne 2 en Défense et 1 en Esprit. |
-| B28 | BP4 | Orage en bouteille | Sortilège | Inflige 5 dégâts magiques à l’adversaire. Sygil gagne 1 en Esprit. |
-| B29 | BP5 | La garde du détail | Action | Veyra gagne 2 en Attaque et 1 en Défense. |
-| B30 | BP6 | Mise au point | Sortilège | L’adversaire perd 1 en Défense. Aster gagne 2 en Attaque. |
-| R24 | RP1 | Dernier coup d’enclume | Action | Hald gagne 2 en Attaque, ou 3 sous Arme. |
-| R25 | RP3 | Le corbeau d’abord | Action | Yrsa gagne 2 en Défense et 1 en Attaque. |
-| R26 | RP4 | Poigne de braise | Action | Styr gagne 2 en Défense. L’adversaire perd 1 en Attaque. |
-| R27 | RP5 | Charnière du monde | Théurgie | Runa gagne 2 en Défense et récupère 1 PV après les coups, ou 3 sous Armure à la résolution. |
-| R28 | RP6 | Pas de témoin | Action | Ulfr gagne 2 en Attaque. Au prochain tour, l’adversaire du duel ne peut ni jouer de cartes ni frapper s’il est choisi. |
-| V26 | VP1 | Regard du jaguar | Action | Balam gagne 3 en Attaque. |
-| V27 | VP2 | Rendre le nom | Théurgie | Sak gagne 1 en Esprit. Après les coups, chacun de vos héros vivants récupère 1 PV. |
-| V28 | VP3 | Sous la canopée | Sortilège | Ixïm gagne 2 en Esprit et récupère 2 PV après les coups. |
-| V29 | VP4 | Morsure du seuil | Action | Kaan gagne 2 en Attaque, ou 3 s’il porte un Familier. |
-| V30 | VP5 | La pluie se souvient | Théurgie | Chaak gagne 1 en Défense et récupère 3 PV après les coups. |
-| V31 | VP6 | La dernière étoile | Théurgie | Inflige 4 dégâts magiques à l’adversaire. Ek gagne 1 en Attaque. |
+**Signatures.** Chaque héros exprime le plan de sa faction : pioche et Esprit à Ophir, équipement et Berserker à Skald, soin et attrition à Xibalba. Les [22 signatures sont comparées aux cartes ordinaires dans la revue](GAME_DESIGN_REVIEW.md#audit-des-22-signatures) ; les textes jouables sont dans le [catalogue](../src/lib/catalog.ts). Les animations se déclenchent sur la résolution serveur, pas sur la sélection ; une carte annulée ne lance ni animation ni son.
 
 **Audio.** Les signatures B23 (Brutal Mog), B24 (Nothing ever happens), R23 (Headshot) et V25 (Le jus) utilisent des extraits de cinq secondes des fichiers fournis. Pour ajouter un autre son, placer le MP3 dans `public/sfx/<ID>.mp3` (par exemple `V24.mp3` pour « Le cousin »). Sans fichier ou si le navigateur bloque la lecture, l’animation reste muette.
 

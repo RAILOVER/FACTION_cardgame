@@ -2,6 +2,124 @@
 
 Relecture critique du catalogue bêta (22 héros, 105 cartes hors signatures, 22 signatures). Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
 
+## Refonte des factions : contrôle des starters
+
+- **Ophir** : Aegide et Page de réserve développent la pioche ; Ilyr et Miren la convertissent en Esprit. Dernière annotation et Déluge de signes convertissent l’Esprit en puissance de sort. Les bonus de pioche ne comptent que les cartes effectivement piochées par des effets.
+- **Skald** : Fer encore chaud relie la Forge à une Arme en Enchaînement ; Serment du rempart prolonge les charges, et Morsure du gel protège les autres héros. Furie des cicatrices transforme des PV en Attaque ; Dernier rugissement exploite les PV manquants.
+- **Xibalba** : Rappel des noms relie le soin hors duel à un Familier ; Piste jumelle transforme ce Familier en dégâts étalés. Sève sacrée renvoie une partie des dégâts de frappe, et Pluie de retour régénère sur les duels suivants.
+
+Résultats de `scripts/simulate-balance.ts --starters-only --starter-games=80` sur 720 parties, scores du premier deck (un nul vaut un demi-point) :
+
+| Paire | Graine 1729 | Graine 2689 | Graine 3613 | Cumul |
+| --- | ---: | ---: | ---: | ---: |
+| Ophir – Skald | 61,3 % | 70,0 % | 55,0 % | 62,1 % |
+| Ophir – Xibalba | 33,8 % | 35,0 % | 47,5 % | 38,8 % |
+| Skald – Xibalba | 51,9 % | 57,5 % | 56,9 % | 55,4 % |
+
+L’écart dépend de l’adversaire : l’agrégat d’Ophir est proche de 50 %, mais masque deux confrontations hors cible. Ce premier réglage ne validait pas la bande de 45–55 %.
+
+Un contrôle exploratoire des 12 listes avec `npx tsx scripts/simulate-balance.ts --starter-games=80 --games=24 --mixed --signatures --seed=1729` donne 6 confrontations sur 66 dans la cible (1 752 parties). La Garde de l’archive marque 5,8 % contre les références et les Raideurs du fjord 85,4 %. Portée des jaguars marque 16,7 % contre l’Équipage de Runa. Cette graine et les 24 parties par paire de référence servent à repérer les extrêmes, pas à estimer leurs scores définitifs ni à identifier une carte responsable.
+
+### Recontrôle avec attribution par carte, avant ajustement des héros et des starters
+
+`npx tsx scripts/simulate-balance.ts --starter-games=192 --games=24 --mixed --signatures --card-stats --seed=<graine>`, 2 088 parties par graine. Les agrégats de référence excluent les starters et incluent les huit autres références.
+
+| Paire ou référence | Graine 1729 | Graine 2689 | Graine 3613 |
+| --- | ---: | ---: | ---: |
+| Ophir – Skald | 53,6 % | 54,7 % | 56,8 % |
+| Ophir – Xibalba | 32,6 % | 26,6 % | 26,0 % |
+| Skald – Xibalba | 47,1 % | 49,0 % | 47,7 % |
+| Garde de l’archive | 24,5 % | 14,6 % | 18,8 % |
+| Raideurs du fjord | 82,0 % | 83,6 % | 83,3 % |
+| Portée des jaguars | 30,5 % | 36,2 % | 38,5 % |
+| Frères de la Tour | 26,8 % | 32,3 % | 31,0 % |
+| Équipage de Runa | 69,3 % | 69,3 % | 69,8 % |
+| Veilleurs du seuil | 56,0 % | 53,4 % | 49,0 % |
+| Rien à signaler | 24,0 % | 24,7 % | 22,4 % |
+| Les Dormeurs | 67,2 % | 67,7 % | 66,7 % |
+| La Sève | 69,8 % | 68,2 % | 70,6 % |
+
+Les évaluations utilisent les dégâts effectivement renvoyés par le moteur et valorisent la pioche d’effet ainsi que l’Esprit permanent. La pioche ne rembourse plus le coût entier d’une carte dans l’évaluation : déplacer une carte de la pioche vers la main n’augmente pas la réserve totale. Le bot évite de défausser au-delà de la limite d’épuisement. Tous duels confondus, Aegide (B04) est résolue dans 76,8 % des parties où elle est vue, Page de réserve (B39) dans 83,9 %, Étude des hautes marges (B37) dans 71,7 %, et Déluge de signes (B38) dans 99,2 %. Le Renvoi de Sève sacrée (V05) est joué moins souvent (28,0 %) que Fauve à l’affût (V21, 93,2 %) : l’Enchaînement et les porteurs admissibles diffèrent, donc ces taux ne mesurent pas à eux seuls la force du Renvoi. Les cibles d’équilibrage ne sont pas atteintes.
+
+### Ajustement retenu pour poursuite des essais
+
+Ophir gagne 1 PV par héros mais conserve 0–1 Défense ; le starter remplace Marge rouge et un Dénouer par Glose d’acier et Coupe-papier. Skald garde sa pression par l’équipement : les valeurs d’Attaque des Raideurs baissent, tandis que Jarly et Yrsa gagnent 1 Esprit et que le starter reçoit Croc de lave. Xibalba gagne en Défense sur Balam et Kaan ; Vœu de jade et Pas entre les rives remplacent un Dénouer et une Dette du seuil dans son starter. Les decks déjà enregistrés ne sont pas réécrits.
+
+Sur 384 parties par paire et par graine :
+
+| Paire | 1729 | 2689 | 3613 |
+| --- | ---: | ---: | ---: |
+| Ophir – Skald | 51,8 % | 51,6 % | 56,3 % |
+| Ophir – Xibalba | 47,1 % | 45,3 % | 43,5 % |
+| Skald – Xibalba | 48,0 % | 46,4 % | 47,7 % |
+
+Sept scores sur neuf entrent dans 45–55 %. Les deux écarts de la graine 3613 empêchent de valider la cible.
+
+La commande `npx tsx scripts/simulate-balance.ts --starter-games=384 --games=32 --mixed --signatures --card-stats --seed=<graine>` couvre les 66 confrontations, soit 9 504 parties sur les trois graines. Les paires dans la bande 45–55 % sont au nombre de 10, 14 et 7 par graine, et 13 sur 66 au cumul. Agrégats des références face aux huit autres références :
+
+| Référence | 1729 | 2689 | 3613 | Cumul |
+| --- | ---: | ---: | ---: | ---: |
+| Garde de l’archive | 27,7 % | 25,2 % | 26,8 % | 26,6 % |
+| Raideurs du fjord | 52,3 % | 52,9 % | 57,2 % | 54,2 % |
+| Portée des jaguars | 31,1 % | 33,0 % | 32,4 % | 32,2 % |
+| Frères de la Tour | 48,6 % | 54,1 % | 45,7 % | 49,5 % |
+| Équipage de Runa | 59,2 % | 57,4 % | 63,7 % | 60,1 % |
+| Veilleurs du seuil | 50,6 % | 49,2 % | 49,8 % | 49,9 % |
+| Rien à signaler | 35,9 % | 36,5 % | 33,4 % | 35,3 % |
+| Les Dormeurs | 70,9 % | 71,7 % | 68,2 % | 70,2 % |
+| La Sève | 73,6 % | 69,9 % | 72,9 % | 72,1 % |
+
+Trois agrégats sur neuf se situent dans 40–60 %. Les essais qui redonnent de la pression aux starters Skald ou retirent 1 Défense à Ixïm améliorent certaines paires mais font sortir d'autres paires de la bande ; ils n'ont pas été intégrés. Ces résultats servent à orienter le prochain réglage, pas à autoriser la mise en production.
+
+### Passe ciblée de prépublication
+
+Cette passe modifie uniquement les listes de simulation. La Garde remplace Aster par Oris et renforce le lien entre pioche, Esprit permanent et puissance (Page de réserve, Étude des hautes marges, Dernier folio). La Portée ajoute Serpent-plume pour Kaan et un soin ciblé ; Rien à signaler gagne des options de pioche et de montée en Esprit ; l’Équipage échange un Dénouer contre Croc de lave. Les Dormeurs et La Sève remplacent un exemplaire de chaque carte V04, V06 et V08 par Veille de la portée, Épine du passage et Bone smashing, respectivement. Les starters et les règles jouables ne changent pas.
+
+Même commande et mêmes graines : 9 504 parties. Les trois paires de starters retrouvent les mêmes scores ci-dessus, avec **7/9** dans la cible. Sur les 66 confrontations, **15, 13 et 13** scores se situent dans 45–55 % selon la graine, et **15/66** au cumul.
+
+| Référence | 1729 | 2689 | 3613 | Cumul |
+| --- | ---: | ---: | ---: | ---: |
+| Garde de l’archive | 38,5 % | 38,7 % | 42,0 % | 39,7 % |
+| Raideurs du fjord | 53,5 % | 49,6 % | 52,1 % | 51,8 % |
+| Portée des jaguars | 37,9 % | 37,7 % | 39,1 % | 38,2 % |
+| Frères de la Tour | 42,6 % | 41,0 % | 34,4 % | 39,3 % |
+| Équipage de Runa | 49,2 % | 51,4 % | 53,7 % | 51,4 % |
+| Veilleurs du seuil | 47,7 % | 49,0 % | 53,7 % | 50,1 % |
+| Rien à signaler | 45,7 % | 40,0 % | 40,2 % | 42,0 % |
+| Les Dormeurs | 65,4 % | 71,1 % | 67,8 % | 68,1 % |
+| La Sève | 69,5 % | 71,5 % | 67,0 % | 69,3 % |
+
+**4 références sur 9** atteignent 40–60 % au cumul, contre 3 auparavant. La Garde progresse de 26,6 % à 39,7 % ; avec la Portée et les Frères, elle reste sous 40 %. Les Dormeurs et La Sève restent au-dessus de 60 %. La passe améliore la Garde et Rien à signaler mais dégrade les Frères de la Tour ; elle ne valide pas l’équilibrage.
+
+### Audit des 22 signatures
+
+Sur un même porteur, une signature ne peut ni ouvrir ni rejoindre un Enchaînement ; sa disponibilité ne suffit cependant pas à justifier une différence de puissance brute. Comparaison avec le rôle jouable le plus proche :
+
+| Signature | Comparateur | Choix de jeu |
+| --- | --- | --- |
+| B23 · Brutal Mog | B01 | Puissance inférieure avant deux pioches ; passe au-dessus du sort standard ensuite, sans Enchaînement. |
+| B24 · Nothing ever happens | B03, B04 | Annule la première carte adverse ; renonce aux dégâts de B03, ou à la deuxième pioche et à l’Enchaînement de B04. |
+| B25 · Dernière annotation | B01, B04, B17 | Deux points de puissance de moins que B01, mais pioche une ou deux cartes selon les pioches déjà réussies. B04 pioche deux cartes sans préparation ; B17 est moins puissant, mais, comme B04, s’enchaîne. |
+| B26 · Couture de cuivre | B04, B39 | Monte l’Esprit de Miren avec deux pioches possibles ; n’ouvre ni Sortilège ni Bijou. |
+| B27 · La porte veille | B37, B39 | Peut gagner deux Esprit avec préparation ; sans pioche immédiate ni Enchaînement. |
+| B28 · Orage en bouteille | B22 | Plus faible hors Ordre, plus puissant pendant l’Ordre ; tous deux plafonnent le bonus de pioche. |
+| B29 · La garde du détail | B05, B16 | Pioche même à l’initiative, mais B05 protège mieux après la montée en pioche et B16 peut s’enchaîner. |
+| B30 · Mise au point | B01, B17 | Pic sous Bijou et pioche ; B01 ou B17 peuvent le dépasser avec davantage d’Esprit, sans cette condition d’équipement. |
+| R23 · Headshot | R34 | Pic de trois dégâts avec Armure et blessures ; R34 inflige au moins un dégât même intact et peut s’enchaîner. |
+| R24 · Dernier coup d’enclume | R13, R35 | Deux niveaux possibles sur une Arme déjà posée ; R13 peut ouvrir vers une Arme et R35 peut suivre la pose dans le même duel. |
+| R25 · Le corbeau d’abord | R21, R01 | Bannière d’Attaque pour le banc, plutôt que Bannière défensive ou attaque personnelle permanente. |
+| R26 · Poigne de braise | R36, R22 | Du plein de PV, R36 donne plus d’Attaque pour le même coût ; blessé, Styr dépasse R36 mais doit encore payer les PV que R22 n’exige pas. |
+| R27 · Charnière du monde | R15 | Même recharge ; meilleure Défense équipé, aucune sans Armure. |
+| R28 · Pas de témoin | R37, R17 | Amplifie la frappe et gagne du direct à bas PV ; R37 inflige du direct sans attendre ce seuil, R17 donne tout son bonus sans blessure. |
+| V24 · Le cousin | V14, V17 | Malus de frappe immédiat et futur ; ne renvoie pas de dégâts comme V14 ni ne s’enchaîne en Théurgie comme V17. |
+| V25 · Le jus | N04, V20 | Soin immédiat inférieur au baume, mais régénération pouvant durer trois duels à bas PV, sans Enchaînement. |
+| V26 · Regard du jaguar | V13, V14 | Malus immédiat plus fort et poison si Familier déjà posé ; ni dégât direct de V13 ni Renvoi de V14. |
+| V27 · Rendre le nom | V23, V03 | Soigne plus si la ligne entière est entamée ; V23 protège davantage de la frappe et V03 soigne davantage une cible unique. |
+| V28 · Sous la canopée | V05, V21 | Meilleur Renvoi si Ixïm doit subir la frappe, moins de prévention que V05 et pas d’ouverture vers un Familier comme V21. |
+| V29 · Morsure du seuil | V04, V13 | Plus longue durée de poison seule ; aucun dégât immédiat et risque que la cible ne rejoue pas assez de duels. |
+| V30 · La pluie se souvient | V20, V03 | Régénération plus longue ; V20 ouvre une Théurgie et V03 soigne plus vite une cible au choix. |
+| V31 · La dernière étoile | V38, V17 | Immunité et malus futur ; V38 soigne en plus et V17 peut ouvrir une seconde Théurgie. |
+
 ## Constats et corrections
 
 | Priorité | ID | Problème | Décision |
@@ -26,7 +144,7 @@ Relecture critique du catalogue bêta (22 héros, 105 cartes hors signatures, 22
 | BP1–BP8, RP1–RP6, VP1–VP8 | Les Ordres poussent à choisir une paire au bon tour ; les accès aux cartes et Enchaînements distinguent soutien, équipement et chasse. Les bonus contre Mage/Prêtre de Yrsa/Ulfr sont les passifs de duel existants, pas des éligibilités de ciblage. |
 | B23–B30, R23–R28, V24–V31 | 22 signatures avec porteur dédié. Brutal Mog et Nothing ever happens proposent deux rôles pour le duo ; Headshot vérifie les PV initiaux ; Le cousin endort seulement le prochain tour ; Le jus récompense la survie après les coups. Les autres signatures renforcent le plan du porteur et ne s’enchaînent pas. |
 
-Les contrôles remontent zéro carte inutilisable sur l’intégralité du catalogue, sans supposer que chaque carte est optimale dans une liste donnée. Les termes « Rune », « Glyphe » et « Offrande » ne créent pas de jetons : l’Offrande est une perte immédiate de PV. Pas de secrets, de déclencheurs à la mort, de double maniement, de transformation ni de mode boss. Les 21 illustrations encore en attente gardent leurs briefs et visuels provisoires.
+Les contrôles remontent zéro carte inutilisable sur l’intégralité du catalogue, sans supposer que chaque carte est optimale dans une liste donnée. Les termes « Rune », « Glyphe » et « Offrande » ne créent pas de jetons : l’Offrande est une perte immédiate de PV. Pas de secrets, de déclencheurs à la mort, de double maniement, de transformation ni de mode boss. Les 21 illustrations de la refonte et LA FRESQUE ont leur WebP final au format 744 × 600.
 
 ## Équilibrage
 

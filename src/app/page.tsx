@@ -6,6 +6,8 @@ import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, her
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
+import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
+import { GameAudio, soundCue } from "./game-audio";
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
 type View = GameView & { id: string; version: number; mode: string; names?: string[]; avatars?: (string | null)[] };
@@ -18,8 +20,8 @@ const tabs = ["Jouer", "Partie privée", "Collection", "Decks", "Boosters", "Cla
 type Tab = typeof tabs[number];
 const menuIcons = { Collection: "collection", Decks: "decks", Boosters: "boosters", Classement: "classement", Profil: "profil" };
 
-function Auth({ db, report }: { db: SupabaseClient; report: (s: string) => void }) {
-  const [signup, setSignup] = useState(false), [busy, setBusy] = useState(false);
+function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string) => void; onSignup: (session: Session) => void }) {
+  const [signup, setSignup] = useState(false), [busy, setBusy] = useState(false), [recover, setRecover] = useState(false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); report("");
     const data = new FormData(e.currentTarget), pseudo = String(data.get("identifier")).trim().normalize("NFKC");
@@ -31,8 +33,10 @@ function Auth({ db, report }: { db: SupabaseClient; report: (s: string) => void 
       const email = !signup && pseudo.includes("@") ? pseudo : `${alias}@identifiant.faction.invalid`;
       const result = signup ? await db.auth.signUp({ email, password, options: { data: { pseudo } } }) : await db.auth.signInWithPassword({ email, password });
       if (result.error || !result.data.session) report(signup ? "Inscription impossible. Essayez un autre identifiant." : "Identifiant ou mot de passe invalide.");
+      else if (signup) onSignup(result.data.session);
     } finally { setBusy(false); }
   }
+  if (recover) return <RecoveryForm close={() => setRecover(false)} />;
   return <section className="panel auth">
     <h2>{signup ? "Créer un compte" : "Entrer dans l’arène"}</h2>
     <form onSubmit={submit}>
@@ -41,6 +45,7 @@ function Auth({ db, report }: { db: SupabaseClient; report: (s: string) => void 
       <button className="primary" disabled={busy}>{signup ? "Créer un compte" : "Se connecter"}</button>
     </form>
     <button className="subtle" onClick={() => setSignup(!signup)}>{signup ? "Déjà un compte ? Se connecter" : "Pas encore de compte ? S’inscrire"}</button>
+    {!signup && <button className="subtle" onClick={() => { report(""); setRecover(true); }}>Mot de passe oublié</button>}
   </section>;
 }
 
@@ -134,6 +139,9 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
   const summary = game.summary;
   const swords = summary?.players[game.side].swords ?? 0;
   const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    if (game.winner !== "draw") soundCue(game.winner === game.side ? "win" : "loss");
+  }, [game.winner, game.side]);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setProgress(1);
@@ -315,12 +323,19 @@ export default function Home() {
   const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState<{ owner: string; value: string }>(), [issuingCode, setIssuingCode] = useState(false);
   const token = session?.access_token;
+  async function generateCode(account: Session) {
+    setIssuingCode(true); report("");
+    try { setRecoveryCode({ owner: account.user.id, value: await issueRecoveryCode(account.access_token) }); }
+    catch (error) { report((error as Error).message || "Créez votre code de récupération depuis Profil."); }
+    finally { setIssuingCode(false); }
+  }
   useEffect(() => {
     if (!config.url || !config.key) { setReady(true); return; }
     const client = createClient(config.url, config.key);
     setDb(client);
-    const { data } = client.auth.onAuthStateChange((_, next) => { setSession(next); setReady(true); if (!next) { setProfile(null); setView(null); setLobby({}); setTab("Jouer"); } });
+    const { data } = client.auth.onAuthStateChange((_, next) => { setSession(next); setReady(true); if (!next) { setProfile(null); setView(null); setLobby({}); setTab("Jouer"); setRecoveryCode(undefined); } });
     return () => data.subscription.unsubscribe();
   }, []);
   const call: Api = useCallback(async <T,>(data: Record<string, unknown>, quiet = false) => {
@@ -388,13 +403,14 @@ export default function Home() {
   const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
     (filter === "all" || entry.faction === filter) &&
     (ownership === "all" || ((profile.collection[id] ?? 0) > 0) === (ownership === "owned"))) : [];
-  return <main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>
+  return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}`}>
     {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>
       <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span></>}</header>}
     {error && <p role="alert" className="error">{error}</p>}
-    {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} />
+    {!view && recoveryCode && session?.user.id === recoveryCode.owner && <RecoveryCode code={recoveryCode.value} dismiss={() => setRecoveryCode(undefined)} />}
+    {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} onSignup={account => void generateCode(account)} />
     : !profile ? <p>Chargement du profil…</p> : view ? <>
       <MatchArena key={`${view.id}-${view.turn}`} view={view} call={call} update={update}
         exit={async rematch => {
@@ -471,7 +487,10 @@ export default function Home() {
         }} /></label>
         {uploadingAvatar && <p role="status">Envoi de la photo…</p>}
         <h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}
-        <button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></section>}
+        <div className="toolbar">
+          <button disabled={issuingCode} onClick={() => void generateCode(session)}>Générer un nouveau code de récupération</button>
+          <button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button>
+        </div></section>}
     </>}
-  </main>;
+  </main></GameAudio>;
 }

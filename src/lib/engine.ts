@@ -3,13 +3,14 @@ import { canUse, cards, cardTarget, heroes, maxForgeLevel, type Card, type Deck,
 export type Side = 0 | 1;
 type Phase = "pair" | "play" | "discard" | "done";
 type Attachment = { id: string; serial: number; active: boolean; charges?: number; forgeLevel?: number };
-type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTurn?: number; lastingSpirit?: number; attached: Partial<Record<Slot, Attachment>> };
+type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTurn?: number; lastingSpirit?: number;
+  regeneration?: number; poison?: number; wither?: number; attached: Partial<Record<Slot, Attachment>> };
 export type Pick = { index: number; target?: number };
-type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number };
+type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; tired: boolean; missed: number; bonusDraws?: number };
 type Impact = { side: Side; hero: string; delta: number };
 export type DuelStats = { amin: number; amax: number; def: number; spi: number };
 export type StatChange = { side: Side; hero: string; stat: keyof DuelStats; delta: number };
-export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; impacts: Impact[]; statChanges?: StatChange[] };
+export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; impacts: Impact[]; statChanges?: StatChange[]; draws?: number };
 type Duel = { turn: number; steps: DuelStep[]; opening?: { hero: string; hp: number; stats: DuelStats }[] };
 type Totals = { damageDealt: number; damageTaken: number; cardsPlayed: number };
 export type State = {
@@ -71,6 +72,7 @@ function chain(heroId: string, a: string, b: string) {
   const first = cards[a], next = cards[b];
   if (first.zone || next.zone || first.signature || next.signature) return false;
   if (first.sequel === b) return true;
+  if (first.chainTo?.some(type => next.type === type || next.slot === type)) return true;
   if (first.artisan && next.type === "Action" && ["BP6", "RP4"].includes(heroId)) return true;
   const { classes } = heroes[heroId];
   if (classes.includes("Mage") && a !== "B02" && first.type === "Sortilège" && next.type === "Sortilège") return true;
@@ -88,7 +90,7 @@ export function options(s: State, side: Side, previous?: Pick): Pick[] {
   return p.hand.flatMap((id, index) => {
     if (!canUse(heroes[h.id], cards[id]) ||
       (previous && (!p.hand[previous.index] || previous.index === index || !chain(h.id, p.hand[previous.index], id)))) return [];
-    if (cards[id].effects?.some(e => e.kind === "forge") &&
+    if ((id === "R35" || cards[id].effects?.length === 1 && cards[id].effects[0].kind === "forge" && !cards[id].chainTo) &&
       !(previous && cards[p.hand[previous.index]].slot === "Arme") &&
       (!h.attached.Arme || (h.attached.Arme.forgeLevel ?? 0) >= maxForgeLevel)) return [];
     const kind = cardTarget(id);
@@ -205,6 +207,8 @@ function resolve(s: State, rng: Random) {
   const later: (() => void)[][] = [[], []];
   const draws = [0, 0];
   const healOnDraw = [0, 0];
+  const spiritOnDraw = [0, 0], reflections = [0, 0];
+  const pendingPoison = [0, 0], pendingRegen = [0, 0], pendingWither = [0, 0];
   const immune = new Set<Fighter>();
   const active = (i: Side) => i === s.active;
   const inOrder = (i: Side) => h[i].orderTurns.includes(s.turn);
@@ -236,13 +240,14 @@ function resolve(s: State, rng: Random) {
   }
   for (const i of order) {
     const j = other(i), x = stats[i];
+    if (f[i].wither) attack(i, -f[i].wither);
     switch (f[i].id) {
-      case "BP1": if (inOrder(i)) x.spi++; break;
-      case "BP2": if (inOrder(i)) attack(i, 2); break;
-      case "BP3": if (!active(i)) x.def++; if (inOrder(i)) attack(i, 1); break;
-      case "BP5": if (!active(i)) x.spi++; if (inOrder(i)) x.def++; break;
+      case "BP1": if (inOrder(i) || (s.players[i].bonusDraws ?? 0) >= 2) x.spi++; break;
+      case "BP2": if (inOrder(i)) draws[i]++; break;
+      case "BP3": if (inOrder(i)) x.spi++; if (s.turn >= 3 && !active(i)) draws[i]++; break;
+      case "BP5": if (!active(i)) x.spi++; if (inOrder(i) && f[i].attached.Bijou) x.spi++; break;
       case "BP7": if (inOrder(i)) x.spi++; break;
-      case "BP8": if (inOrder(i)) attack(i, livingAlly(i, "BP7") ? 2 : 1); break;
+      case "BP8": if (inOrder(i)) x.spi += livingAlly(i, "BP7") ? 2 : 1; break;
       case "RP1": if (inOrder(i)) attack(i, 1); break;
       case "RP2": if (inOrder(i)) x.def++; break;
       case "RP3": if (h[j].classes.includes("Mage")) attack(i, 1); if (inOrder(i)) x.spi++; break;
@@ -253,7 +258,7 @@ function resolve(s: State, rng: Random) {
       case "VP2": if (inOrder(i)) x.spi++; break;
       case "VP3": if (inOrder(i)) x.def += 2; break;
       case "VP6": if (inOrder(i)) x.spi += 2; break;
-      case "VP7": if (inOrder(i)) attack(j, -1); break;
+      case "VP7": if (inOrder(i) || s.turn >= 3) attack(j, -1); break;
     }
     if (!active(i) && f[i].attached.Familier?.id === "V11" && f[i].attached.Familier.active) {
       x.def++; heal(i, f[i], 1);
@@ -263,12 +268,18 @@ function resolve(s: State, rng: Random) {
     const x = { ...stats[i] };
     x.spi += f[i].lastingSpirit ?? 0;
     const buff = (a: number, d: number, spirit: number) => { x.amin += a; x.amax += a; x.def += d; x.spi += spirit; };
+    for (const ally of s.players[i].line) if (ally !== f[i] && !ally.dead && ally.hp > 0) {
+      for (const item of Object.values(ally.attached)) {
+        const banner = item.active && cards[item.id].banner;
+        if (banner) buff(banner.attack ?? 0, banner.defense ?? 0, banner.spirit ?? 0);
+      }
+    }
     for (const item of Object.values(f[i].attached)) if (item.active) {
       const gear = cards[item.id].gear;
       if (gear) buff(gear.attack ?? 0, gear.defense ?? 0, gear.spirit ?? 0);
       if (item.forgeLevel) buff(item.forgeLevel, 0, 0);
-      if (item.id === "B36" && f[i].id === "BP3" && livingAlly(i, "BP6")) buff(0, 1, 0);
-      if (item.id === "V32" && f[i].id === "VP1" && livingAlly(i, "VP2")) buff(1, 0, 0);
+      if (item.id === "B36" && f[i].id === "BP3" && livingAlly(i, "BP6")) buff(0, 2, 0);
+      if (item.id === "V32" && f[i].id === "VP1" && livingAlly(i, "VP2")) buff(0, 1, 0);
       switch (item.id) {
         case "B06": case "V02": buff(0, 0, 1); break;
         case "R06": if (!active(i)) buff(1, 0, 0); break;
@@ -300,14 +311,17 @@ function resolve(s: State, rng: Random) {
   }
   function applyEffects(i: Side, card: Card, target: number | undefined, sequel: boolean) {
     const j = other(i), me = f[i], foe = f[j], x = stats[i], y = stats[j];
+    const p = s.players[i];
     const conditions: Record<NonNullable<Effect["when"]>, boolean> = {
       initiative: active(i), defense: !active(i), armed: !!me.attached.Arme, armored: !!me.attached.Armure,
+      fullyEquipped: !!me.attached.Arme && !!me.attached.Armure,
       bonded: !!me.attached.Familier, jeweled: !!me.attached.Bijou, foeEquipped: Object.keys(foe.attached).length > 0, order: inOrder(i), sequel,
-      lowHP: me.hp <= 5, highSpirit: values(i).spi >= 4,
+      lowHP: me.hp <= 5, highSpirit: values(i).spi >= 4, rehearsed: (p.bonusDraws ?? 0) >= 2, wounded: me.hp < h[i].hp,
     };
     const effects = card.effects?.filter(e => !e.when || conditions[e.when]) ?? [];
     const amountOf = (kind: Effect["kind"]) => effects.reduce((sum, e) => sum + (e.kind === kind ? e.amount : 0), 0);
-    const power = amountOf("magic");
+    const power = amountOf("magic") + amountOf("spiritMagic") * values(i).spi +
+      Math.min(amountOf("magicPerDraw"), p.bonusDraws ?? 0);
     if (power) magic(i, power, foe, card.type === "Sortilège");
     let direct = amountOf("direct");
     for (const { kind, amount } of effects) switch (kind) {
@@ -332,6 +346,22 @@ function resolve(s: State, rng: Random) {
       case "strike": later[i].push(() => { if (x.dealt > 0) hurt(i, foe, amount); }); break;
       case "draw": draws[i] += amount; break;
       case "healOnDraw": healOnDraw[i] += amount; break;
+      case "spiritOnDraw": spiritOnDraw[i] += amount; break;
+      case "bloodAttack": attack(i, Math.min(amount, h[i].hp - me.hp)); break;
+      case "bloodDamage": hurt(i, foe, Math.min(amount, h[i].hp - me.hp)); break;
+      case "rally": attack(i, amount * s.players[i].line.filter(q => q !== me && !q.dead && q.hp > 0 && Object.keys(q.attached).length).length); break;
+      case "reinforce": {
+        for (const item of [me.attached.Arme, me.attached.Armure]) if (item?.charges !== undefined) {
+          item.charges = Math.min(item.charges + amount, (cards[item.id].charges ?? 1) + 1);
+        }
+        break;
+      }
+      case "regenerate": pendingRegen[i] = Math.max(pendingRegen[i], amount); break;
+      case "wither": pendingWither[j] = Math.max(pendingWither[j], amount); break;
+      case "poison":
+        if (!immune.has(foe)) pendingPoison[j] = Math.max(pendingPoison[j], amount);
+        break;
+      case "reflect": reflections[i] += amount; break;
       case "finishAttack": attack(i, openingHP[j] <= amount ? 5 : 2); break;
       case "sleep": foe.sleepTurn = s.turn + amount; break;
       case "healLine":
@@ -398,12 +428,10 @@ function resolve(s: State, rng: Random) {
         if (old && old.serial === target) { s.players[j].discard.push(old.id); delete foe.attached[key]; break; }
       } break;
       case "N06": attack(i, 1); if (!active(i)) x.def++; break;
-      case "B01": magic(i, 5, foe); break;
       case "B02": magic(i, 6, foe); break;
       case "B03": magic(i, 3, foe); attack(j, -1); break;
       case "V06": x.def += 2; later[i].push(() => heal(i, me, 1)); break;
       case "B07": magic(i, 3); break;
-      case "B08": attack(i, values(j).spi >= 2 ? 3 : 1); break;
       case "B09": y.spi--; x.spi++; break;
       case "B10": attack(j, Object.keys(foe.attached).length ? -2 : -1); break;
       case "B11": magic(i, active(i) ? 5 : 3, foe); if (!active(i)) x.def++; break;
@@ -414,8 +442,6 @@ function resolve(s: State, rng: Random) {
       case "R08": if (me.attached.Armure) x.spi += 2; else x.def += 2; break;
       case "R11": if (me.attached.Arme) attack(i, 2); else x.def += 2; later[i].push(() => heal(i, me, 1)); break;
       case "V03": queueHeal(i, s.players[i].line[target!], 3, true); break;
-      case "V04": magic(i, 3, foe, false); break;
-      case "V05": magic(i, 4, foe); y.def--; break;
       case "V07": attack(i, 1); if (target !== undefined) hurt(i, s.players[j].line[target], 1); break;
       case "V08": x.def++; later[i].push(() => { if (me.attached.Familier) heal(i, me, 2); }); break;
       case "V09": attack(j, -1); x.spi++; break;
@@ -436,17 +462,35 @@ function resolve(s: State, rng: Random) {
   stage = step("Fin du duel");
   const beforeClosing = snapshot();
   for (const i of order) {
-    if (f[i].id === "BP6" && inOrder(i) && !stats[i].spell) heal(i, f[i], 2);
+    if (reflections[i] && stats[other(i)].dealt) hurt(i, f[other(i)], Math.min(reflections[i], stats[other(i)].dealt));
+    if (f[i].poison) hurt(other(i), f[i], 1);
+    if (f[i].regeneration) heal(i, f[i], 1);
+    if (f[i].id === "BP6" && inOrder(i) && f[i].attached.Bijou?.active) draws[i]++;
     if (f[i].id === "VP8" && inOrder(i)) heal(i, f[i], 1);
     for (const effect of later[i]) effect();
+    f[i].poison = Math.max(0, (f[i].poison ?? 0) - 1, pendingPoison[i]) || undefined;
+    f[i].regeneration = Math.max(0, (f[i].regeneration ?? 0) - 1, pendingRegen[i]) || undefined;
+    f[i].wither = pendingWither[i] || undefined;
+  }
+  recordChanges(beforeClosing);
+  for (const i of order) {
     if (chudusSupported[i] && !cancelFirst[other(i)] && revealed[i].length === 2 && revealed[i].every(({ id }) => cards[id].type === "Sortilège")) draws[i]++;
     const p = s.players[i], picked = new Set(s.committed[i]!.map(q => q.index));
     p.hand = p.hand.filter((_, n) => !picked.has(n));
     const beforeDraw = p.hand.length;
     for (let n = 0; n < draws[i] && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);
-    if (healOnDraw[i] && p.hand.length > beforeDraw) heal(i, f[i], healOnDraw[i]);
+    const drawn = p.hand.length - beforeDraw;
+    if (drawn) {
+      const before = snapshot();
+      stage = step("Pioche", i);
+      stage.draws = drawn;
+      p.bonusDraws = (p.bonusDraws ?? 0) + drawn;
+      if (healOnDraw[i]) heal(i, f[i], healOnDraw[i]);
+      f[i].lastingSpirit = (f[i].lastingSpirit ?? 0) + spiritOnDraw[i] +
+        (f[i].id === "BP2" ? Math.floor(p.bonusDraws / 2) - Math.floor((p.bonusDraws - drawn) / 2) : 0);
+      recordChanges(before);
+    }
   }
-  recordChanges(beforeClosing);
   stage = step("Usure des équipements");
   const beforeWear = snapshot();
   for (const i of order) for (const slot of slots) {
@@ -482,7 +526,7 @@ export function playerView(s: State, side: Side) {
   const { phase, turn, deadline, active, pair, winner, reason, log, duel } = s;
   const p = s.players[side];
   return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined, summary: matchSummary(s),
-    players: s.players.map(({ line, deck, hand, discard, score }) => ({ line, handCount: hand.length, deckCount: deck.length, discardCount: discard.length, score })),
+    players: s.players.map(({ line, deck, hand, discard, score, bonusDraws }) => ({ line, handCount: hand.length, deckCount: deck.length, discardCount: discard.length, score, bonusDraws: bonusDraws ?? 0 })),
     hand: p.hand, locked: phase === "play" ? s.committed[side] !== null : phase === "discard" ? s.discarded[side] !== null : false,
     commitments: s.committed.map(value => value !== null),
     first: options(s, side), second: Object.fromEntries(options(s, side).map(p => [p.index, options(s, side, p)])),

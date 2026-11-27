@@ -5,26 +5,26 @@ const alternate = (name: string, index: number, ids: (string | [string])[]): Dec
   name, heroes: starterDecks[index].heroes, cards: ids.flatMap(id => typeof id === "string" ? Array.from({ length: Math.min(2, deckLimit(id)) }, () => id) : id),
 });
 const variants = [
-  { ...alternate("Ophir · Garde de l’archive", 0, ["B01", "B11", "B16", "B17", "B18", "B39", ["B32"], "N04", "N05", ["B08"], ["B37"], ["B38"], "B28"]), heroes: ["BP4", "BP5", "BP6"] },
-  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], "R02", ["R09"], ["R29"], "R05", "R30", ["R34"], "R21", ["N11"], ["R35"], "N14", "N16", "R22", "R26"]), heroes: ["RP4", "RP5", "RP6"] },
-  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["N18"], "V13", "V15", "V16", ["V17"], "V19", "V20", "V21", ["N05"], ["V38"], ["V06"], ["V04"], "V29"]), heroes: ["VP4", "VP5", "VP6"] },
+  { ...alternate("Ophir · Garde de l’archive", 0, ["B01", ["B03"], "B04", "B17", "B18", "B39", ["B05"], "N04", ["B22"], "B37", "B38", "B28"]), heroes: ["BP4", "BP1", "BP3"] },
+  { ...alternate("Skald · Raideurs du fjord", 1, [["R04"], ["R08"], ["R02"], ["R09"], ["R29"], ["R05"], "R30", ["R34"], "R21", ["N11"], "R36", "N14", "N16", "R22", "R26", ["R37"]]), heroes: ["RP4", "RP5", "RP6"] },
+  { ...alternate("Xibalba · Portée des jaguars", 2, [["V32"], ["V11"], "V13", "V15", "V16", ["V17"], ["V19"], ["V20"], "V21", ["V08"], ["V38"], ["V06"], "V04", "V29", ["V03"]]), heroes: ["VP4", "VP5", "VP6"] },
 ];
-const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B08", "B13", "B14", "B23", "B18", "B20", "N04", "N09"]);
+const brothers = alternate("Ophir · Frères de la Tour", 0, ["B01", "B03", "B04", ["B13"], ["B14"], "B23", "B18", "B38", "N04", "B39", ["B07"]]);
 const mixed = [
-  { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B15"] },
-  { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", "N05", "N19", ["R08"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
+  { ...brothers, heroes: ["BP7", "BP8", "BP2"], cards: [...brothers.cards, "B15", "B17"] },
+  { ...alternate("Skald · Équipage de Runa", 1, ["R01", ["R02"], ["R38"], ["R21"], ["R30"], "R13", ["R15"], ["R34"], ["R36"], ["R37"], "N04", ["N05"], "N19", ["R08"], ["R18"], "R24"]), heroes: ["RP1", "RP5", "RP3"] },
   { ...alternate("Xibalba · Veilleurs du seuil", 2, ["V03", "V04", "V05", ["V06"], ["V38"], "V13", "V15", "V16", ["N01"], ["V20"], "N04", ["N05"], "V29"]), heroes: ["VP4", "VP5", "VP3"] },
 ];
 function natureSignature(name: string, hero: string, signature: string): Deck {
   const deck = starterDecks[2];
-  const replacements = { V26: signature, V05: "V23", N05: "N17" };
+  const replacements = { V26: signature, V05: "V23", V08: "N17", V04: "V14", V06: "V33" };
   return {
     ...deck, name, heroes: [hero, "VP3", "VP1"],
     cards: deck.cards.map((id, i) => deck.cards[i + 1] !== id && Object.hasOwn(replacements, id) ? replacements[id as keyof typeof replacements] : id),
   };
 }
 const newSignatures = [
-  { ...mixed[0], name: "Ophir · Rien à signaler", cards: mixed[0].cards.map(id => id === "B23" ? "B24" : id) },
+  { ...mixed[0], name: "Ophir · Rien à signaler", cards: mixed[0].cards.map(id => ({ B23: "B24", B13: "B17", B14: "B05", B15: "B22", B07: "B37" } as Record<string, string>)[id] ?? id) },
   natureSignature("Xibalba · Les Dormeurs", "VP7", "V24"),
   natureSignature("Xibalba · La Sève", "VP8", "V25"),
 ];
@@ -111,13 +111,27 @@ function evaluate(before: State, after: State, side: Side, picks: Pick[], policy
   const mine = before.players[side], foe = other(side), remaining = mine.deck.length + mine.hand.length;
   const hp = (state: State, i: Side) => state.players[i].line.reduce((n, x) => n + Math.max(0, x.hp), 0);
   const alive = (state: State, i: Side) => state.players[i].line.filter(f => !f.dead).length;
-  const lastingValue = (state: State, i: Side) => state.players[i].line.reduce((n, f) => n + Math.min(f.hp / 7, 1.4) *
-    (Object.keys(f.attached).length + .5 * (f.attached.Arme?.forgeLevel ?? 0) + .6 * (f.lastingSpirit ?? 0)), 0);
+  const lastingValue = (state: State, i: Side) => {
+    const player = state.players[i];
+    const drawPayoffs = player.line.some(f => !f.dead && heroes[f.id].faction === "B") ? Math.min(3, player.bonusDraws ?? 0) * .35 : 0;
+    return player.line.reduce((n, f) => {
+      if (f.dead) return n;
+      const life = Math.min(f.hp / 7, 1.4);
+      const gear = Object.values(f.attached).reduce((value, a) => value +
+        Math.min(a.charges ?? 3, 3) * .35 + .5 * (a.forgeLevel ?? 0), 0);
+      const spirit = (f.lastingSpirit ?? 0) * (heroes[f.id].faction === "B" ? 1.05 : .6);
+      return n + life * (gear + spirit + Math.min(f.regeneration ?? 0, heroes[f.id].hp - f.hp) * .45 -
+        (f.poison ?? 0) * .55 - (f.wither ?? 0) * .28);
+    }, drawPayoffs);
+  };
   const cost = (policy === "endurance" ? 1.5 : .85) + (remaining <= 7 ? .75 : 0);
   const outcome = after.phase === "done" && typeof after.winner === "number" ? (after.winner === side ? 15 : -15) : 0;
-  const gained = after.players[side].hand.length - (mine.hand.length - picks.length);
+  const drawn = (after.players[side].bonusDraws ?? 0) - (mine.bonusDraws ?? 0);
+  const exhausted = (i: Side) => after.players[i].hand.length + after.players[i].deck.length < 5;
+  const fatigue = after.phase !== "done" ? 2 * (Number(exhausted(foe)) - Number(exhausted(side))) : 0;
   return hp(after, side) - hp(after, foe) + 3.2 * (alive(after, side) - alive(after, foe)) +
-    1.5 * (lastingValue(after, side) - lastingValue(after, foe)) + outcome - (picks.length - gained) * cost;
+    1.5 * (lastingValue(after, side) - lastingValue(after, foe)) + outcome + fatigue -
+    picks.length * cost + (remaining > 7 ? drawn * .7 : 0);
 }
 
 function playChoice(s: State, side: Side, policy: Policy) {
@@ -164,8 +178,9 @@ function play(decks: [Deck, Deck], rng: ReturnType<typeof random>, policy: Polic
       case "discard":
         for (const i of sides) {
           const p = s.players[i];
-          const deadDraws = p.deck.length > 3 ? p.hand.flatMap((id, n) =>
-            p.line.some(f => !f.dead && canUse(heroes[f.id], cards[id])) ? [] : [n]) : [];
+          const spareCards = Math.max(0, Math.min(p.deck.length, p.deck.length + p.hand.length - 5));
+          const deadDraws = p.hand.flatMap((id, n) =>
+            p.line.some(f => !f.dead && canUse(heroes[f.id], cards[id])) ? [] : [n]).slice(0, spareCards);
           s = perform(s, i, { kind: "discard", indices: deadDraws }, 0, rng);
         }
     }
@@ -192,7 +207,8 @@ for (const deck of decks) {
   const name = deck.name;
   if (!validDeck(deck, collection)) throw Error(`Deck de simulation invalide : ${name}`);
 }
-const totals = decks.map(() => ({ score: 0, games: 0, starters: 0, starterGames: 0, core: 0, coreGames: 0 }));
+const totals = decks.map(() => ({ score: 0, games: 0, starters: 0, starterGames: 0, core: 0, coreGames: 0,
+  references: 0, referenceGames: 0 }));
 const pairs = new Map<string, number>();
 const reasons = new Map<string, number>();
 let turns = 0, count = 0;
@@ -228,14 +244,19 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
     count++;
   }
   for (const [i, wins] of [[a, won], [b, lost]]) {
-    totals[i].score += wins + drawn / 2;
+    const opponent = i === a ? b : a, score = wins + drawn / 2;
+    totals[i].score += score;
     totals[i].games += n;
-    if ((i === a ? b : a) < starterDecks.length + variants.length) {
-      totals[i].core += wins + drawn / 2;
+    if (opponent < starterDecks.length + variants.length) {
+      totals[i].core += score;
       totals[i].coreGames += n;
     }
+    if (i >= starterDecks.length && opponent >= starterDecks.length) {
+      totals[i].references += score;
+      totals[i].referenceGames += n;
+    }
     if (b < starterDecks.length) {
-      totals[i].starters += wins + drawn / 2;
+      totals[i].starters += score;
       totals[i].starterGames += n;
     }
   }
@@ -252,7 +273,8 @@ for (let a = 0; a < decks.length; a++) for (let b = a + 1; b < decks.length; b++
 for (const [i, deck] of decks.entries()) {
   const t = totals[i];
   const core = t.coreGames < t.games ? ` · contre listes de référence : ${percent(t.core, t.coreGames)} (${t.coreGames})` : "";
-  console.log(`${deck.name} : ${percent(t.score, t.games)} (${t.games})${t.starterGames ? ` · contre starters : ${percent(t.starters, t.starterGames)} (${t.starterGames})` : ""}${core}`);
+  const refs = t.referenceGames ? ` · contre toutes les autres références : ${percent(t.references, t.referenceGames)} (${t.referenceGames})` : "";
+  console.log(`${deck.name} : ${percent(t.score, t.games)} (${t.games})${t.starterGames ? ` · contre starters : ${percent(t.starters, t.starterGames)} (${t.starterGames})` : ""}${core}${refs}`);
 }
 for (const faction of ["B", "R", "V"]) {
   const team = totals.filter((_, i) => heroes[decks[i].heroes[0]].faction === faction);

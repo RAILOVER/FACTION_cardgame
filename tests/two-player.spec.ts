@@ -2,6 +2,51 @@ import { test, expect, type Page } from "@playwright/test";
 import { cards, heroes, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
+test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
+  const identifier = `Recup${Date.now().toString(36)}`;
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(identifier);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  const panel = page.getByLabel("Votre code de récupération");
+  await expect(panel).toBeVisible();
+  const originalCode = (await panel.locator("output").textContent())!;
+  const evidence = process.env.FACTION_EVIDENCE;
+  if (evidence) await page.screenshot({ path: `${evidence}-recovery-code.png`, mask: [panel.locator("output")] });
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Profil", exact: true }).click();
+  await page.getByRole("button", { name: "Générer un nouveau code de récupération" }).click();
+  await expect(panel).toBeVisible();
+  const code = (await panel.locator("output").textContent())!;
+  expect(code).not.toBe(originalCode);
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
+  await page.getByRole("button", { name: "Déconnexion" }).click();
+  const reset = async (candidate: string) => {
+    await page.getByRole("button", { name: "Mot de passe oublié" }).click();
+    await page.getByLabel("Identifiant").fill(identifier.toLowerCase());
+    if (evidence) await page.screenshot({ path: `${evidence}-recovery-form.png` });
+    await page.getByLabel("Code de récupération", { exact: true }).fill(candidate);
+    await page.getByLabel("Nouveau mot de passe", { exact: true }).fill("local-new-password-123");
+    await page.getByLabel("Confirmer le nouveau mot de passe").fill("local-new-password-123");
+    await page.getByRole("button", { name: "Réinitialiser le mot de passe" }).click();
+  };
+  await reset(originalCode);
+  await expect(page.locator(".recovery-form").getByRole("alert")).toContainText("Identifiant ou code invalide");
+  await page.getByRole("button", { name: "Retour à la connexion" }).click();
+  await reset(code);
+  await expect(page.getByRole("status")).toContainText("Mot de passe modifié");
+  await page.getByRole("button", { name: "Retour à la connexion" }).click();
+  await reset(code);
+  await expect(page.locator(".recovery-form").getByRole("alert")).toContainText("Identifiant ou code invalide");
+  await page.getByRole("button", { name: "Retour à la connexion" }).click();
+  await page.getByLabel("Identifiant").fill(identifier);
+  await page.getByLabel("Mot de passe").fill("local-new-password-123");
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Arène", exact: true })).toBeVisible();
+});
+
 test("deux joueurs : duel privé, file publique, classement et économie", async ({ browser }) => {
   const viewport = { width: 1280, height: 720 };
   const a = await browser.newContext({ viewport }), b = await browser.newContext({ viewport });
@@ -84,6 +129,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.locator(".catalog .card-tile .card").first()).toHaveClass(/\bfB\b/);
   expect(await first.locator(".catalog .card-tile .card").first().evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(1)");
   await first.getByLabel("Possession").selectOption("all");
+  await first.getByLabel("Faction").selectOption("V");
+  const fresco = first.locator('.catalog .art[src="/cards/V23.webp"]');
+  await fresco.scrollIntoViewIfNeeded();
+  expect(await fresco.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  })).toEqual([744, 600]);
+  if (evidence) await first.screenshot({ path: `${evidence}-fresque.png` });
+  await first.getByLabel("Faction").selectOption("B");
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
     await art.evaluateAll(async images => {
@@ -122,6 +176,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
   for (const page of [first, second]) {
     expect(await page.locator(".arena-canvas").evaluate(e => getComputedStyle(e).backgroundImage)).toContain("/ui/arena_bg.webp");
+    await expect(page.getByLabel("Votre code de récupération")).toHaveCount(0);
   }
   await expect(first.locator(".duel-plate-enemy")).toContainText(`B${tag}`);
   await expect(second.locator(".duel-plate-enemy .avatar")).toHaveAttribute("src", uploadedAvatar);
@@ -420,7 +475,7 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
 
 for (const fixture of [
   { id: "R35", faction: 1, duelist: "RP1", prepare: { Arme: { id: "R01", active: true, serial: 1 } }, stat: "amin", delta: 1 },
-  { id: "B38", faction: 0, duelist: "BP4", spirit: 1, delta: -6 },
+  { id: "B38", faction: 0, duelist: "BP4", spirit: 1, delta: -8 },
   { id: "V38", faction: 2, duelist: "VP2", delta: 1 },
 ]) {
   test(`la résolution de ${fixture.id} montre sa carte et son effet`, async ({ page }) => {
@@ -461,6 +516,10 @@ for (const fixture of [
     await expect(card).toBeVisible();
     await expect(page.locator(".duelist-order")).toHaveCount(0);
     await expect(card.locator(".card-body")).toContainText(cards[fixture.id].text);
+    expect(await card.locator(".art").evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight];
+    })).toEqual([744, 600]);
     if (fixture.id === "R35") {
       const hald = page.getByRole("group", { name: "Votre ligne" }).locator(".fighter").first();
       await expect(hald.locator(".hero-races")).toHaveText("Humain – Nordique");
@@ -580,7 +639,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await expect(page.getByRole("group", { name: "Votre ligne" }).locator(".tombstone")).toBeVisible();
   const lens = page.getByTitle("Lentille à facettes · 1 charge(s)");
   await expect(lens).toBeVisible();
-  await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B12.webp");
+  await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B32.webp");
   await expect(page.getByTitle("Hache de revers · 1 charge(s) · Forge +2")).toContainText("1 · +2");
   const boosted = heroes[arena.players[0].line[1].id];
   await expect(lens.locator("..").locator("..").getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
