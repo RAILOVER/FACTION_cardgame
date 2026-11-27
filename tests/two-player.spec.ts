@@ -177,6 +177,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(await unownedCard.locator(".art").evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(0.85)");
   expect(await unownedCard.evaluate(e => getComputedStyle(e).filter)).toBe("none");
   await first.getByLabel("Possession").selectOption("all");
+  await first.getByLabel("Faction").selectOption("all");
+  const standardBodies = first.locator(".catalog .card-body");
+  await expect(standardBodies).toHaveCount(132);
+  await expect.poll(() => standardBodies.evaluateAll(bodies => bodies.filter(el => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth).map(el => el.closest(".card")?.querySelector(".card-name")?.textContent))).toEqual([]);
   await first.getByLabel("Faction").selectOption("V");
   const fresco = first.locator('.catalog .art[src="/cards/V23.webp"]');
   await fresco.scrollIntoViewIfNeeded();
@@ -196,6 +200,17 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Decks", exact: true }).click();
   await expect(first.getByRole("heading", { name: "Choisissez votre faction" })).toBeVisible();
+  const library = first.locator(".deck-library");
+  await library.locator("summary").first().click();
+  await expect(library.getByText("Prêt à jouer")).toHaveCount(3);
+  await library.getByRole("button", { name: /^Partager/ }).first().click();
+  await expect(library.getByLabel("Code de deck")).toHaveValue(/^FACTION1-/);
+  if (evidence) await first.screenshot({ path: `${evidence}-bibliotheque.png` });
+  await library.getByRole("button", { name: "Importer" }).click();
+  await expect(library.getByRole("status")).toContainText("Deck importé");
+  await expect(first.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+  await library.locator("summary").first().click();
+  await first.getByRole("button", { name: "Nouveau deck" }).click();
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-faction.png` });
   await first.getByRole("button", { name: "La Tour d’Ophir", exact: true }).click();
   await expect(first.getByRole("heading", { name: "0/20 cartes" })).toBeVisible();
@@ -270,7 +285,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(gemSize.y + gemSize.height).toBeLessThan(previewBody.y);
   }
   await expect(heroPreview.locator(".stat-gem")).toHaveCount(4);
+  await expect(heroPreview.locator(".card-body")).toContainText("Passif");
+  await expect(heroPreview.locator(".card-body")).toContainText("Ordre");
+  await first.mouse.move(0, 0);
+  await first.locator(".own-roster .fighter").first().focus();
+  await expect(heroPreview).toBeVisible();
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
+  await first.locator(".duelist-portrait.opposing").focus();
+  await expect(heroPreview.locator(".card-name")).toHaveText(await first.locator(".enemy-roster .fighter .card-name").first().innerText());
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
   await active.getByRole("button", { name: "Confirmer le duel" }).click();
@@ -283,7 +305,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(await slots.evaluateAll(elements => elements.every(element =>
       element.hasAttribute("data-unplayable") === !element.querySelector(".hand-pick")))).toBe(true);
     if (page === first) {
-      const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
+      const preview = page.locator(".hand-slot[data-expanded] > .card");
       for (const size of [viewport, { width: 1920, height: 1080 }]) {
         await page.setViewportSize(size);
         await page.mouse.move(0, 0);
@@ -303,13 +325,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         }
         await slots.nth(2).hover();
         await expect(preview.locator(".card-name")).toHaveText(await miniCards.nth(2).locator(".card-name").innerText());
-        await expect(preview.locator(".card-body")).toHaveText(await miniCards.nth(2).locator(".card-body").textContent() ?? "");
         await expect(preview.locator(".card-body")).toBeVisible();
+        await expect(preview.locator(".card-body")).toHaveText(await miniCards.nth(2).locator(".card-body").textContent() ?? "");
+        expect(await preview.locator(".card-body").evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
         const hoveredHandCard = (await miniCards.nth(2).boundingBox())!;
         const handBox = await page.locator(".hand").boundingBox();
         const portraitBox = await page.locator(".duel-champions").boundingBox();
         const rosterBox = await page.locator(".own-roster").boundingBox();
-        const enemyRosterBox = await page.locator(".enemy-roster").boundingBox();
         const actionsBox = await page.locator(".arena-actions").boundingBox();
         const previewBox = await preview.boundingBox();
         expect(previewBox!.width / previewBox!.height).toBeCloseTo(5 / 7, 2);
@@ -321,7 +343,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
           const enemy = (await enemyHeroes.nth(i).boundingBox())!;
           expect([own.width, own.height]).toEqual([enemy.width, enemy.height]);
           expect(own.width).toBeGreaterThanOrEqual(120);
-          expect(own.y + own.height).toBeLessThan(hoveredHandCard.y);
+          expect(own.x + own.width).toBeLessThan(hoveredHandCard.x);
           for (const hero of [ownHeroes.nth(i), enemyHeroes.nth(i)]) {
             const banner = (await hero.locator(".card-name").boundingBox())!;
             const art = (await hero.locator(".art").boundingBox())!;
@@ -348,13 +370,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(left!.x).toBeGreaterThan(plate.x + plate.width);
         const order = (await page.locator(".duelist-order").last().boundingBox())!;
         expect(order.y + order.height).toBeLessThan(handBox!.y);
-        expect(previewBox!.x).toBeGreaterThan(rosterBox!.x + rosterBox!.width);
-        expect(previewBox!.x).toBeGreaterThan(enemyRosterBox!.x + enemyRosterBox!.width);
-        expect(previewBox!.y + previewBox!.height).toBeLessThan(actionsBox!.y);
-        expect(previewBox!.x + previewBox!.width).toBeLessThan((await page.locator(".rail-cards").boundingBox())!.x);
-        expect(previewBox!.x + previewBox!.width).toBeLessThan(portraitBox!.x);
-        expect(previewBox!.y + previewBox!.height).toBeLessThan(handBox!.y);
-        expect(previewBox!.width).toBeGreaterThan(hoveredHandCard.width * 2.2);
+        expect(previewBox!.x).toBeCloseTo(center!.x, 0);
+        expect(previewBox!.y + previewBox!.height).toBeCloseTo(center!.y + center!.height, 0);
+        expect(previewBox!.width).toBeGreaterThan(center!.width * 1.6);
         expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
         if (evidence) {
           await preview.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
@@ -366,9 +384,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await page.locator(".hand-pick").first().click();
     await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(1);
     await page.mouse.move(0, 0);
-    await expect(page.getByRole("complementary", { name: "Aperçu de la carte" }).locator(".card-name"))
+    await expect(page.locator(".hand-slot[data-expanded] > .card .card-name"))
       .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
     await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
+    if (page === first) {
+      await expect(first.getByLabel(/^Engagement 1 ·/)).toBeVisible();
+      await expect(second.locator(".rail-own img")).toHaveCount(0);
+      await expect(second.locator(".duel-replay-card")).toHaveCount(0);
+      if (evidence) await first.screenshot({ path: `${evidence}-engagement.png`, animations: "disabled" });
+    }
   }
   const replaySides = await Promise.all([first, second].map(async page => {
     const card = page.locator(".duel-replay-card");
@@ -600,6 +624,76 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toBeVisible();
   if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
+  const history = page.getByRole("region", { name: "Historique du duel" });
+  await expect(history).toBeVisible();
+  await history.getByLabel(/Plume de corbeau/).click();
+  await expect(history).toContainText("Source : Yrsa");
+  await expect(history).toContainText("Cible : Chadus");
+  await expect(history).toContainText("Résultat : Absorbée · +1 Esprit permanent");
+  if (evidence) await page.screenshot({ path: `${evidence}-historique.png` });
+  await history.getByLabel(/Éliminations/).click();
+  await expect(history).toContainText("Chudus : éliminé");
+  await expect(history).toContainText("Yrsa : éliminé");
+});
+
+test("le plateau distingue les cibles légales d’un soin hors du duel", async ({ page }) => {
+  const now = Date.now(), rng = () => 0;
+  const initial = start([starterDecks[2], starterDecks[1]], now, rng);
+  initial.players[0].hand = ["V16"];
+  const paired = perform(initial, 0, { kind: "pair", own: 1, enemy: 0 }, now, rng);
+  const id = "arena-targets";
+  await page.route("**/api/game", route => {
+    switch (route.request().postDataJSON().op) {
+      case "lobby": return route.fulfill({ json: { match: id } });
+      case "view": return route.fulfill({ json: { ...playerView(paired, 0), mode: "private", version: 1, id } });
+      default: return route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Cible${now.toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "Rappel des noms", exact: true }).click();
+  const group = page.getByRole("group", { name: "Votre ligne" });
+  const legal = group.locator('[data-target="legal"]'), illegal = group.locator('[data-target="illegal"]');
+  await expect(legal).toHaveCount(2);
+  await expect(illegal.getByRole("button")).toBeDisabled();
+  await expect(page.getByRole("group", { name: "Ligne adverse" }).locator('[data-target="legal"]')).toHaveCount(0);
+  if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-ciblage.png` });
+  await legal.first().getByRole("button").press("Enter");
+  await expect(page.getByText(/Rappel des noms → Balam/)).toBeVisible();
+  await expect(legal).toHaveCount(0);
+});
+
+test("la pioche ciblée de Chudus alimente la réserve de Chadus sans exposer la carte", async ({ page }) => {
+  const now = Date.now(), rng = () => 0;
+  const initial = start([{ ...starterDecks[0], heroes: ["BP7", "BP8", "BP1"] }, starterDecks[1]], now, rng);
+  initial.turn = 2;
+  initial.players[0].hand = [];
+  initial.players[0].deck = ["B08", "B01"];
+  const paired = perform(initial, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
+  const locked = perform(paired, 0, { kind: "play", picks: [] }, now, rng);
+  const resolved = perform(locked, 1, { kind: "play", picks: [] }, now, rng);
+  const id = "arena-tactics";
+  await page.route("**/api/game", route => {
+    switch (route.request().postDataJSON().op) {
+      case "lobby": return route.fulfill({ json: { match: id } });
+      case "view": return route.fulfill({ json: { ...playerView(resolved, 1), mode: "private", version: 1, id } });
+      default: return route.continue();
+    }
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Reserve${now.toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await expect(page.locator(".duel-skip")).toBeHidden({ timeout: 8000 });
+  await page.getByText("Résolution en N", { exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole("region", { name: "Résolution en N" }).getByText("Chudus · Marque-page", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-fighter="0-BP8"] [title*="Il prend tout"]')).toBeVisible();
+  await expect(page.getByText("Compas d’or", { exact: true })).toHaveCount(0);
+  if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-reserve-pioche.png` });
 });
 
 for (const fixture of [

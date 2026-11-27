@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { cards, factions, heroes, isActiveHero, type Hero } from "../lib/catalog";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { boosterTactic, cards, factions, heroes, isActiveHero, type Hero } from "../lib/catalog";
 import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
@@ -43,19 +43,23 @@ type CardProps = {
   count?: number;
   hp?: number;
   spiritBonus?: number;
+  stats?: DuelStats;
   eager?: boolean;
   artOverlay?: ReactNode;
   compact?: boolean;
   expanded?: boolean;
+  inspection?: boolean;
   pulse?: Gem[];
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, compact, expanded, pulse, children }: CardProps) {
+export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, pulse, children }: CardProps) {
   const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
   const card = cards[id], entry = hero ?? card;
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
+  const tactic = hero && boosterTactic(id);
+  const dense = (effect?.length ?? 0) + (order?.length ?? 0) + (tactic ? tactic.length : 0) >= 220;
   const reminder = !hero && [
     "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
@@ -69,8 +73,29 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, co
   const requirements = !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
     card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
   const crop = artCrops[id];
+  const body = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const text = body.current;
+    if (compact || !text) return;
+    const fit = () => {
+      text.style.removeProperty("font-size");
+      if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
+      let low = 1, high = parseFloat(getComputedStyle(text).fontSize);
+      for (let n = 0; n < 7; n++) {
+        const size = (low + high) / 2;
+        text.style.fontSize = `${size}px`;
+        if (text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) low = size;
+        else high = size;
+      }
+      text.style.fontSize = `${low}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(text, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [id, compact, expanded, inspection]);
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
-    data-expanded={expanded ? (effect?.length ?? 0) > 250 ? "dense" : "true" : undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
+    data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-dense={dense || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
       <span className={`card-art-window${artOverlay !== undefined ? " signature-picture" : ""}`} style={crop && { inset: crop.inset }}>
         <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
@@ -78,17 +103,18 @@ export function CardFace({ id, count, hp, spiritBonus = 0, eager, artOverlay, co
       </span>
       <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
-      {hero && <HeroStats hero={hero} hp={hp} values={{ ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
+      {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     </span>
     <span className="card-kind">{hero ? <>
       <span className="hero-races" title="Nature">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes" title="Classe">{hero.classes.join(" – ")}</span>
     </> : <><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</>}</span>
-    <span className="card-body">
+    <span className="card-body" ref={body}>
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
-      {hero?.origin && expanded && <span>Origine : {hero.origin}.</span>}
+      {hero?.origin && (expanded || inspection) && <span>Origine : {hero.origin}.</span>}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
+      {tactic && <span><b>Tactique · </b>{tactic}</span>}
       {hero && <em className="card-flavor">{hero.flavor}</em>}
     </span>
     {count !== undefined && <span className="card-count">×{count}</span>}

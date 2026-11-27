@@ -201,6 +201,17 @@ export const deckLimit = (id: string) => heroes[id] || cards[id]?.unique ? 1 : 3
 const retiredCards = new Set(["N06", "N12", "N16", "B06", "R04", "V03"]);
 const retiredHeroes = new Set(["BP4", "BP5", "BP6", "RP6", "VP4", "VP5", "VP6"]);
 export const isActiveHero = (id: string) => Object.hasOwn(heroes, id) && !retiredHeroes.has(id);
+export const boosterTactics = {
+  BP7: "Ordre : après les coups, cherchez la première Action jouable par Chudus dans votre pioche s’il vous reste une place en main.",
+  BP8: "En réserve aux tours 1 et 4 : si Chudus est en duel, il gagne 1 Défense ce duel.",
+  RP4: "Ordre : après les coups, s’il lui manque au moins 4 PV, cherchez la première Arme jouable par Styr, avec une place en main.",
+  RP5: "En réserve, son Ordre peut recharger l’Armure de l’allié en duel à la place de la sienne.",
+  VP7: "En réserve aux tours 2 et 5 : si votre duelliste porte un Familier actif et que la frappe adverse ne le blesse pas, cherchez un Familier avec une place en main.",
+  VP8: "En réserve, son Ordre déclenche sa Régénération en fin de duel s’il porte un Familier.",
+} as const;
+export function boosterTactic(id: string) {
+  return Object.hasOwn(boosterTactics, id) ? boosterTactics[id as keyof typeof boosterTactics] : undefined;
+}
 export const isActiveCard = (id: string) => Object.hasOwn(cards, id) && !retiredCards.has(id) &&
   (!cards[id].signature || isActiveHero(cards[id].signature!));
 export function cardTarget(id: string) {

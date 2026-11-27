@@ -171,6 +171,14 @@ body:has(.hub-screen) { background: #291b2d; }
 .hub-screen.grimoire-screen .masthead { min-height: 4.35rem; padding: .45rem 0 0; }
 .grimoire-screen .faction-logo { width: min(11rem,42vw); }
 .grimoire-header h2 { margin: 0 auto 0 0; }
+.deck-library { margin-bottom: 1rem; }
+.deck-library ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(13rem,1fr)); gap: .45rem; }
+.deck-library li { display: grid; grid-template-columns: 1fr auto; gap: .2rem; }
+.deck-library li button:first-child { display: grid; grid-template-columns: auto 1fr; align-items: center; text-align: left; gap: .2rem .5rem; }
+.deck-library li img { grid-row: span 3; width: 2.4rem; }
+.deck-library li :is(strong,span,small) { grid-column: 2; }
+.deck-library li button[aria-current] { border-color: #ffda7a; }
+.deck-library input { width: min(45vw,25rem); }
 .grimoire-factions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
 .grimoire-factions article { padding: 1rem; text-align: center; border: 1px solid #90714b; border-radius: .6rem; background: #241a14; }
 .grimoire-faction { display: grid; justify-items: center; width: 100%; font-size: 1.15rem; background: radial-gradient(ellipse at center,#6d4929,#251b15 70%); }
@@ -371,7 +379,8 @@ body:has(.hub-screen) { background: #291b2d; }
 .tombstone { display: grid; align-content: center; justify-items: center; gap: .3rem; height: 90%; width: 83%; margin: auto; padding: .4rem;
   border: 3px double #8b8172; border-radius: 40% 40% .32rem .32rem; color: #eee6d5; background: linear-gradient(140deg,#605c55,#252421);
   box-shadow: inset .23rem 0 #948b7580, 0 .35rem .5rem #130e0a; font: bold clamp(.65rem,1.2vw,1rem) Georgia,serif; }
-.tombstone b { font-size: 1.8em; }
+.tombstone svg { width: min(48%, 3.4rem); color: #d2c5ab; filter: drop-shadow(0 2px 2px #130f0c); }
+.tombstone small { color: #e7d4b8; font-size: .7em; text-transform: uppercase; letter-spacing: .08em; }
 .fighter-markers:empty { display: none; }
 .fighter-markers > span { position: relative; display: grid; place-items: center; width: clamp(.67rem,2.2dvh,1.25rem); aspect-ratio: .86;
   border: 1px solid #af8655; border-radius: .13rem; color: #ffdc9c; background-color: #211611; font-size: clamp(.47rem,1.45dvh,.8rem); }
@@ -393,6 +402,9 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter .hero-stats { grid-area: 2 / 1; position: relative; inset: auto; place-self: end; margin: 0 .22rem .28rem 0;
   --gem-size: clamp(.9rem,2.65dvh,1.7rem); }
 .arena-canvas .fighter:hover { transform: translateY(-2px); }
+.arena-canvas [data-target="legal"] { outline: 2px solid #ffe397; outline-offset: 2px; box-shadow: 0 0 .8rem #e4a84fcc; }
+.arena-canvas [data-target="illegal"] .fighter, .fighter-markers [data-target="illegal"] { filter: saturate(.3) brightness(.65); }
+.fighter-markers [data-target="legal"] { z-index: 3; }
 .arena-canvas .duel-champions { position: absolute; inset: 0 1.5% 6% 48%; grid-template-columns: 1fr; grid-template-rows: 45% 53%; gap: 2%; }
 .arena-canvas .duel-hero { background: none; border: 0; }
 .duel-hero > .tombstone { position: absolute; inset: 0; width: min(32%, 10rem); height: 54%; }
@@ -425,6 +437,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .rail-cards { position: absolute; left: 50%; top: 0; transform: translate(-50%,-50%); display: flex; gap: .35rem; }
 .rail-card { display: grid; place-items: center; width: 2.85rem; height: 3.66rem; overflow: hidden; background: #201611; border: 2px double #d8ad68; border-radius: .3rem; }
 .rail-card .art { height: 100%; object-fit: cover; border: 0; }
+.rail-own:not(.rail-back) { box-shadow: 0 0 .65rem #dbac59; }
 .rail-back { font-size: 1.4rem; color: #ddaf60; background: repeating-linear-gradient(26deg,#372715 0 2px,#211711 2px 8px); opacity: .48; }
 .rail-back.is-committed { opacity: 1; box-shadow: 0 0 8px #d2903e; }
 .arena-actions { position: absolute; inset: 49% 53% 27% var(--duel-side); z-index: 5; overflow: auto; padding: .25rem;
@@ -448,21 +461,11 @@ body:has(.hub-screen) { background: #291b2d; }
 .hand-slot .card-picture .art { min-height: 0; flex: 1; object-fit: cover; }
 .hand-slot .card-kind { font-size: clamp(.49rem,1.2dvh,.62rem); padding: .08rem .2rem; }
 .hand .hand-slot .scene-card .card-body { display: none; }
-.hand-preview, .arena-detail { position: absolute; inset: 3% auto auto var(--duel-side); z-index: 7;
-  width: min(13rem,22dvh,calc(46vw - var(--duel-side))); aspect-ratio: 5 / 7; pointer-events: none; }
-:is(.hand-preview,.arena-detail) .card { height: 100%; font-size: clamp(.56rem,1.35dvh,.82rem); }
-:is(.hand-preview,.arena-detail) .card-picture { display: grid; grid-template: auto minmax(0,1fr) / 1fr; flex: 1; min-height: 0; }
-:is(.hand-preview,.arena-detail) .card-name { grid-area: 1 / 1; }
-:is(.hand-preview,.arena-detail) .art { grid-area: 2 / 1; height: 100%; min-height: 0; object-fit: cover; object-position: top; }
-:is(.hand-preview,.arena-detail) .card-body { flex: 0 0 auto; max-height: 42%; overflow: hidden; }
-.arena-detail .hero-stats { grid-area: 2 / 1; position: relative; inset: auto; align-self: stretch; justify-self: end; align-content: center;
-  margin: 0 .18rem; --gem-size: clamp(.72rem,2.1dvh,1.4rem); }
-.arena-detail .card-flavor { display: none; }
-.hand-preview .card { border-color: #d5b375; box-shadow: 0 .4rem 1.4rem #140d08dd; }
-.arena-detail { z-index: 8; }
+.arena-detail { position: absolute; inset: 6% auto auto var(--duel-side); z-index: 8; aspect-ratio: 5 / 7; pointer-events: none;
+  width: min(15.5rem,25dvh,calc(47vw - var(--duel-side))); }
 @media (max-width: 700px) {
   .arena-canvas { --roster-width: 30%; }
-  .hand-preview, .arena-detail { width: min(22dvh,calc(63vw - var(--duel-side))); }
+  .arena-detail { width: min(22dvh,calc(63vw - var(--duel-side))); }
 }
 
 .card.card-full { --frame: url(/ui/frame-item.webp); --field: #33231b; --parchment: #efe0bc;
@@ -498,18 +501,26 @@ body:has(.hub-screen) { background: #291b2d; }
   border: 1px solid #b28d58; border-radius: .15rem; }
 .card.card-full[data-signature] .card-kind { background: #49304d; border-color: #e2b86f; }
 .card.card-full .card-body { position: absolute; z-index: 1; inset: 69% 8% 5%; margin: 0; max-height: none; padding: 2.6cqw 3.1cqw 2cqw;
-  overflow: auto; scrollbar-width: thin; color: #302218; background: color-mix(in srgb,var(--parchment) 90%,transparent);
+  overflow: hidden; overflow-wrap: anywhere; color: #302218; background: color-mix(in srgb,var(--parchment) 90%,transparent);
   border: 1px solid #ad925e; border-radius: 4% / 9%; display: block; text-align: left;
   font-size: clamp(.47rem,4.9cqw,.95rem); line-height: 1.16; }
 .card.card-full .card-body > span { display: block; }
+.card.card-full[data-dense] .card-kind { inset-block-start: 52%; }
+.card.card-full[data-dense] .card-body { inset-block-start: 59%; }
+.card.card-full[data-dense] .card-art-window { height: 41%; }
 .card.card-full[data-expanded] .card-kind { inset-block-start: 43%; }
 .card.card-full[data-expanded] .card-body { inset-block-start: 50%; }
 .card.card-full[data-expanded] .card-art-window { height: 29%; }
-@container (max-width: 175px) {
-  .card.card-full[data-expanded="dense"] .card-kind { inset-block-start: 30%; }
-  .card.card-full[data-expanded="dense"] .card-body { inset-block-start: 37%; padding-block: 1.5cqw; }
-  .card.card-full[data-expanded="dense"] .card-art-window { height: 17%; }
-}
+.card.card-full[data-expanded][data-dense]:not([data-inspection]) .card-kind { inset-block-start: 37%; }
+.card.card-full[data-expanded][data-dense]:not([data-inspection]) .card-body { inset-block-start: 44%; }
+.card.card-full[data-expanded][data-dense]:not([data-inspection]) .card-art-window { height: 21%; }
+.card.card-full[data-inspection] .card-kind { inset-block-start: 55%; }
+.card.card-full[data-inspection] .card-body { inset-block-start: 63%; font-size: clamp(.48rem,5.3cqw,1.02rem); }
+.card.card-full[data-inspection] .card-art-window { inset: 16% 15% auto 5%; height: 40%; }
+.card.card-full[data-inspection] .card-picture .art { object-fit: cover; object-position: center 26%; }
+.card.card-full[data-inspection][data-dense] .card-kind { inset-block-start: 49%; }
+.card.card-full[data-inspection][data-dense] .card-body { inset-block-start: 57%; }
+.card.card-full[data-inspection][data-dense] .card-art-window { height: 34%; }
 .card.card-full .card-order { margin-top: .22em; padding-top: .22em; }
 .card.card-full .card-flavor { display: none; }
 .card.card-full .signature-label { color: #604020; font-weight: bold; }
@@ -518,6 +529,8 @@ body:has(.hub-screen) { background: #291b2d; }
 .signature-seal img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
 .card.card-full .hero-stats { position: absolute; z-index: 2; inset: 18% 7% auto auto; --gem-size: 10cqw; }
 .card.card-full[data-expanded] .hero-stats { grid-auto-flow: column; inset: 32% 7% auto auto; --gem-size: 8cqw; }
+.card.card-full[data-inspection] .hero-stats { grid-auto-flow: row; grid-template-rows: repeat(4, 1fr); inset: 17% 7% 46% auto; --gem-size: 8.7cqw; }
+.card.card-full[data-inspection][data-dense] .hero-stats { inset-block-end: 52%; --gem-size: 8.1cqw; }
 .card.card-full .stat-gem b { font-size: 5cqw; }
 .card.card-full .card-count { position: absolute; z-index: 3; inset: auto auto 43% 9%; margin: 0; padding: .05em .25em;
   border: 1px solid #b28d58; border-radius: .2rem; background: #211713; color: #fae4b7; font-size: 5.4cqw; }
@@ -527,13 +540,29 @@ body:has(.hub-screen) { background: #291b2d; }
 .hand-slot .card.card-full .card-crest { top: 9%; }
 .hand-slot .card.card-full .card-name .gem { right: 4%; }
 .hand-slot .card.card-full .card-kind { inset: auto 6% 5%; font-size: 8cqw; font-weight: normal; }
+.hand-slot[data-engaged] { visibility: hidden; }
+.hand-slot[data-expanded] { z-index: 3; }
+.hand-slot[data-expanded] .card.card-full { position: absolute; width: clamp(7rem,19dvh,12rem); max-width: 39vw; inset: auto auto 0 0; filter: none; }
+.hand-slot[data-expanded] .card.card-full .card-name { height: 14%; font-size: 7cqw; }
+.hand-slot[data-expanded] .card.card-full .card-kind { inset: 43% 8% auto; font-size: 5cqw; }
+.hand-slot[data-expanded] .card.card-full .card-art-window { height: 29%; }
+.hand .hand-slot[data-expanded] .scene-card .card-body { display: block; }
 .duel-replay-card { max-width: 30dvh; }
 .arena-resign, .arena-canvas .log, .compact-resolution { position: absolute; z-index: 9; right: .7rem; bottom: .25rem; margin: 0; padding: 0; }
-.arena-resign { bottom: 1.9rem; }
+.arena-resign { z-index: 11; bottom: 1.9rem; }
 .arena-canvas .log summary, .compact-resolution summary, .arena-resign button { font-size: .73rem; line-height: 1.25; color: #ffe9b9; padding: .18rem .42rem; min-height: 0; border-radius: .23rem; background: #21170eea; }
 .arena-canvas .log ol { position: absolute; bottom: 100%; right: 0; width: min(27rem,84vw); max-height: 45vh; overflow: auto; padding: .7rem 1.7rem;
   background: #21170ff7; border: 1px solid #e0b76b; }
 .compact-resolution { right: .7rem; bottom: 3.4rem; }
+.duel-history { position: absolute; z-index: 10; bottom: .35rem; right: min(13vw,9rem); max-width: 25vw; }
+.duel-history h3 { margin: 0 0 .15rem; font-size: .69rem; }
+.duel-history ol { display: flex; flex-wrap: wrap; gap: .18rem; padding: 0; margin: 0; list-style: none; }
+.duel-history summary { display: grid; place-items: center; width: clamp(1.4rem,2.8vw,2.4rem); aspect-ratio: 5 / 6; list-style: none; border: 2px solid #d4b178; border-radius: .2rem; overflow: hidden; background: #24170f; }
+.duel-history summary[data-player="own"] { border-color: #8ac7e1; }
+.duel-history summary[data-player="opponent"] { border-color: #dc9c8a; }
+.duel-history summary img { width: 100%; height: 100%; object-fit: cover; }
+.duel-history details div { position: absolute; bottom: 100%; right: 0; width: min(20rem,85vw); max-height: 35dvh; overflow: auto; display: grid; gap: .25rem; padding: .5rem;
+  border: 1px solid #d4b178; background: #21170f; color: #ffe9b9; font-size: .78rem; }
 .compact-resolution .duel-timeline { position: absolute; right: 0; bottom: 100%; width: min(40rem,88vw); max-height: 58dvh; overflow: auto; margin-bottom: .3rem; }
 .compact-resolution .duel-timeline ol { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); }
 .compact-resolution .duel-timeline .card-body { display: none; }

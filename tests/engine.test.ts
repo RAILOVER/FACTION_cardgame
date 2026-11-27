@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
-import { baseCollection, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
+import { baseCollection, boosterTactic, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
+import { decodeDeckCode, encodeDeckCode } from "../src/lib/deck-code";
 import { advanceExpired, attritionHpLimit, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
+
+test("les codes partagent la liste sans accorder de cartes ni accepter une liste incompatible", () => {
+  const deck = { ...starterDecks[0], name: "L’été des grimoires 🌿", heroes: ["BP1", "BP2", "BP7"] };
+  assert.deepEqual(decodeDeckCode(encodeDeckCode(deck)), deck);
+  assert.equal(validDeck(decodeDeckCode(encodeDeckCode(deck)), baseCollection), false);
+  assert.equal(decodeDeckCode(encodeDeckCode({ ...deck, heroes: ["BP1", "BP2", "RP1"] })), undefined);
+  assert.equal(decodeDeckCode("FACTION1-_______"), undefined);
+});
 
 test("le catalogue et les trois starters sont complets, compatibles et possédés", () => {
   assert.equal(Object.keys(heroes).length, 22);
@@ -149,6 +158,7 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.deepEqual(secret.hand, ["N03"]);
   assert.ok(!JSON.stringify(secret).includes("B01"));
   assert.equal(secret.duel, undefined);
+  assert.deepEqual(secret.duelHistory, []);
   const end = perform(half, 1, { kind: "play", picks: [{ index: 0 }] }, 3, min);
   const duel = playerView(end, 0).duel;
   assert.deepEqual(duel, playerView(end, 1).duel);
@@ -184,6 +194,7 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.equal(next.active, 1);
   assert.equal(next.turn, 3);
   assert.equal(playerView(next, 0).duel, undefined);
+  assert.deepEqual(playerView(next, 0).duelHistory, [duel]);
   assert.throws(() => perform(next, 1, { kind: "pair", own: 0, enemy: 0 }, 6, min));
 });
 
@@ -900,4 +911,41 @@ test("Miloudi appelle le Familier le plus proche sans exposer la carte et suppor
   assert.equal(end.players[0].line[0].hp, 11);
   assert.ok(!JSON.stringify(playerView(end, 1)).includes("V15"));
   assert.deepEqual(call(["", ""]).players[0].hand, []);
+});
+
+test("les nouvelles tactiques sont réservées aux six héros de booster", () => {
+  assert.deepEqual(Object.keys(heroes).filter(boosterTactic), ["BP7", "BP8", "RP4", "RP5", "VP7", "VP8"]);
+  assert.ok(starterDecks.every(deck => deck.heroes.every(id => !boosterTactic(id))));
+  const duel = (lead: string, reserve: string) => {
+    const s = state();
+    s.turn = 2;
+    Object.assign(s.players[0].line[0], { id: lead, hp: 13 });
+    s.players[0].line[1].id = reserve;
+    s.players[0].hand = [];
+    s.players[0].deck = ["N01", "B08", "B10", "B01"];
+    const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    return perform(perform(paired, 0, { kind: "play", picks: [] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  };
+  const chudus = duel("BP7", "BP8");
+  assert.deepEqual(chudus.players[0].hand, ["B08"]);
+  assert.equal(chudus.players[0].line[1].chudusDrawSpirit, 1);
+  assert.ok(chudus.duel?.steps.some(step => step.label === "Chudus · Marque-page" && step.draws === 1));
+  assert.ok(!JSON.stringify(playerView(chudus, 1)).includes("B08"));
+  const starter = duel("BP1", "BP2");
+  assert.deepEqual(starter.players[0].hand, []);
+  assert.equal(starter.players[0].line[1].chudusDrawSpirit, undefined);
+});
+
+test("la recharge en réserve ne fonctionne qu’avec Runa vivante pendant son Ordre", () => {
+  const end = (reserve: string, turn: number) => {
+    const s = start([starterDecks[1], starterDecks[0]], 0, min);
+    s.turn = turn;
+    s.players[0].line[1].id = reserve;
+    s.players[0].line[0].attached.Armure = { id: "R38", serial: 1, charges: 1, active: true };
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    return perform(perform(pair, 0, { kind: "play", picks: [] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
+  };
+  assert.equal(end("RP5", 1).players[0].line[0].attached.Armure?.charges, 1);
+  assert.equal(end("RP5", 2).players[0].line[0].attached.Armure, undefined);
+  assert.equal(end("RP2", 1).players[0].line[0].attached.Armure, undefined);
 });
