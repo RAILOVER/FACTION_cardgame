@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { baseCollection, drawBooster, starterDecks, validDeck, withBaseCollection, withDeckSignature, type Deck } from "../../../lib/catalog";
 import { advanceExpired, perform, playerView, start, type State, type Side } from "../../../lib/engine";
 
-type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
+type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
 type Match = { id: string; p0: string; p1: string; mode: string; state: State | null; deck0: Deck; deck1: Deck; version: number; ended_at: string | null };
 type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 type Schema = { public: {
@@ -48,9 +48,10 @@ async function match(db: Db, actor: string, data: Record<string, unknown>) {
     if (!row) return problem("Partie inconnue.", 404);
     const side: Side = actor === row.p0 ? 0 : 1;
     const view = async (state: State, version: number) => {
-      const members = checked(await db.from("profiles").select("id,pseudo").in("id", [row.p0, row.p1]));
-      const names = [row.p0, row.p1].map(id => members?.find(member => member.id === id)?.pseudo ?? "Duelliste");
-      return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version, names });
+      const members = checked(await db.from("profiles").select("id,pseudo,avatar_url").in("id", [row.p0, row.p1]));
+      const players = [row.p0, row.p1].map(id => members?.find(member => member.id === id));
+      return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version,
+        names: players.map(player => player?.pseudo ?? "Duelliste"), avatars: players.map(player => player?.avatar_url ?? null) });
     };
     const now = Date.now();
     const state = row.state ? advanceExpired(row.state, now, randomInt) : start([row.deck0, row.deck1], now, randomInt);
@@ -99,6 +100,16 @@ export async function POST(req: Request) {
     }
     switch (data.op) {
       case "profile": return ok({ profile });
+      case "avatar": {
+        const bucket = db.storage.from("avatars"), path = `${id}/avatar.webp`;
+        const { data: uploaded, error } = await bucket.info(path);
+        if (error || !uploaded) return problem("Photo introuvable.");
+        const avatar = new URL(bucket.getPublicUrl(path).data.publicUrl);
+        avatar.searchParams.set("v", uploaded.version);
+        const avatar_url = avatar.toString();
+        checked(await db.from("profiles").update({ avatar_url }).eq("id", id));
+        return ok({ avatar_url });
+      }
       case "leaderboard": {
         const leaders = checked(await db.from("profiles").select("pseudo,wins").order("wins", { ascending: false }).order("pseudo").order("id").limit(100));
         return ok({ leaders });

@@ -24,6 +24,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByLabel("Mot de passe").fill("local-test-password-123");
   await first.getByRole("button", { name: "Se connecter", exact: true }).click();
   await expect(first.getByRole("heading", { name: "Arène", exact: true })).toBeVisible();
+  const hubAvatar = first.locator(".identity .avatar");
+  await expect(hubAvatar).toHaveAttribute("src", "/cards/BP1.webp");
+  await first.getByRole("button", { name: "Profil", exact: true }).click();
+  const photo = first.getByLabel("Changer la photo de profil");
+  await photo.setInputFiles({ name: "not-an-image.txt", mimeType: "text/plain", buffer: Buffer.from("test") });
+  await expect(first.getByRole("alert").filter({ hasText: "Choisissez une image" })).toBeVisible();
+  const avatarPath = /\/storage\/v1\/object\/public\/avatars\/[^/]+\/avatar\.webp\?v=/;
+  await photo.setInputFiles("public/cards/VP1.webp");
+  await expect(hubAvatar).toHaveAttribute("src", avatarPath);
+  await expect.poll(() => hubAvatar.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([256, 256]);
+  await first.reload();
+  await expect(hubAvatar).toHaveAttribute("src", avatarPath);
+  const uploadedAvatar = (await hubAvatar.getAttribute("src"))!;
   if (evidence) {
     await first.locator(".hub-clouds").evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
     await first.screenshot({ path: `${evidence}-menu.png` });
@@ -83,6 +96,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(await page.locator(".arena-canvas").evaluate(e => getComputedStyle(e).backgroundImage)).toContain("/ui/arena_bg.webp");
   }
   await expect(first.locator(".duel-plate-enemy")).toContainText(`B${tag}`);
+  await expect(second.locator(".duel-plate-enemy .avatar")).toHaveAttribute("src", uploadedAvatar);
   for (const size of [viewport, { width: 1920, height: 1080 }]) {
     await first.setViewportSize(size);
     expect(await first.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
@@ -246,11 +260,16 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   async function finish() {
     await second.getByRole("button", { name: "Abandonner", exact: true }).click();
     await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
-    await expect(first.getByRole("heading", { name: "Victoire" })).toBeVisible();
-    await expect(second.getByRole("heading", { name: "Défaite" })).toBeVisible();
     const result = first.getByRole("region", { name: "Bilan du combat" });
+    const defeat = second.getByRole("region", { name: "Bilan du combat" });
+    const local = (page: Page) => page.getByRole("article", { name: "Votre résultat" });
+    const opponent = (page: Page) => page.getByRole("article", { name: "Résultat adverse" });
+    await expect(local(first).getByRole("heading", { name: "Victoire" })).toBeVisible();
+    await expect(local(second).getByRole("heading", { name: "Défaite" })).toBeVisible();
+    await expect(opponent(first).getByRole("heading", { name: "Défaite" })).toBeVisible();
+    await expect(opponent(second).getByRole("heading", { name: "Victoire" })).toBeVisible();
     await expect(result.getByText("PERFECT", { exact: true })).toHaveCount(0);
-    await expect(result.getByText("Points totaux", { exact: true })).toBeVisible();
+    await expect(result.getByText("Points totaux", { exact: true })).toHaveCount(2);
     await expect(result.getByRole("table")).toHaveCount(0);
     if (!firstVictoryCaptured) {
       await expect(result).toHaveAttribute("data-counting", "true");
@@ -262,11 +281,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(result.getByText(/\+5 épées/)).toBeVisible();
     if (!firstVictoryCaptured) {
       firstVictoryCaptured = true;
-      await expect(result.locator(".match-points strong")).toHaveText(/^\d+$/);
+      await expect(local(first).locator(".match-player-name")).toHaveText(`A${tag}`);
+      await expect(opponent(first).locator(".match-player-name")).toHaveText(`B${tag}`);
+      await expect(local(first).locator(".avatar")).toHaveAttribute("src", uploadedAvatar);
+      await expect(opponent(first).locator(".avatar")).toHaveAttribute("src", "/cards/RP1.webp");
+      expect((await local(first).boundingBox())!.x).toBeLessThan((await opponent(first).boundingBox())!.x);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon.png` });
-      const defeat = second.getByRole("region", { name: "Bilan du combat" });
       await expect(defeat).toHaveAttribute("data-counting", "false");
       await expect(defeat.locator(".match-reward")).toHaveText("+0 épées");
+      for (const [left, right] of [[local(first), opponent(second)], [opponent(first), local(second)]]) {
+        const points = left.locator(".match-points strong");
+        await expect(points).toHaveText(/^\d+$/);
+        await expect(right.locator(".match-points strong")).toHaveText(await points.innerText());
+      }
       if (evidence) await second.screenshot({ path: `${evidence}-defaite.png` });
     }
     await Promise.all([first, second].map(page => page.getByRole("button", { name: "Menu", exact: true }).click()));

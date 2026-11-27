@@ -7,8 +7,8 @@ import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats } from "./card";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 
-type Profile = { id: string; pseudo: string; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
-type View = GameView & { id: string; version: number; mode: string; names?: string[] };
+type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
+type View = GameView & { id: string; version: number; mode: string; names?: string[]; avatars?: (string | null)[] };
 type Lobby = { code?: string; queued?: boolean; match?: string };
 type Leader = { pseudo: string; wins: number };
 type History = { id: string; mode: string; result: string; reason: string };
@@ -106,10 +106,34 @@ function DuelTimeline({ duel }: { duel: NonNullable<GameView["duel"]> }) {
   </section>;
 }
 
+function ProfileAvatar({ url, hero }: { url?: string | null; hero: string }) {
+  const fallback = `/cards/${hero}.webp`;
+  return <img className="avatar" src={url || fallback} alt="" onError={e => {
+    if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback;
+  }} />;
+}
+
+async function resizeAvatar(file: File) {
+  const bitmap = await createImageBitmap(file).catch(() => { throw Error("Cette image ne peut pas être ouverte."); });
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  try {
+    if (!ctx) throw Error("Impossible de préparer la photo.");
+    const size = Math.min(bitmap.width, bitmap.height);
+    ctx.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 256, 256);
+  } finally {
+    bitmap.close();
+  }
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+    if (blob?.type === "image/webp") resolve(blob);
+    else reject(Error("Impossible de préparer la photo."));
+  }, "image/webp", .85));
+}
+
 function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (replay: boolean) => void }) {
-  const won = game.winner === game.side;
   const summary = game.summary;
-  const points = game.players[game.side].score, swords = summary?.players[game.side].swords ?? 0;
+  const swords = summary?.players[game.side].swords ?? 0;
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -127,11 +151,19 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
     return () => cancelAnimationFrame(frame);
   }, []);
   const displayedSwords = Math.floor(swords * progress);
-  return <section className="result match-result" aria-label="Bilan du combat" data-counting={progress < 1}
-    data-outcome={game.winner === "draw" ? "draw" : won ? "win" : "loss"}>
-    <h2>{game.winner === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h2>
-    {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
-    <p className="match-points"><span>Points totaux</span><strong>{Math.floor(points * progress).toLocaleString("fr-FR")}</strong></p>
+  return <section className="match-result" aria-label="Bilan du combat" data-counting={progress < 1}>
+    <h2>Bilan du combat</h2>
+    <div className="match-result-players">{[game.side, game.side === 0 ? 1 : 0].map(side => {
+      const player = game.players[side], local = side === game.side, won = game.winner === side;
+      const outcome = game.winner === "draw" ? "draw" : won ? "win" : "loss";
+      return <article key={side} className="match-player" aria-label={local ? "Votre résultat" : "Résultat adverse"} data-outcome={outcome}>
+        <ProfileAvatar url={game.avatars?.[side]} hero={player.line[0].id} />
+        <p className="match-player-name">{game.names?.[side] ?? (local ? "Vous" : "Adversaire")}</p>
+        <h3>{outcome === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h3>
+        {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
+        <p className="match-points"><span>Points totaux</span><strong>{Math.floor(player.score * progress).toLocaleString("fr-FR")}</strong></p>
+      </article>;
+    })}</div>
     <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{displayedSwords} épée{displayedSwords === 1 ? "" : "s"}</p>
     <footer><button className="primary" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
       <button disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
@@ -156,6 +188,9 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     tick(); const id = setInterval(tick, 250); return () => clearInterval(id);
   }, [g.deadline]);
   useEffect(() => { if (g.phase === "done") onFinish(); }, [g.phase, onFinish]);
+  if (g.phase === "done" && !replay.step) return <MatchResult game={g} busy={busy} exit={rematch => {
+    setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
+  }} />;
   function act(action: unknown) {
     setBusy(true);
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => {}).finally(() => setBusy(false));
@@ -206,7 +241,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>
-    <img src={`/cards/${g.players[s].line[0].id}.webp`} alt="" />
+    <ProfileAvatar url={g.avatars?.[s]} hero={g.players[s].line[0].id} />
     <div className="plate-info"><strong>{g.names?.[s] ?? (s === side ? "Vous" : "Adversaire")}</strong>
       <div className="plate-counters"><span title="Cartes en pioche">▥ {g.players[s].deckCount}</span>
         <span title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Cartes défaussées">▧ {g.players[s].discardCount}</span></div>
@@ -230,9 +265,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
     {detail && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} eager /></aside>}
-    {g.phase === "done" ? !replay.step && <MatchResult game={g} busy={busy} exit={rematch => {
-      setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
-    }} /> : <>
+    {g.phase !== "done" && <>
       <div className="arena-actions">
       {g.phase === "pair" && <div className="toolbar"><p>{active ? "Sélectionnez un personnage sur chaque ligne." : "L’adversaire choisit le duel."}</p>
         {active && <button className="primary" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })}>Confirmer le duel</button>}</div>}
@@ -282,6 +315,7 @@ export default function Home() {
   const [ownership, setOwnership] = useState<"all" | "owned" | "unowned">("all");
   const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const token = session?.access_token;
   useEffect(() => {
     if (!config.url || !config.key) { setReady(true); return; }
@@ -332,6 +366,21 @@ export default function Home() {
       .then(r => { setDraw({ id: r.card, opening: operation }); return refresh(); }).catch(() => {}).finally(() => setBusy(false));
   }
   function resetBooster() { setDraw(undefined); setRevealed(false); }
+  async function uploadAvatar(file: File) {
+    if (!db || !profile) return;
+    setUploadingAvatar(true); report("");
+    try {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)
+        throw Error("Choisissez une image JPEG, PNG ou WebP de 10 Mo maximum.");
+      const image = await resizeAvatar(file);
+      const { error } = await db.storage.from("avatars").upload(`${profile.id}/avatar.webp`, image,
+        { upsert: true, contentType: "image/webp", cacheControl: "60" });
+      if (error) throw Error("Impossible d’envoyer la photo. Réessayez.");
+      const { avatar_url } = await call<{ avatar_url: string }>({ op: "avatar" });
+      setProfile(current => current?.id === profile.id ? { ...current, avatar_url } : current);
+    } catch (err) { report((err as Error).message); }
+    finally { setUploadingAvatar(false); }
+  }
   const avatar = profile?.decks[deckId]?.heroes[0] ?? starterDecks[0].heroes[0];
   const shop = !!profile && tab === "Boosters" && !view;
   const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) =>
@@ -340,7 +389,7 @@ export default function Home() {
   return <main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen ${profile && tab === "Jouer" ? "landing-screen" : ""}`}>
     {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
-      {profile && <><div className="identity"><img className="avatar" src={`/cards/${avatar}.webp`} alt="" /><b>{profile.pseudo}</b><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>
+      {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b><button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button></div>
       <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" />{profile.coins}</span></>}</header>}
     {error && <p role="alert" className="error">{error}</p>}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <>
@@ -413,7 +462,14 @@ export default function Home() {
       </section>}
       {tab === "Classement" && <section className="panel"><h2>Classement</h2><p>Toutes les victoires comptent, y compris en partie privée.</p>
         <table><thead><tr><th>Rang</th><th>Pseudo</th><th>Victoires</th></tr></thead><tbody>{leaders.map((l, i) => <tr key={i}><td>{leaders.findIndex(x => x.wins === l.wins) + 1}</td><td>{l.pseudo}</td><td>{l.wins}</td></tr>)}</tbody></table></section>}
-      {tab === "Profil" && <section className="panel"><h2>Profil</h2><p>{profile.pseudo} · {profile.coins} épées · {profile.wins} victoire(s)</p><h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}</section>}
+      {tab === "Profil" && <section className="panel"><h2>Profil</h2><p>{profile.pseudo} · {profile.coins} épées · {profile.wins} victoire(s)</p>
+        <label>Changer la photo de profil<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingAvatar} onChange={e => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (file) void uploadAvatar(file);
+        }} /></label>
+        {uploadingAvatar && <p role="status">Envoi de la photo…</p>}
+        <h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}</section>}
     </>}
   </main>;
 }

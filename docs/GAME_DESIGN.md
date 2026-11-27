@@ -365,7 +365,9 @@ Les 42 anciennes cartes conservent leurs IDs. Les chiffres des héros et les lis
 
 **Économie.** Le premier match terminé de la journée donne 1 booster gratuit, victoire, nul ou défaite, en privé ou en « Combat ». Journée UTC pour la bêta. Chaque victoire, même privée, rapporte 5 épées. Une victoire **Perfect**, avec les trois héros encore en vie, en rapporte 10, sauf en cas d’abandon adverse : la victoire rapporte alors 5 épées, sans badge. Un booster coûte 20 épées. Une victoire au premier match donne les deux récompenses. Un match qui n’a jamais démarré ne compte pas ; un forfait après démarrage est un résultat. Chaque résultat et chaque ouverture sont traités une seule fois côté serveur. Aucun achat d’argent réel.
 
-**Bilan.** Le plateau rejoue les cartes dans l’ordre de résolution, puis les frappes. Le bilan annonce le résultat et fait monter deux compteurs : le score de combat calculé par le moteur (dégâts adverses et soins effectifs) et les épées reçues. Il n’affiche pas de tableau de détail.
+**Bilan.** Le plateau rejoue les cartes dans l’ordre de résolution, puis les frappes. La page de bilan montre côte à côte les deux duellistes, avec leur photo, leur pseudo, leur résultat et leur score animé (dégâts adverses et soins effectifs, calculés par le moteur). Elle fait également monter le compteur d’épées du joueur local, sans tableau de détail.
+
+**Photo de profil.** Dans l’onglet Profil, un joueur peut choisir une photo JPEG, PNG ou WebP. Elle est recadrée au carré et affichée dans le hub, l’arène et le bilan. Sans photo personnelle, le portrait du premier héros du deck sert d’avatar.
 
 ### 2.6 Jeu en ligne : privé, « Combat », classement
 

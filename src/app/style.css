@@ -104,7 +104,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .impact { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .15rem; font-size: .78rem; color: var(--ink); animation: reveal-step .3s calc(var(--step-delay) + .34s) both; }
 .impact b { color: #ffad91; font-size: 1rem; }
 .impact.heal b { color: #bbeb97; }
-.result { border: 1px solid var(--gold); padding: 1rem; margin-top: .8rem; }
 details { color: var(--muted); padding: .42rem 0; }
 summary { cursor: pointer; color: var(--gold); font-weight: 700; }
 .log ol { padding-left: 1.7rem; font-size: .84rem; }
@@ -349,15 +348,23 @@ body:has(.hub-screen) { background: #291b2d; }
 .compact-resolution .duel-timeline ol { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); }
 .compact-resolution .duel-timeline .card-body { display: none; }
 .arena-canvas:has(.compact-resolution[open]) .arena-rail .next-turn { z-index: 1; }
-.arena-canvas .result { position: absolute; z-index: 10; left: 50%; top: 50%; transform: translate(-50%,-50%); background: #281912f5; border-radius: .55rem; text-align: center; }
-.arena-canvas .match-result { width: min(32rem,92vw); max-height: 92dvh; overflow: auto; padding: clamp(.65rem,3dvh,1.6rem);
-  border: 4px double #d5ad70; background: radial-gradient(ellipse at top,#604427,#271911 64%,#1a110d); box-shadow: 0 .5rem 3rem #0c0705; }
-.match-result h2 { font: bold clamp(1.9rem,7dvh,3.9rem)/1 Georgia,serif; letter-spacing: .08em; color: #ffe1a3; text-transform: uppercase; margin: .5rem 0 1rem; }
-.match-result[data-outcome="loss"] h2 { color: #ffac95; }
+.match-result { min-height: 100dvh; display: grid; align-content: center; justify-items: center; padding: clamp(.75rem,4dvh,2rem) .75rem;
+  text-align: center; color: #fff3d2; background: linear-gradient(#21140bd1,#110b08ed), url(/ui/arena_bg.webp) center / cover no-repeat; }
+.match-result h2 { font-size: clamp(1.4rem,5dvh,2.8rem); letter-spacing: .08em; color: #ffe1a3; text-transform: uppercase; margin: 0 0 1rem; }
+.match-result-players { width: min(46rem,100%); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(.4rem,2.5vw,1.5rem); }
+.match-player { display: grid; align-content: start; justify-items: center; gap: .45rem; padding: clamp(.5rem,3dvh,1.4rem) .35rem;
+  border: 4px double #c09d64; border-radius: .55rem; background: radial-gradient(ellipse at top,#604427,#271911 64%,#1a110d); }
+.match-player[data-outcome="loss"] { border-color: #a87567; background: radial-gradient(ellipse at top,#54332c,#291a17 64%,#1a110d); }
+.match-player .avatar { width: clamp(3.5rem,16dvh,7rem); aspect-ratio: 1; object-fit: cover; object-position: 50% 24%;
+  border: 3px solid #c09d64; border-radius: 50%; }
+.match-player[data-outcome="loss"] .avatar { border-color: #a87567; }
+.match-player-name { max-width: 100%; overflow-wrap: anywhere; color: #ffefcc; font-size: clamp(.95rem,2.7dvh,1.3rem); font-weight: bold; margin: 0; }
+.match-player h3 { color: #ffe1a3; font-size: clamp(1.1rem,min(4.7dvh,5vw),2.4rem); letter-spacing: .06em; text-transform: uppercase; margin: 0; }
+.match-player[data-outcome="loss"] h3 { color: #ffac95; }
 .perfect-badge { display: inline-block; padding: .17rem .8rem; border: 2px solid #e7b95e; border-radius: 1rem; letter-spacing: .16em;
   color: #ffe3a0; background: #654016; font: bold 1rem Georgia,serif; }
-.match-points { display: grid; gap: .2rem; margin: 1rem 0; color: #f3dfb6; }
-.match-points strong { color: #fff3ce; font: bold clamp(2.25rem,8dvh,4.25rem)/1 Georgia,serif; font-variant-numeric: tabular-nums; }
+.match-points { display: grid; gap: .2rem; margin: .25rem 0 0; color: #f3dfb6; }
+.match-points strong { color: #fff3ce; font: bold clamp(2rem,7dvh,3.5rem)/1 Georgia,serif; font-variant-numeric: tabular-nums; }
 .match-reward { display: flex; align-items: center; justify-content: center; gap: .4rem; color: #ffe19b; font-weight: bold; font-variant-numeric: tabular-nums; }
 .match-reward img { width: 1.65rem; }
 .match-result footer { display: flex; justify-content: center; gap: .5rem; }
