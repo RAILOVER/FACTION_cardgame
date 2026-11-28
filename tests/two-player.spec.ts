@@ -1039,6 +1039,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(result.getByText(/\+5 épées/)).toBeVisible();
     if (!firstVictoryCaptured) {
       firstVictoryCaptured = true;
+      await expect(result.locator(".match-result-banner")).toContainText("Tour 2");
       await expect(local(first).locator(".match-player-name")).toHaveText(`A${tag}`);
       await expect(opponent(first).locator(".match-player-name")).toHaveText(`B${tag}`);
       await expect(local(first).locator(".avatar")).toHaveAttribute("src", uploadedAvatar);
@@ -1053,6 +1054,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       }
       expect((await local(first).boundingBox())!.x).toBeLessThan((await opponent(first).boundingBox())!.x);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon.png` });
+      await first.setViewportSize({ width: 853, height: 480 });
+      const [banner, lineup, menu, panel] = await Promise.all([
+        local(first).locator(".match-player-banner").boundingBox(), result.getByRole("list", { name: "Vos héros" }).boundingBox(),
+        result.getByRole("button", { name: "Menu" }).boundingBox(), result.boundingBox(),
+      ]);
+      expect(banner!.y + banner!.height).toBeLessThanOrEqual(lineup!.y);
+      expect(menu!.y + menu!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
+      if (evidence) await first.screenshot({ path: `${evidence}-abandon-853.png` });
+      await first.setViewportSize(viewport);
       await expect(defeat).toHaveAttribute("data-counting", "false");
       await expect(defeat.locator(".match-reward")).toHaveText("+0 épées");
       for (const [left, right] of [[local(first), opponent(second)], [opponent(first), local(second)]]) {

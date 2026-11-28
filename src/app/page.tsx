@@ -434,16 +434,23 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
   }, []);
   const displayedSwords = Math.floor(swords * progress);
   return <section className="match-result" aria-label="Bilan du combat" data-counting={progress < 1}>
-    <h2>Bilan du combat</h2>
+    <header className="match-result-banner">
+      <h2>Bilan du combat</h2>
+      <p>Tour {summary?.turns ?? game.turn} · {game.mode === "private" ? "Partie privée" : "Combat"}</p>
+    </header>
     <div className="match-result-players">{[game.side, game.side === 0 ? 1 : 0].map(side => {
       const player = game.players[side], local = side === game.side, won = game.winner === side;
       const outcome = game.winner === "draw" ? "draw" : won ? "win" : "loss";
       return <article key={side} className="match-player" aria-label={local ? "Votre résultat" : "Résultat adverse"} data-outcome={outcome}>
-        <ProfileAvatar url={game.avatars?.[side]} hero={player.line[0].id} />
-        <p className="match-player-name">{game.names?.[side] ?? (local ? "Vous" : "Adversaire")}</p>
-        <h3>{outcome === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h3>
-        {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
-        <p className="match-points"><span>Points totaux</span><strong>{Math.floor(player.score * progress).toLocaleString("fr-FR")}</strong></p>
+        <header className="match-player-banner">
+          <ProfileAvatar url={game.avatars?.[side]} hero={player.line[0].id} />
+          <div>
+            <p className="match-player-name">{game.names?.[side] ?? (local ? "Vous" : "Adversaire")}</p>
+            <h3>{outcome === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h3>
+            {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
+          </div>
+          <p className="match-points"><span>Points totaux</span><strong>{Math.floor(player.score * progress).toLocaleString("fr-FR")}</strong></p>
+        </header>
         <ul className="match-heroes" aria-label={local ? "Vos héros" : "Héros adverses"}>
           {player.line.map(hero => <li key={hero.id}>
             <strong>{nameOf(hero.id)}</strong>
@@ -455,8 +462,8 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
       </article>;
     })}</div>
     <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{displayedSwords} épée{displayedSwords === 1 ? "" : "s"}</p>
-    <footer><button className="primary" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
-      <button disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
+    <footer><button className="e-btn-gold" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
+      <button className="e-btn-secondary" disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
   </section>;
 }
 
