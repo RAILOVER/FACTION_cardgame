@@ -580,6 +580,15 @@ body:has(.hub-screen) { background: #291b2d; }
 .hero-classes { color: #63462d; font-size: .9em; }
 .card.card-full .card-count { position: absolute; z-index: 3; inset: auto auto calc(var(--art-end) + 2%) 9%; margin: 0; padding: .05em .25em;
   border: 1px solid #b28d58; border-radius: .2rem; background: #211713; color: #fae4b7; font-size: 5.4cqw; }
+.card-browser-preview > .card.card-full { display: flow-root; aspect-ratio: auto;
+  --preview-art-height: min(89.6cqw, 50dvh); --preview-kind-height: 8.4cqw; }
+.card-browser-preview > .card.card-full .card-picture { inset-block-end: auto; height: calc(var(--preview-art-height) / .64); }
+.card-browser-preview > .card.card-full .card-kind {
+  inset: var(--preview-art-height) 6% auto; height: var(--preview-kind-height); }
+.card-browser-preview > .card.card-full .card-body { position: relative; inset: auto; overflow: visible;
+  margin: calc(var(--preview-art-height) + var(--preview-kind-height)) 6% 9.8cqw; min-height: 32.2cqw;
+  font-size: clamp(.75rem,4.7cqw,.95rem); line-height: 1.2; }
+.card-browser-preview > .card.card-full.hero-card .card-body { margin-block-start: var(--preview-art-height); min-height: 40.6cqw; }
 .hand-slot { flex: 0 0 auto; aspect-ratio: 5 / 7; height: 100%; }
 .hand-slot .card.card-full { height: auto; }
 .hand-slot .card.card-full .card-name { min-height: 24%; font-size: 9cqw; }

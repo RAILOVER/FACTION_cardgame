@@ -52,7 +52,7 @@ function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string
 }
 
 function CardBrowserPreview({ id }: { id?: string }) {
-  return id && <aside className="card-browser-preview" aria-label="Aperçu de la carte"><CardFace id={id} eager expanded /></aside>;
+  return id && <aside className="card-browser-preview" aria-label="Aperçu de la carte"><CardFace id={id} eager expanded browserPreview /></aside>;
 }
 
 function CollectionCards({ ids, owned }: { ids: string[]; owned: Profile["collection"] }) {

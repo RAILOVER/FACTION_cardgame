@@ -62,6 +62,7 @@ type CardProps = {
   compact?: boolean;
   expanded?: boolean;
   inspection?: boolean;
+  browserPreview?: boolean;
   pulse?: Gem[];
   children?: ReactNode;
 };
@@ -69,7 +70,7 @@ type CardProps = {
 type ProposalFace = Omit<CardProps, "id"> & { proposal: ProposalDraft; imageUrl?: string };
 
 export function CardFace(props: CardProps | ProposalFace) {
-  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, pulse, children } = props;
+  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, browserPreview, pulse, children } = props;
   const id = "id" in props ? props.id : "";
   const draft = "proposal" in props ? props.proposal : undefined;
   const imageUrl = "imageUrl" in props ? props.imageUrl : undefined;
@@ -102,7 +103,7 @@ export function CardFace(props: CardProps | ProposalFace) {
   const body = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const text = body.current;
-    if (!text || compact && !hero) return;
+    if (!text || browserPreview || compact && !hero) return;
     const fit = () => {
       text.style.removeProperty("font-size");
       if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
@@ -125,7 +126,7 @@ export function CardFace(props: CardProps | ProposalFace) {
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
     return () => observer.disconnect();
-  }, [id, hero, draft, compact, expanded, inspection]);
+  }, [id, hero, draft, compact, expanded, inspection, browserPreview]);
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">

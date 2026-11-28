@@ -16,6 +16,20 @@ async function expectVisibleHeroRules(body: Locator, text: string) {
   }, text)).toBe(true);
 }
 
+async function expectReadablePreviewRules(preview: Locator, effect: string) {
+  const body = preview.locator(".card-body");
+  await expect(body).toBeVisible();
+  await expect(body).toContainText(effect);
+  expect(await body.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const bounds = element.getBoundingClientRect();
+    const lines = Array.from(range.getClientRects());
+    return parseFloat(getComputedStyle(element).fontSize) >= 12 && !element.style.fontSize &&
+      lines.length > 0 && lines.every(line => line.top >= bounds.top && line.bottom <= bounds.bottom);
+  })).toBe(true);
+}
+
 test("les nuages couvrent l’écran pendant l’animation et restent fixes en mouvement réduit", async ({ page }) => {
   await page.goto("/");
   const clouds = page.locator(".hub-clouds");
@@ -307,6 +321,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     return [img.naturalWidth, img.naturalHeight];
   })).toEqual([744, 600]);
   if (evidence) await first.screenshot({ path: `${evidence}-fresque.png` });
+  for (const id of ["V24", "V25"]) {
+    await first.locator(`.catalog .card-tile:has(.art[src="/cards/${id}.webp"])`).hover();
+    await expect(collectionPreview.locator(".card-name")).toHaveText(cards[id].name);
+    await expectReadablePreviewRules(collectionPreview, cards[id].text);
+  }
+  const widerPreviewFont = await first.addStyleTag({ content: ".card-browser-preview .card-body { font-family: monospace; }" });
+  await expectReadablePreviewRules(collectionPreview, cards.V25.text);
+  await widerPreviewFont.evaluate(style => style.parentNode?.removeChild(style));
   await first.getByLabel("Faction").selectOption("B");
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
@@ -357,6 +379,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const grimoirePreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
   await parade.hover();
   await expect(grimoirePreview.locator(".card-name")).toHaveText("Parade");
+  await expectReadablePreviewRules(grimoirePreview, cards.N02.text);
   const previewBounds = (await grimoirePreview.boundingBox())!;
   const deckBounds = (await contents.boundingBox())!;
   expect(previewBounds.x).toBeGreaterThanOrEqual(deckBounds.x + deckBounds.width);
