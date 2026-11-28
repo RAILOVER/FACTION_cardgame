@@ -26,6 +26,8 @@ npm run test:e2e
 
 L’E2E utilise deux comptes locaux uniques contre l’application en cours d’exécution. Il est possible d’utiliser un Chromium déjà installé via `FACTION_CHROME` et de changer l’URL via `FACTION_TEST_URL`.
 
+Le créateur de cartes conserve les propositions et leurs illustrations en privé. Pour modérer les propositions, ouvrir `/admin` et saisir le mot de passe défini dans la variable serveur `ADMIN_PASSWORD`. Exporter `ADMIN_PASSWORD` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` pour lancer le scénario E2E d’administration.
+
 ## Supabase hébergé et Vercel
 
 1. Se connecter au [tableau de bord Supabase](https://supabase.com/dashboard/sign-in), puis créer un projet dédié. Appliquer les migrations dans `supabase/migrations/` via l’API de gestion Supabase.

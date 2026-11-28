@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { DuelStats, GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
+import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
 import { GameAudio, soundCue } from "./game-audio";
@@ -17,9 +18,9 @@ type Leader = { pseudo: string; wins: number };
 type History = { id: string; mode: string; result: string; reason: string };
 const config = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY };
 const nameOf = (id: string) => (heroes[id] ?? cards[id])?.name ?? id;
-const tabs = ["Jouer", "Partie privée", "Collection", "Decks", "Boosters", "Classement", "Profil"] as const;
+const tabs = ["Jouer", "Partie privée", "Collection", "Decks", "Boosters", "Classement", "Profil", "Créateur de cartes"] as const;
 type Tab = typeof tabs[number];
-const menuIcons = { Collection: "collection", Decks: "decks", Boosters: "boosters", Classement: "classement", Profil: "profil" };
+const menuIcons = { Collection: "collection", Decks: "decks", Boosters: "boosters", Classement: "classement", Profil: "profil", "Créateur de cartes": "decks" };
 
 function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string) => void; onSignup: (session: Session) => void }) {
   const [signup, setSignup] = useState(false), [busy, setBusy] = useState(false), [recover, setRecover] = useState(false);
@@ -695,6 +696,7 @@ export default function Home() {
           <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div> : <p>Aucune carte pour ces filtres.</p>}
       </section>}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
+      {tab === "Créateur de cartes" && <CardCreator db={db} author={profile.id} />}
       {shop && <section className="booster-stage" aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
         {!draw && <button className="booster-exit" aria-label="Jouer" title="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
         {!draw && <div className="booster-balance" role="status" aria-label={`${profile.boosters} booster(s) gratuit(s) · ${profile.coins} épées`}>

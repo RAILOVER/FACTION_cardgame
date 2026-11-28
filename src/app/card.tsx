@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { boosterTactic, cards, factions, heroes, isActiveHero, type Class, type Hero, type Race } from "../lib/catalog";
+import { boosterTactic, cards, factions, heroes, isActiveHero, type Card, type Class, type Hero, type Race } from "../lib/catalog";
+import type { ProposalDraft } from "../lib/card-proposals";
 import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
@@ -66,13 +67,28 @@ type CardProps = {
   children?: ReactNode;
 };
 
-export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, pulse, children }: CardProps) {
-  const hero = Object.hasOwn(heroes, id) ? heroes[id] : undefined;
-  const card = cards[id], entry = hero ?? card;
+type ProposalFace = Omit<CardProps, "id"> & { proposal: ProposalDraft; imageUrl?: string };
+
+export function CardFace(props: CardProps | ProposalFace) {
+  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, pulse, children } = props;
+  const id = "id" in props ? props.id : "";
+  const draft = "proposal" in props ? props.proposal : undefined;
+  const imageUrl = "imageUrl" in props ? props.imageUrl : undefined;
+  const name = draft?.name.trim() || "Carte sans nom";
+  const hero: Hero | undefined = draft?.type === "Héros" ? {
+    ...draft, name, rarity: draft.rarity === "ultra" ? "ultra" : "base", ability: draft.effect,
+    amin: draft.amin ?? 0, amax: draft.amax ?? 0, def: draft.def ?? 0, spi: draft.spi ?? 0,
+    hp: draft.hp ?? 1, order: "", orderTurns: [],
+  } : Object.hasOwn(heroes, id) ? heroes[id] : undefined;
+  const card: Card = draft && draft.type !== "Héros" ? {
+    name, faction: draft.faction, rarity: draft.rarity === "ultra" ? "base" : draft.rarity,
+    type: draft.type, slot: draft.slot ?? undefined, text: draft.effect, unique: false, zone: false,
+  } : cards[id];
+  const entry = hero ?? card;
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
-  const tactic = hero && boosterTactic(id);
-  const reminder = !hero && [
+  const tactic = hero && !draft && boosterTactic(id);
+  const reminder = !hero && !draft && [
     "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
     card.effects?.some(({ kind }) => kind === "immunity") && "L’Immunité ne protège pas des frappes.",
@@ -81,7 +97,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
   const kind = !hero ? cardKinds[card.slot ?? card.type] : undefined;
-  const requirements = !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
+  const requirements = draft && !hero ? [...draft.races, ...draft.classes] : !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
     card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
   const crop = artCrops[id];
   const body = useRef<HTMLSpanElement>(null);
@@ -104,18 +120,20 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
     return () => observer.disconnect();
-  }, [id, hero, compact, expanded, inspection]);
+  }, [id, hero, draft, compact, expanded, inspection]);
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
       <span className={`card-art-window${artOverlay !== undefined ? " signature-picture" : ""}`} style={crop && { inset: crop.inset }}>
-        <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
+        {draft ? imageUrl ? <img className="art" src={imageUrl} alt="" /> :
+          <span className="proposal-art-placeholder">Sans illustration</span> :
+          <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />}
         {artOverlay}
       </span>
       {hero ? <span className="hero-marks">
         <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} compact={compact} /></span>
-        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} compact={compact} /></span>
-        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} compact={compact} /></span>
+        {!!hero.races.length && <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} compact={compact} /></span>}
+        {!!hero.classes.length && <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} compact={compact} /></span>}
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
@@ -128,7 +146,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
       {tactic && <span><b>Tactique · </b>{tactic}</span>}
-      {hero && <em className="card-flavor">{hero.flavor}</em>}
+      {(hero || draft?.flavor) && <em className="card-flavor">{hero?.flavor ?? draft?.flavor}</em>}
     </span>
     {count !== undefined && <span className="card-count">×{count}</span>}
     {children}
