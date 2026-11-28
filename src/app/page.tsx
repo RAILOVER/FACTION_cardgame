@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { DuelStats, GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
@@ -19,6 +19,8 @@ type History = { id: string; mode: string; result: string; reason: string };
 type RecentOpponent = { id: string; pseudo: string; avatar_url: string | null };
 const config = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY };
 const nameOf = (id: string) => (heroes[id] ?? cards[id])?.name ?? id;
+const cardTypes = ["Héros", "Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"] as const;
+const rarityNames = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" } as const;
 const tabs = ["Jouer", "Partie privée", "Collection", "Decks", "Boosters", "Classement", "Profil", "Créateur de cartes"] as const;
 type Tab = typeof tabs[number];
 const menuIcons = { Collection: "collection", Decks: "decks", Boosters: "boosters", Classement: "classement", Profil: "profil", "Créateur de cartes": "decks" };
@@ -56,12 +58,82 @@ function CardBrowserPreview({ id }: { id?: string }) {
   return id && <aside className="card-browser-preview" aria-label="Aperçu de la carte"><CardFace id={id} eager expanded browserPreview /></aside>;
 }
 
-function CollectionCards({ ids, owned }: { ids: string[]; owned: Profile["collection"] }) {
+function CollectionCards({ owned, openShop, close }: { owned: Profile["collection"]; openShop: () => void; close: () => void }) {
   const [preview, setPreview] = useState<string>();
-  return <div className="collection-browser">
-    <div className="catalog">{ids.map(id => <CardTile key={id} id={id} count={owned[id] ?? 0} onInspect={setPreview} />)}</div>
-    <CardBrowserPreview id={preview} />
-  </div>;
+  const [faction, setFaction] = useState("all"), [possession, setPossession] = useState("all");
+  const [type, setType] = useState(""), [rarity, setRarity] = useState(""), [search, setSearch] = useState("");
+  const [sort, setSort] = useState("catalog"), [list, setList] = useState(false);
+  const [page, setPage] = useState(1), [destination, setDestination] = useState("");
+  const collection = Object.entries({ ...heroes, ...cards }).filter(([id, entry]) => {
+    if (faction !== "all" && entry.faction !== faction || rarity && entry.rarity !== rarity) return false;
+    if (type && ("type" in entry ? type !== entry.type && type !== entry.slot : type !== "Héros")) return false;
+    if (!entry.name.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"))) return false;
+    const active = isActiveHero(id) || isActiveCard(id), hasCard = (owned[id] ?? 0) > 0;
+    return possession === "archive" ? !active && hasCard : active && (possession === "all" || hasCard === (possession === "owned"));
+  });
+  const byName = ([, a]: (typeof collection)[number], [, b]: (typeof collection)[number]) => a.name.localeCompare(b.name, "fr");
+  const rank = Object.keys(rarityNames);
+  if (sort === "asc") collection.sort(byName);
+  if (sort === "desc") collection.sort((a, b) => byName(b, a));
+  if (sort === "rarity") collection.sort((a, b) => rank.indexOf(b[1].rarity) - rank.indexOf(a[1].rarity) || byName(a, b));
+  if (sort === "count") collection.sort((a, b) => (owned[b[0]] ?? 0) - (owned[a[0]] ?? 0) || byName(a, b));
+  const lastPage = Math.max(1, Math.ceil(collection.length / 20));
+  const current = Math.min(page, lastPage);
+  const go = (next: number) => { setPage(Math.min(lastPage, Math.max(1, next))); setPreview(undefined); setDestination(""); };
+  const filter = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(1); setDestination(""); setPreview(undefined); };
+  const references = Object.values(owned).filter(count => count > 0);
+  return <section className="e-window collection-panel collection-window">
+    <WindowTitle title="Collection" icon="collection" close={close} />
+    <div className="collection-panes">
+      <aside className="collection-filters" aria-label="Filtres de collection">
+        <p>Collection : {references.length} références · {references.reduce((sum, count) => sum + count, 0)} exemplaires</p>
+        <div className="collection-switch">
+          <button className={list ? "e-btn-secondary" : "e-btn-gold"} aria-pressed={!list} onClick={() => { setList(false); setPreview(undefined); }}>Cartes</button>
+          <button className={list ? "e-btn-gold" : "e-btn-secondary"} aria-pressed={list} onClick={() => { setList(true); setPreview(undefined); }}>Liste</button>
+        </div>
+        <label>Rechercher<input type="search" value={search} onChange={e => filter(setSearch)(e.target.value)} /></label>
+        <label>Faction<select value={faction} onChange={e => filter(setFaction)(e.target.value)}>
+          <option value="all">Toutes</option><option value="B">Ophir</option><option value="R">Skald</option>
+          <option value="V">Xibalba</option><option value="N">Neutre</option>
+        </select></label>
+        <label>Type<select value={type} onChange={e => filter(setType)(e.target.value)}>
+          <option value="">Tous</option>{cardTypes.map(value => <option key={value}>{value}</option>)}
+        </select></label>
+        <label>Rareté<select value={rarity} onChange={e => filter(setRarity)(e.target.value)}>
+          <option value="">Toutes</option>{Object.entries(rarityNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Possession<select value={possession} onChange={e => filter(setPossession)(e.target.value)}>
+          <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option><option value="archive">Archives possédées</option>
+        </select></label>
+        <label>Tri<select value={sort} onChange={e => filter(setSort)(e.target.value)}>
+          <option value="catalog">Catalogue</option><option value="asc">Nom A→Z</option><option value="desc">Nom Z→A</option>
+          <option value="rarity">Rareté</option><option value="count">Quantité</option>
+        </select></label>
+        <button className="e-btn-gold collection-shop" onClick={openShop}>Accéder à la Boutique</button>
+      </aside>
+      {collection.length ? list ? <ul className="collection-list" aria-label="Liste des cartes">
+        {collection.slice((current - 1) * 20, current * 20).map(([id, entry]) => <li key={id} tabIndex={0}
+          onFocus={() => setPreview(id)} onBlur={() => setPreview(undefined)} onMouseEnter={() => setPreview(id)} onMouseLeave={() => setPreview(undefined)}>
+          <span>{entry.name}</span><span>×{owned[id] ?? 0}</span>
+        </li>)}
+      </ul> : <div className="catalog collection-grid">
+        {collection.slice((current - 1) * 20, current * 20).map(([id]) => <CardTile key={id} id={id} count={owned[id] ?? 0} onInspect={setPreview} />)}
+      </div> : <p className="collection-empty">Aucune carte pour ces filtres.</p>}
+      <div className="collection-preview-pane"><CardBrowserPreview id={preview} /></div>
+    </div>
+    <footer className="collection-pages">
+      <nav aria-label="Pages de la collection">
+        <button aria-label="Page précédente" disabled={current === 1} onClick={() => go(current - 1)}>«</button>
+        {Array.from({ length: lastPage }, (_, index) => index + 1).map(value => <button key={value}
+          aria-label={`Page ${value}`} aria-current={value === current ? "page" : undefined} onClick={() => go(value)}>{value}</button>)}
+        <button aria-label="Page suivante" disabled={current === lastPage} onClick={() => go(current + 1)}>»</button>
+      </nav>
+      <form onSubmit={e => { e.preventDefault(); go(Number(destination) || current); }}>
+        <input aria-label="Numéro de page" type="number" min={1} max={lastPage} step={1} value={destination} onChange={e => setDestination(e.target.value)} />
+        <button className="e-btn-gold">Valider</button>
+      </form>
+    </footer>
+  </section>;
 }
 
 function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: Api; refresh: () => Promise<void>; play: (id: string) => void }) {
@@ -250,6 +322,42 @@ function ProfileAvatar({ url, hero }: { url?: string | null; hero: string }) {
   return <img className="avatar" src={url || fallback} alt="" onError={e => {
     if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback;
   }} />;
+}
+
+function WindowTitle({ title, icon, close }: { title: string; icon: string; close?: () => void }) {
+  return <header className="e-window-title"><img src={`/ui/${icon}.webp`} alt="" /><h2>{title}</h2>
+    {close && <button type="button" aria-label={`Fermer · ${title}`} onClick={close}>×</button>}
+  </header>;
+}
+
+function AccountRail({ title, side, children }: { title: string; side: "left" | "right"; children: ReactNode }) {
+  const contentId = useId();
+  const [override, setOverride] = useState<boolean>();
+  const [small, setSmall] = useState(false);
+  useLayoutEffect(() => {
+    const query = matchMedia("(width < 960px)");
+    const update = () => setSmall(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const expanded = override ?? !small;
+  return <aside className={`account-rail account-rail--${side}`} aria-label={title} data-expanded={expanded}>
+    <button className="rail-toggle" type="button" aria-expanded={expanded} aria-controls={contentId}
+      aria-label={`${expanded ? "Replier" : "Ouvrir"} · ${title}`} onClick={() => setOverride(!expanded)}>
+      {(side === "left") === expanded ? "‹" : "›"}
+    </button>
+    <div className="e-window rail-content" id={contentId} hidden={!expanded}>
+      <h2>{title}</h2>{children}
+    </div>
+  </aside>;
+}
+
+function SocialRail({ children, onInvite }: { children: ReactNode; onInvite: () => void }) {
+  return <AccountRail title="Social" side="right">
+    <div className="social-slot">{children}</div>
+    <button className="e-btn-gold social-invite" type="button" onClick={onInvite}>Inviter un ami</button>
+  </AccountRail>;
 }
 
 async function resizeAvatar(file: File) {
@@ -765,10 +873,10 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
 
 export default function Home() {
   const [db, setDb] = useState<SupabaseClient | null>(null), [session, setSession] = useState<Session | null>(null);
+  const clientRef = useRef<SupabaseClient>(undefined);
   const [profile, setProfile] = useState<Profile | null>(null), [tab, setTab] = useState<Tab>("Jouer"), [error, report] = useState("");
   const [lobby, setLobby] = useState<Lobby>({}), [view, setView] = useState<View | null>(null), [deckId, setDeckId] = useState("B"), [code, setCode] = useState("");
-  const [filter, setFilter] = useState<Faction | "N" | "all">("all"), [leaders, setLeaders] = useState<Leader[]>([]), [history, setHistory] = useState<History[]>([]);
-  const [ownership, setOwnership] = useState<"all" | "owned" | "unowned" | "archive">("all");
+  const [leaders, setLeaders] = useState<Leader[]>([]), [history, setHistory] = useState<History[]>([]);
   const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
   const [combatAudioHost, setCombatAudioHost] = useState<HTMLDivElement | null>(null);
@@ -777,7 +885,7 @@ export default function Home() {
   const [recoveryCode, setRecoveryCode] = useState<{ owner: string; value: string }>(), [issuingCode, setIssuingCode] = useState(false);
   const token = session?.access_token;
   const accountId = profile?.id;
-  const showSocial = tab === "Jouer" && !view;
+  const showRails = !!profile && tab !== "Créateur de cartes" && !(tab === "Boosters" && draw);
   async function generateCode(account: Session) {
     setIssuingCode(true); report("");
     try { setRecoveryCode({ owner: account.user.id, value: await issueRecoveryCode(account.access_token) }); }
@@ -786,7 +894,7 @@ export default function Home() {
   }
   useEffect(() => {
     if (!config.url || !config.key) { setReady(true); return; }
-    const client = createClient(config.url, config.key);
+    const client = clientRef.current ??= createClient(config.url, config.key);
     setDb(client);
     const { data } = client.auth.onAuthStateChange((_, next) => { setSession(next); setReady(true); if (!next) { setProfile(null); setView(null); setLobby({}); setTab("Jouer"); setRecoveryCode(undefined); } });
     return () => data.subscription.unsubscribe();
@@ -824,13 +932,13 @@ export default function Home() {
     if (token && tab === "Profil") void call<{ history: History[] }>({ op: "history" }).then(r => setHistory(r.history)).catch(() => {});
   }, [tab, call, token]);
   useEffect(() => {
-    if (!token || !accountId || !showSocial) return;
+    if (!token || !accountId) return;
     let cancelled = false;
     void call<{ opponents: RecentOpponent[] }>({ op: "recentOpponents" }, true).then(({ opponents }) => {
       if (!cancelled) setRecent({ owner: accountId, opponents });
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [token, accountId, showSocial, call]);
+  }, [token, accountId, call, view?.phase === "done"]);
   const onFinish = useCallback(() => { void refresh().catch(() => {}); }, [refresh]);
   function enter(op: string) {
     setBusy(true); void call<Lobby>({ op, deckId, code }).then(setLobby).catch(() => {}).finally(() => setBusy(false));
@@ -858,37 +966,36 @@ export default function Home() {
   }
   const avatar = profile?.decks[deckId]?.heroes[0] ?? starterDecks[0].heroes[0];
   const shop = !!profile && tab === "Boosters";
+  const openingPack = shop && !!draw;
   const landing = !!profile && tab === "Jouer";
   const opponents = recent?.owner === accountId ? recent?.opponents : undefined;
   const featured = starterDecks.map(deck => deck.heroes[0]);
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
-  const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) => {
-    if (filter !== "all" && entry.faction !== filter) return false;
-    const active = isActiveHero(id) || isActiveCard(id), owned = (profile.collection[id] ?? 0) > 0;
-    return ownership === "archive" ? !active && owned : active && (ownership === "all" || owned === (ownership === "owned"));
-  }) : [];
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"} controlsHost={combatAudioHost}><main inert={!!view} aria-hidden={view ? true : undefined}
-    className={shop ? "booster-screen" : `hub-screen${session && profile ? " account-screen" : " entry-screen"}${session && tab === "Decks" ? " grimoire-screen" : ""}`}>
-    {!shop && <div className="hub-clouds" aria-hidden="true"><span /><span /></div>}
-    {!shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
+    className={openingPack ? "booster-screen" : `hub-screen${session && profile ? " account-screen" : " entry-screen"}`}>
+    {!openingPack && <div className="hub-clouds" aria-hidden="true"><span /><span /></div>}
+    {!openingPack && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>
       <div className="account-balances" role="group" aria-label="Vos réserves">
-        <span className="currency" role="img" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span>
-        <span className="currency" role="img" aria-label={`${profile.boosters} ${profile.boosters === 1 ? "booster gratuit" : "boosters gratuits"}`}><img src="/ui/boosters.webp" alt="" /><span>{profile.boosters}</span></span>
-      </div></>}</header>}
+        <div className="balance-item"><span className="currency" role="img" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span>
+          <button className="e-btn-gold" type="button" aria-label="Boutique · Épées" onClick={() => setTab("Boosters")}>+</button></div>
+        <div className="balance-item"><span className="currency" role="img" aria-label={`${profile.boosters} ${profile.boosters === 1 ? "booster gratuit" : "boosters gratuits"}`}><img src="/ui/boosters.webp" alt="" /><span>{profile.boosters}</span></span>
+          <button className="e-btn-gold" type="button" aria-label="Boutique · Boosters" onClick={() => setTab("Boosters")}>+</button></div>
+      </div>
+      <button className="account-signout" type="button" aria-label="Se déconnecter" title="Déconnexion" onClick={() => void db?.auth.signOut()}>⏻</button></>}</header>}
     {!view && error && <p role="alert" className="error">{error}</p>}
     {!view && recoveryCode && session?.user.id === recoveryCode.owner && <RecoveryCode code={recoveryCode.value} dismiss={() => setRecoveryCode(undefined)} />}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} onSignup={account => void generateCode(account)} />
     : !profile ? <p>Chargement du profil…</p> : <>
-      {!shop && <nav className="main-menu" aria-label="Menu principal">
+      {!openingPack && <nav className="main-menu" aria-label="Menu principal">
         <button aria-pressed={tab === "Jouer" || tab === "Partie privée"} onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" /><span>Jouer</span></button>
-        {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t}</span></button>)}
+        {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} aria-label={t === "Créateur de cartes" ? t : undefined} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t === "Créateur de cartes" ? "Créateur" : t}</span></button>)}
       </nav>}
-      {landing && <aside className="account-rail account-progress" aria-label="Progression">
-        <h2>Progression</h2><div><strong>{profile.wins}</strong> {profile.wins === 1 ? "victoire" : "victoires"}</div>
-        <div><strong>{Object.values(profile.collection).filter(Boolean).length}</strong> cartes différentes</div>
-      </aside>}
+      {showRails && <AccountRail title="Progression" side="left">
+        <div className="progress-row"><img src="/ui/combat.webp" alt="" /><span><strong>{profile.wins}</strong> {profile.wins === 1 ? "victoire" : "victoires"}</span></div>
+        <div className="progress-row"><img src="/ui/collection.webp" alt="" /><span><strong>{Object.values(profile.collection).filter(Boolean).length}</strong> cartes différentes</span></div>
+      </AccountRail>}
       {(tab === "Jouer" || tab === "Partie privée") && <section className={`panel lobby-panel${tab === "Partie privée" ? " private-lobby-panel" : ""}`}>
         {landing && <div className="account-banner" aria-hidden="true" />}
         <h2>Arène</h2>
@@ -913,27 +1020,17 @@ export default function Home() {
       {landing && <section className="panel account-featured" aria-label="Les factions">
         <h2>Les factions</h2><div>{featured.map(id => <figure key={id}><CardArt id={id} eager /><figcaption>{nameOf(id)}</figcaption></figure>)}</div>
       </section>}
-      {landing && <aside className="account-rail account-social" aria-label="Social">
-        <h2>Social</h2><h3>Adversaires récents</h3>
-        {opponents?.length ? <ul>{opponents.map(opponent => <li key={opponent.id}>
-          <ProfileAvatar url={opponent.avatar_url} hero={starterDecks[0].heroes[0]} /><span>{opponent.pseudo}</span>
+      {showRails && <SocialRail onInvite={() => setTab("Partie privée")}>
+        <h3>Adversaires récents</h3>
+        {opponents?.length ? <ul>{opponents.map(opponent => <li key={opponent.id} className="social-row">
+          <span className="social-avatar"><ProfileAvatar url={opponent.avatar_url} hero={starterDecks[0].heroes[0]} /></span><span>{opponent.pseudo}</span>
         </li>)}</ul> : <p>Aucun adversaire récent.</p>}
-        <button type="button" onClick={() => setTab("Partie privée")}>Inviter un ami</button>
-      </aside>}
-      {tab === "Collection" && <section className="panel collection-panel"><header className="workspace-title"><h2>Collection</h2><span>{collection.length} cartes</span></header>
-        <div className="collection-layout">
-        <aside className="collection-filters" aria-label="Filtres de collection"><h3>Filtres</h3><label>Faction<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
-        <option value="all">Toutes</option><option value="B">Ophir</option><option value="R">Skald</option>
-        <option value="V">Xibalba</option><option value="N">Neutre</option></select></label>
-        <label>Possession<select value={ownership} onChange={e => setOwnership(e.target.value as typeof ownership)}>
-          <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option><option value="archive">Archives possédées</option>
-        </select></label></aside>
-        {collection.length ? <CollectionCards ids={collection.map(([id]) => id)} owned={profile.collection} /> : <p>Aucune carte pour ces filtres.</p>}</div>
-      </section>}
+      </SocialRail>}
+      {tab === "Collection" && <CollectionCards owned={profile.collection} openShop={() => setTab("Boosters")} close={() => setTab("Jouer")} />}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} play={id => { setDeckId(id); setTab("Jouer"); }} />}
       {tab === "Créateur de cartes" && <CardCreator db={db} author={profile.id} />}
       {shop && <section className="booster-stage" aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
-        {!draw && <button className="booster-exit" aria-label="Jouer" title="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
+        {!draw && <button className="booster-exit" aria-label="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
         {!draw && <div className="booster-balance" role="status" aria-label={`${profile.boosters} booster(s) gratuit(s) · ${profile.coins} épées`}>
           <span><img src="/ui/boosters.webp" alt="" />{profile.boosters}</span>
           <span><img src="/ui/sword.webp" alt="" />{profile.coins}</span>

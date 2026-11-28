@@ -25,6 +25,7 @@ const classMarks: Record<Class, string> = {
 
 function Insignia({ id, compact }: { id: string; compact?: boolean }) {
   const size = compact ? 64 : 192;
+  if (id === emblems.N) return <img src="/ui/emblem-neutral.webp" alt="" />;
   return <img src={`/ui/hero-medallions/${id}-${size}.webp`} width={size} height={size} alt="" />;
 }
 
@@ -161,7 +162,7 @@ export function CardFace(props: CardProps | ProposalFace) {
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     </span>
     {!hero && <span className="card-kind"><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>}
-    <span className="card-body" ref={body}>
+    <span className={browserPreview ? "card-body e-bubble" : "card-body"} ref={body}>
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
       {hero && !compact && <span className="hero-classes" title="Classe">{hero.classes.join(" · ")}{(expanded || inspection) && hero.origin ? ` · ${hero.origin}` : ""}</span>}
@@ -179,7 +180,8 @@ export function CardTile({ id, count, deckCount, deckMax, onInspect, children }:
   return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}
     onMouseEnter={onInspect && (() => onInspect(id))} onMouseLeave={onInspect && (() => onInspect())}
     onFocus={onInspect && (() => onInspect(id))} onBlur={onInspect && (() => onInspect())}>
-    <CardFace id={id} variant="flat" count={deckCount === undefined ? count : undefined} />
+    <CardFace id={id} variant="flat" />
+    {deckCount === undefined && count !== undefined && <span className="flat-count">×{count}</span>}
     {deckCount !== undefined && deckMax !== undefined && <span className="deck-card-count" title={`${count} exemplaire(s) possédé(s)`}>
       {deckCount >= deckMax ? "MAX" : `${deckCount}/${deckMax}`}
     </span>}

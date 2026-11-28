@@ -56,6 +56,80 @@ test("les nuages couvrent l’écran pendant l’animation et restent fixes en m
   await expect.poll(() => clouds.evaluate(parent => parent.getAnimations({ subtree: true }).length)).toBe(0);
 });
 
+test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavier", async ({ page, browser, browserName }) => {
+  const warnings: string[] = [];
+  page.on("console", message => { if (message.text().includes("Multiple GoTrueClient")) warnings.push(message.text()); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Hub${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "Inviter un ami" }).click();
+  await expect(page.getByLabel("Code du salon")).toBeVisible();
+  await page.getByRole("button", { name: "Collection", exact: true }).click();
+  const tiles = page.locator(".collection-grid .card-tile");
+  await expect(tiles).toHaveCount(20);
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await expect(page.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Numéro de page").fill("1");
+  await page.getByRole("button", { name: "Valider", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Liste des cartes" }).getByRole("listitem")).toHaveCount(20);
+  await page.getByRole("button", { name: "Cartes", exact: true }).click();
+  await page.getByLabel("Rechercher", { exact: true }).fill("Jarly Kyrk");
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().focus();
+  await expect(page.getByRole("complementary", { name: "Aperçu de la carte" })).toContainText("Jarly Kyrk");
+  await page.getByRole("button", { name: "Boutique · Épées" }).click();
+  await expect(page.getByRole("region", { name: /^Ouvrir un booster/ })).toBeVisible();
+  expect(warnings).toEqual([]);
+  const state = await page.context().storageState();
+  const sizes = [
+    ...[1, 1.25, 1.5].flatMap(dpr => [[1280, 720, dpr], [1366, 768, dpr], [1920, 1080, dpr]]),
+    [853, 480, 1.5], [911, 512, 1.5],
+  ];
+  for (const [width, height, deviceScaleFactor] of sizes) {
+    const context = await browser.newContext({ storageState: state, viewport: { width, height }, deviceScaleFactor });
+    try {
+      const screen = await context.newPage();
+      await screen.goto(page.url());
+      await screen.getByRole("button", { name: "Collection", exact: true }).click();
+      const mast = await screen.locator(".account-screen .masthead").boundingBox();
+      const dock = await screen.getByRole("navigation", { name: "Menu principal" }).boundingBox();
+      expect(mast!.height).toBe(36);
+      expect(dock!.height).toBe(46);
+      const collapsed = width < 960;
+      await expect(screen.getByRole("button", { name: /Social/ })).toHaveAttribute("aria-expanded", String(!collapsed));
+      await expect(screen.getByRole("button", { name: /Progression/ })).toHaveAttribute("aria-expanded", String(!collapsed));
+      const grid = screen.locator(".collection-grid");
+      const mini = grid.locator(".card-flat").first();
+      await expect(mini.locator(".card-name")).toHaveCSS("font-size", "10px");
+      await expect(mini.locator(".stat-gem b").first()).toHaveCSS("font-size", "11px");
+      const positions = await grid.locator(".card-flat").evaluateAll(faces => faces.map(face => face.getBoundingClientRect().top));
+      expect(new Set(positions).size).toBe(4);
+      const filters = screen.getByRole("complementary", { name: "Filtres de collection" });
+      const filterBounds = (await filters.boundingBox())!;
+      const shopButton = (await filters.getByRole("button", { name: "Accéder à la Boutique" }).boundingBox())!;
+      expect(shopButton.y + shopButton.height).toBeLessThanOrEqual(filterBounds.y + filterBounds.height + 0.5);
+      const pagination = (await screen.locator(".collection-pages").boundingBox())!;
+      expect(filterBounds.y + filterBounds.height).toBeLessThanOrEqual(pagination.y + 0.5);
+      await grid.locator(".card-tile").first().focus();
+      const zoom = screen.getByRole("complementary", { name: "Aperçu de la carte" });
+      const bounds = (await zoom.boundingBox())!;
+      expect(bounds.y).toBeGreaterThanOrEqual(mast!.height);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(dock!.y);
+      expect(await screen.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
+      if (process.env.FACTION_EVIDENCE && (width === 1280 && deviceScaleFactor === 1 || width === 853)) {
+        await grid.locator(".art").evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+        await screen.screenshot({ path: `${process.env.FACTION_EVIDENCE}-${browserName}-collection-${width}.png` });
+      }
+    } finally { await context.close(); }
+  }
+});
+
 async function expectUnclippedTitles(cards: Locator) {
   const clipped = await cards.locator(".card-name strong").evaluateAll(names => names.filter(name => {
     const banner = name.parentElement!;
@@ -230,20 +304,36 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Collection", exact: true }).click();
   const art = first.locator(".catalog .art");
-  await expect(art).toHaveCount(Object.keys(heroes).filter(isActiveHero).length + Object.keys(cards).filter(isActiveCard).length);
-  await expect(first.locator('.catalog [data-card-kind="familiar"] .card-type-icon').first()).toBeVisible();
-  await expect(first.locator('.catalog [data-card-kind="equipment"] .card-type-icon').first()).toBeVisible();
+  const referenceCount = Object.keys(heroes).filter(isActiveHero).length + Object.keys(cards).filter(isActiveCard).length;
+  await expect(art).toHaveCount(20);
+  await expect(first.getByRole("navigation", { name: "Pages de la collection" }).getByRole("button")).toHaveCount(Math.ceil(referenceCount / 20) + 2);
+  const collectionSearch = first.getByLabel("Rechercher", { exact: true });
+  const findCollection = async (id: string) => {
+    await first.mouse.move(0, 0);
+    await collectionSearch.fill((heroes[id] ?? cards[id]).name);
+    return first.locator(`.catalog .card-tile:has(.art[src="/cards/${id}.webp"])`);
+  };
+  for (const [type, kind] of [["Familier", "familiar"], ["Arme", "equipment"]]) {
+    await first.getByRole("combobox", { name: "Type", exact: true }).selectOption(type);
+    await expect(first.locator(`.catalog [data-card-kind="${kind}"] .flat-kind`).first()).toBeVisible();
+  }
+  await first.getByRole("combobox", { name: "Type", exact: true }).selectOption("");
   const displayedCards = first.locator(".catalog .card");
   expect(await displayedCards.evaluateAll(faces => faces.every(face => {
     const { width, height } = face.getBoundingClientRect();
     return Math.abs(width / height - 5 / 7) < .01 && face.querySelector(".gem[aria-label]") &&
-      getComputedStyle(face, "::after").borderImageSource.includes("frame-");
+      face.classList.contains("card-flat") && !face.querySelector(".card-body");
   }))).toBe(true);
-  const signatureCard = displayedCards.filter({ has: first.locator(".signature-seal") }).first();
+  const rarityFilter = first.getByRole("combobox", { name: "Rareté", exact: true });
+  await rarityFilter.selectOption("signature");
+  await displayedCards.first().hover();
+  const collectionPreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
+  const signatureCard = collectionPreview.locator(".card");
   await expect(signatureCard).toHaveAttribute("data-signature", /P\d/);
   expect(await signatureCard.evaluate(face => getComputedStyle(face, "::after").borderImageSource)).toContain("frame-signature.webp");
+  await rarityFilter.selectOption("");
   for (const id of ["B40", "V39"]) {
-    const image = first.locator(`.catalog .art[src="/cards/${id}.webp"]`);
+    const image = (await findCollection(id)).locator(".art");
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveJSProperty("naturalWidth", 744);
     expect(await image.evaluate(async (img: HTMLImageElement) => {
@@ -252,17 +342,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     })).toEqual([744, 600]);
   }
   if (evidence) {
-    for (const [name, selector] of [
-      ["action", '[data-card-kind="action"]'],
-      ["spell", '[data-card-kind="spell"]:not([data-signature])'],
-      ["theurgy", '[data-card-kind="theurgy"]:not([data-signature])'],
-      ["equipment", '[data-card-kind="equipment"]'], ["familier", '[data-card-kind="familiar"]'],
-      ["signature-card", '[data-signature]'],
-      ["hypergamy", '.card:has(.art[src="/cards/B40.webp"])'],
-      ["fin-de-la-saison", '.card:has(.art[src="/cards/V39.webp"])'],
-      ["chudus", '.card:has(.art[src="/cards/BP7.webp"])'], ["chadus", '.card:has(.art[src="/cards/BP8.webp"])'],
+    for (const [name, id] of [
+      ["action", "N07"], ["spell", Object.keys(cards).find(id => isActiveCard(id) && cards[id].type === "Sortilège")!],
+      ["theurgy", Object.keys(cards).find(id => isActiveCard(id) && cards[id].type === "Théurgie")!],
+      ["equipment", Object.keys(cards).find(id => isActiveCard(id) && cards[id].slot === "Arme")!],
+      ["familier", Object.keys(cards).find(id => isActiveCard(id) && cards[id].slot === "Familier")!],
+      ["signature-card", Object.keys(cards).find(id => isActiveCard(id) && cards[id].signature)!],
+      ["hypergamy", "B40"], ["fin-de-la-saison", "V39"], ["chudus", "BP7"], ["chadus", "BP8"],
     ]) {
-      const face = first.locator(`.catalog ${selector}`).first();
+      const face = (await findCollection(id)).locator(".card");
       await face.scrollIntoViewIfNeeded();
       await expect(face.locator(".art")).toBeVisible();
       await expect.poll(() => face.locator(".art").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -273,16 +361,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await face.screenshot({ path: `${evidence}-${name}.png` });
     }
   }
+  await collectionSearch.clear();
   const collectionHero = art.first();
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
-  await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark img")).toHaveAttribute("src", "/ui/hero-medallions/ophir-192.webp");
+  await expect(first.locator(".catalog .hero-card").first().locator(".flat-emblem img")).toHaveAttribute("src", "/ui/hero-medallions/ophir-64.webp");
   const heroCard = first.locator(".catalog .hero-card").first();
-  await expectHeroCorner(heroCard);
-  await expectVisibleHeroRules(heroCard.locator(".card-body"), "Passif");
-  await expectVisibleHeroRules(heroCard.locator(".card-body"), "Ordre");
-  const jarlyCard = first.locator('.catalog .hero-card:has(.art[src="/cards/RP2.webp"])');
+  await first.mouse.move(0, 0);
+  await heroCard.hover();
+  await expectHeroCorner(collectionPreview.locator(".hero-card"));
+  await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Passif");
+  await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Ordre");
+  const jarlyCard = await findCollection("RP2");
   await jarlyCard.scrollIntoViewIfNeeded();
   await expect(jarlyCard.locator(".art")).toHaveJSProperty("naturalWidth", 640);
   expect(await jarlyCard.locator(".art").evaluate(async (img: HTMLImageElement) => {
@@ -298,8 +389,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     const { x, y, width, height } = (await jarlyCard.boundingBox())!;
     await first.screenshot({ path: `${jarlyEvidence}-collection.png`, clip: { x: x - 12, y: y - 12, width: width + 18, height: height + 18 } });
   }
+  await first.mouse.move(0, 0);
   await jarlyCard.hover();
-  const collectionPreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
   await expect(collectionPreview.locator(".card-name")).toHaveText("Jarly Kyrk");
   await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Passif");
   await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Ordre");
@@ -308,11 +399,12 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(collectionPreviewBox.x).toBeGreaterThanOrEqual(catalogBox.x + catalogBox.width);
   expect(collectionPreviewBox.width).toBeGreaterThan((await jarlyCard.boundingBox())!.width);
   const filtersBox = (await first.getByRole("complementary", { name: "Filtres de collection" }).boundingBox())!;
-  expect(filtersBox.x + filtersBox.width).toBeLessThan(catalogBox.x);
+  expect(filtersBox.x + filtersBox.width).toBeLessThanOrEqual(catalogBox.x);
   if (evidence) await first.screenshot({ path: `${evidence}-collection-workspace.png` });
   if (jarlyEvidence) await first.screenshot({ path: `${jarlyEvidence}-collection-preview.png` });
   await first.mouse.move(0, 0);
   await expect(collectionPreview).toBeHidden();
+  await collectionSearch.clear();
   if (evidence) {
     await heroCard.evaluate(card => card.scrollIntoView({ block: "center" }));
     const { x, y, width, height } = (await heroCard.boundingBox())!;
@@ -321,20 +413,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.getByLabel("Faction").selectOption("B");
   await first.getByLabel("Possession").selectOption("owned");
   await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
-  await expect(first.locator(".catalog .hero-card").first()).toContainText("×1");
+  await expect(first.locator(".catalog .card-tile").first()).toContainText("×1");
   await first.getByLabel("Possession").selectOption("unowned");
   await expect(first.locator(".catalog .card-tile").first()).toHaveAttribute("data-unowned", "true");
   await expect(first.locator(".catalog .card-tile .card").first()).toHaveClass(/\bfB\b/);
   const unownedCard = first.locator(".catalog .card-tile .card").first();
-  expect(await unownedCard.locator(".art").evaluate(e => getComputedStyle(e).filter)).toContain("grayscale(0.85)");
-  expect(await unownedCard.evaluate(e => getComputedStyle(e).filter)).toBe("none");
+  await expect(unownedCard).toHaveCSS("filter", "grayscale(1)");
+  await expect(unownedCard).toHaveCSS("opacity", "0.45");
   await first.getByLabel("Possession").selectOption("all");
   await first.getByLabel("Faction").selectOption("all");
   const standardBodies = first.locator(".catalog .card-body");
-  await expect(standardBodies).toHaveCount(132);
-  await expect.poll(() => standardBodies.evaluateAll(bodies => bodies.filter(el => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth).map(el => el.closest(".card")?.querySelector(".card-name")?.textContent))).toEqual([]);
+  await expect(standardBodies).toHaveCount(0);
   await first.getByLabel("Faction").selectOption("V");
-  const fresco = first.locator('.catalog .art[src="/cards/V23.webp"]');
+  const fresco = (await findCollection("V23")).locator(".art");
   await fresco.scrollIntoViewIfNeeded();
   await expect(fresco).toHaveJSProperty("naturalWidth", 744);
   expect(await fresco.evaluate(async (img: HTMLImageElement) => {
@@ -343,13 +434,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   })).toEqual([744, 600]);
   if (evidence) await first.screenshot({ path: `${evidence}-fresque.png` });
   for (const id of ["V24", "V25"]) {
-    await first.locator(`.catalog .card-tile:has(.art[src="/cards/${id}.webp"])`).hover();
+    await (await findCollection(id)).hover();
     await expect(collectionPreview.locator(".card-name")).toHaveText(cards[id].name);
     await expectReadablePreviewRules(collectionPreview, cards[id].text);
   }
   const widerPreviewFont = await first.addStyleTag({ content: ".card-browser-preview .card-body { font-family: monospace; }" });
   await expectReadablePreviewRules(collectionPreview, cards.V25.text);
   await widerPreviewFont.evaluate(style => style.parentNode?.removeChild(style));
+  await collectionSearch.clear();
   await first.getByLabel("Faction").selectOption("B");
   if (evidence) {
     await first.getByRole("heading", { name: "Collection" }).evaluate(heading => heading.scrollIntoView({ block: "start" }));
@@ -401,11 +493,17 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(deckSignature).toBeVisible();
   await expect(deckSignature).toHaveCSS("color", "rgb(240, 201, 120)");
   await expect(first.locator(".grimoire-leaf .card-tile")).toHaveCount(8);
-  const grimoireCard = first.locator(".grimoire-leaf .card-full").first();
-  const [cardBox, kindBox, artBox] = await Promise.all([grimoireCard, grimoireCard.locator(".card-kind"), grimoireCard.locator(".card-art-window")].map(item => item.boundingBox()));
+  const grimoireCard = first.locator(".grimoire-leaf .card-flat").first();
+  const [cardBox, kindBox, artBox] = await Promise.all([grimoireCard, grimoireCard.locator(".flat-caption"), grimoireCard.locator(".flat-art")].map(item => item.boundingBox()));
   expect((cardBox!.y + cardBox!.height - kindBox!.y) / cardBox!.height).toBeLessThan(.32);
   expect(artBox!.height / cardBox!.height).toBeGreaterThan(.60);
-  await expectUnclippedTitles(first.locator(".grimoire-leaf .card-full"));
+  const flatTitles = first.locator(".grimoire-leaf .card-flat .card-name strong");
+  await expect(flatTitles).toHaveCount(8);
+  expect(await flatTitles.evaluateAll(titles => titles.every(title => {
+    const text = getComputedStyle(title);
+    return title.textContent === title.getAttribute("title") && parseFloat(text.fontSize) >= 10 &&
+      title.clientWidth > 0 && title.clientHeight >= parseFloat(text.lineHeight) - 1;
+  }))).toBe(true);
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-spread.png` });
   await first.getByRole("button", { name: "Page suivante" }).click();
   await expect(first.locator(".grimoire-pages output")).toContainText("Page 2");
@@ -464,7 +562,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(bounds.y).toBeGreaterThan(8);
   expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
   expect(bounds.y + bounds.height / 2).toBeCloseTo(viewport.height / 2, 0);
-  expect(await first.locator(".combat-board").evaluate(el => el.clientWidth / el.clientHeight)).toBeCloseTo(7 / 5, 2);
+  expect(bounds.width / viewport.width).toBeCloseTo(.71, 2);
+  expect(bounds.height / viewport.height).toBeCloseTo(.88, 2);
+  const boardBounds = (await duelWindow.locator(".combat-board").boundingBox())!;
+  expect(bounds.height - boardBounds.height).toBeCloseTo(24, 0);
   const portraits = first.locator(".fighter .art");
   await expect(portraits).toHaveCount(6);
   await expect(portraits.first()).toHaveAttribute("src", /^\/cards\/[BRV]P\d+\.webp$/);
