@@ -106,7 +106,13 @@ export function CardFace(props: CardProps | ProposalFace) {
     const fit = () => {
       text.style.removeProperty("font-size");
       if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
-      let low = 1, high = parseFloat(getComputedStyle(text).fontSize);
+      let high = parseFloat(getComputedStyle(text).fontSize);
+      let low = Math.min(hero ? 4 : 1, high);
+      text.style.fontSize = `${low}px`;
+      if (hero && (text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth)) {
+        text.style.removeProperty("font-size");
+        return;
+      }
       for (let n = 0; n < 7; n++) {
         const size = (low + high) / 2;
         text.style.fontSize = `${size}px`;

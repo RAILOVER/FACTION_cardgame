@@ -2,6 +2,46 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { cards, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
+async function expectVisibleHeroRules(body: Locator, text: string) {
+  await expect(body).toContainText(text);
+  expect(await body.evaluate((element, label) => {
+    const line = Array.from(element.children).find(child => child.textContent?.startsWith(label));
+    if (!line?.firstElementChild) return false;
+    const range = document.createRange();
+    range.selectNodeContents(line.firstElementChild);
+    const bounds = element.getBoundingClientRect();
+    const ink = range.getBoundingClientRect();
+    return parseFloat(getComputedStyle(element).fontSize) >= 4 && ink.height > 2 &&
+      ink.top >= bounds.top && ink.top < bounds.bottom && ink.left >= bounds.left && ink.left < bounds.right;
+  }, text)).toBe(true);
+}
+
+test("les nuages couvrent l’écran pendant l’animation et restent fixes en mouvement réduit", async ({ page }) => {
+  await page.goto("/");
+  const clouds = page.locator(".hub-clouds");
+  await expect(clouds.locator("span")).toHaveCount(2);
+  for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    expect(await clouds.evaluate(parent => {
+      const layers = Array.from(parent.children);
+      const animations = parent.getAnimations({ subtree: true });
+      return [0, 675, 1350, 16250, 32350].map(time => {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = time;
+        }
+        const frame = parent.getBoundingClientRect();
+        return layers.every(layer => {
+          const bounds = layer.getBoundingClientRect();
+          return bounds.left <= frame.left && bounds.right >= frame.right && bounds.top <= frame.top && bounds.bottom >= frame.bottom;
+        });
+      });
+    })).toEqual(Array(5).fill(true));
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => clouds.evaluate(parent => parent.getAnimations({ subtree: true }).length)).toBe(0);
+});
+
 async function expectUnclippedTitles(cards: Locator) {
   const clipped = await cards.locator(".card-name strong").evaluateAll(names => names.filter(name => {
     const banner = name.parentElement!;
@@ -210,6 +250,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark img")).toHaveAttribute("src", "/ui/hero-medallions/ophir-192.webp");
   const heroCard = first.locator(".catalog .hero-card").first();
   await expectHeroCorner(heroCard);
+  await expectVisibleHeroRules(heroCard.locator(".card-body"), "Passif");
+  await expectVisibleHeroRules(heroCard.locator(".card-body"), "Ordre");
   const jarlyCard = first.locator('.catalog .hero-card:has(.art[src="/cards/RP2.webp"])');
   await jarlyCard.scrollIntoViewIfNeeded();
   expect(await jarlyCard.locator(".art").evaluate(async (img: HTMLImageElement) => {
@@ -228,6 +270,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await jarlyCard.hover();
   const collectionPreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
   await expect(collectionPreview.locator(".card-name")).toHaveText("Jarly Kyrk");
+  await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Passif");
+  await expectVisibleHeroRules(collectionPreview.locator(".card-body"), "Ordre");
   const collectionPreviewBox = (await collectionPreview.boundingBox())!;
   const catalogBox = (await first.locator(".catalog").boundingBox())!;
   expect(collectionPreviewBox.x).toBeGreaterThanOrEqual(catalogBox.x + catalogBox.width);
@@ -355,7 +399,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
     const src = await first.locator(`${roster} .art`).first().getAttribute("src");
-    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!);
+    const body = first.locator(`${roster} .card-body`).first();
+    await expectVisibleHeroRules(body, "Passif");
+    await expectVisibleHeroRules(body, "Ordre");
+    const portrait = first.locator(".duel-champions .art").nth(i);
+    await expect(portrait).toHaveAttribute("src", src!.replace(".webp", "-cutout.webp"));
+    expect(await portrait.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return [[0, 0], [img.naturalWidth - 1, 0]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
+    })).toEqual([0, 0]);
   }
   await expect(first.locator(".duelist-portrait .art").first()).toHaveCSS("transform", "none");
   await expect(first.locator(".duel-gems")).toHaveCount(2);
@@ -414,9 +470,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.locator(".duelist-portrait").first().focus();
   await expect(heroPreview.locator(".card-name")).toHaveText(await first.locator(".enemy-roster .fighter .card-name").first().innerText());
   await active.getByRole("button", { name: /^Jarly Kyrk ·/ }).click();
-  const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2.webp"]');
+  const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2-cutout.webp"]');
   await expect(jarlyPortrait).toBeVisible();
-  await expect(jarlyPortrait).toHaveAttribute("src", await active.locator('.duel-roster .art[src="/cards/RP2.webp"]').getAttribute("src") ?? "");
+  await expect(active.locator('.duel-roster .art[src="/cards/RP2.webp"]')).toBeVisible();
   if (jarlyEvidence) {
     await active.mouse.move(0, 0);
     await active.screenshot({ path: `${jarlyEvidence}-arena.png` });

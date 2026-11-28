@@ -518,7 +518,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       {dead ? <Tombstone id={hero.id} /> :
         <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
           onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}>
-          <CardArt id={hero.id} eager />
+          <img className="art" src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />
         </div>}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
@@ -693,7 +693,7 @@ export default function Home() {
     return ownership === "archive" ? !active && owned : active && (ownership === "all" || owned === (ownership === "owned"));
   }) : [];
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}${session && tab === "Decks" ? " grimoire-screen" : ""}`}>
-    {!view && !shop && <div className="hub-clouds" aria-hidden="true" />}
+    {!view && !shop && <div className="hub-clouds" aria-hidden="true"><span /><span /></div>}
     {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>
       <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span></>}</header>}

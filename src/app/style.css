@@ -135,14 +135,7 @@ th, td { padding: .5rem; text-align: left; border-bottom: 1px solid var(--line);
 }
 .hub-screen { position: relative; display: flex; flex-direction: column; isolation: isolate; }
 body:has(.hub-screen) { background: #291b2d; }
-.hub-clouds { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 24%, #c66f3e, #69382d 38%, #291b2d 75%, #120e16); }
-.hub-clouds::before, .hub-clouds::after { content: ""; position: absolute; inset: -13%; opacity: .7; filter: blur(22px);
-  background: radial-gradient(ellipse at 17% 62%, #e1a582aa, transparent 27%), radial-gradient(ellipse at 87% 39%, #e58d69aa, transparent 26%),
-    radial-gradient(ellipse at 43% 88%, #1f1527, transparent 39%), radial-gradient(ellipse at 70% 68%, #955853, transparent 31%);
-  animation: drift-clouds 18s ease-in-out infinite alternate; }
-.hub-clouds::after { transform: scaleX(-1); animation-delay: -7s; opacity: .45; }
-@keyframes drift-clouds { to { translate: 8% -4%; } }
+.hub-clouds { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
 .hub-screen .masthead { min-height: clamp(9rem, 27vw, 19rem); padding: 3rem 0 .6rem; display: grid; place-content: center; place-items: center; border: 0; }
 .masthead h1 { margin: 0; line-height: 0; }
 .faction-logo { display: block; width: min(600px, 74vw); height: auto; filter: drop-shadow(0 0 16px #ffc47b80) drop-shadow(0 .18rem .2rem #321916); }
@@ -261,7 +254,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .booster-stage .hero-card .card-body { display: none; }
 .collection-panel .card-kind { color: #ffdfab; border-block: 1px solid #8f6c44; margin: .12rem 0 0; }
 .scene-card[data-card-kind] .card-kind { background: var(--kind-color); color: var(--kind-ink); }
-.collection-panel .card .card-body { flex: 1; align-content: start; font-size: .86rem; margin: .3rem;
+.collection-panel .card .card-body { flex: 1; font-size: .86rem; margin: .3rem;
   padding: .4rem .48rem; border: 1px solid #988059; border-radius: .23rem; color: #2d2018; background: linear-gradient(130deg,#f1dfb9,#d8bf92); }
 .collection-panel .card-flavor { display: none; }
 :is(.collection-panel, .booster-stage, .hand, .hand-preview, .duel-replay-card) .scene-card .card-body { display: block; flex: 1; margin: .3rem;
@@ -310,16 +303,15 @@ body:has(.hub-screen) { background: #291b2d; }
 }
 
 .hub-clouds { background: #291b2d url(/ui/hub_bg.webp) center / cover no-repeat; }
-.hub-clouds::before, .hub-clouds::after { inset: -13%; filter: none; opacity: .46; mix-blend-mode: screen;
+.hub-clouds > span { position: absolute; inset: -16%; opacity: .46; mix-blend-mode: screen;
   background: url(/ui/clouds_layer.webp) center / cover no-repeat;
-  animation: part-clouds 1.35s ease-out both, painted-clouds 31s ease-in-out infinite alternate; --part: 24%; }
-.hub-clouds::after { opacity: .28; animation-delay: 0s, -12s; --part: -24%; }
-@keyframes part-clouds { from { transform: translateX(var(--part)) scale(1.18); opacity: .84; } to { transform: none; } }
-@keyframes painted-clouds { to { translate: 10% -4%; scale: 1.06; } }
+  animation: part-clouds 1.35s ease-out backwards, painted-clouds 31s ease-in-out 1.35s infinite alternate; --part: 11%; --drift: 7%; }
+.hub-clouds > span:last-child { opacity: .28; --part: -11%; --drift: -7%; }
+@keyframes part-clouds { from { transform: translateX(var(--part)) scale(1.08); opacity: 0; } to { transform: translateX(0) scale(1); } }
+@keyframes painted-clouds { from { transform: translate(0, 0) scale(1); } to { transform: translate(var(--drift), -4%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .hub-clouds > span { animation: none; } }
 .hub-screen > .masthead .faction-logo { animation: arrival-logo 1.35s ease-out both; }
 @keyframes arrival-logo { from { opacity: 0; scale: .93; filter: blur(9px); } }
-.hub-screen > .hub-clouds { animation: arrival-clouds 1.35s ease-out both; }
-@keyframes arrival-clouds { from { scale: 1.24; filter: brightness(.55) blur(5px); } }
 .hub-screen .identity, .currency { position: fixed; z-index: 4; top: 1rem; display: flex; align-items: center; gap: .55rem;
   background: linear-gradient(150deg,#261b15,#120e0de8); border: 1px solid #d7a752; border-radius: 2rem; padding: .23rem .78rem .23rem .27rem;
   font: 700 1rem Georgia,serif; box-shadow: 0 .1rem .4rem #000c; color: #ffe7b7; }
@@ -330,8 +322,8 @@ body:has(.hub-screen) { background: #291b2d; }
 .currency img { height: 2rem; width: auto; transform: rotate(25deg); }
 .entry-screen { width: 100%; min-height: 100dvh; padding: 0 1rem clamp(1rem,8.7dvh,6.5rem); }
 .entry-screen > .hub-clouds { background-image: linear-gradient(180deg,#260e1724,transparent 33%,#1c0d151f 64%,#1c0d1542), url(/ui/hub_bg.webp); }
-.entry-screen > .hub-clouds::before { opacity: .2; }
-.entry-screen > .hub-clouds::after { opacity: .14; }
+.entry-screen > .hub-clouds > span { opacity: .2; }
+.entry-screen > .hub-clouds > span:last-child { opacity: .14; }
 .entry-screen .masthead { min-height: 44dvh; padding: 9dvh 0 0; margin: 0; place-content: start center; }
 .entry-screen .faction-logo { width: min(54vw,91dvh); }
 .entry-screen > .error { position: absolute; z-index: 5; top: .5rem; align-self: center; max-width: calc(100% - 2rem); margin: 0; }
@@ -468,8 +460,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .duel-hero { background: none; border: 0; }
 .duel-hero > .tombstone { position: absolute; inset: 0; width: min(32%, 10rem); height: 54%; margin: auto; }
 .duelist-portrait { position: absolute; top: 0; bottom: 0; left: 6%; right: 12%; margin: auto; max-width: 59dvh; }
-.duel-hero .duelist-portrait .art { position: absolute; inset: 0; margin: auto; width: auto; height: 100%; max-width: 100%; max-height: none; object-fit: contain;
-  mask-image: radial-gradient(ellipse at 50% 47%, #000 49%, #000c 64%, transparent 91%); }
+.duel-hero .duelist-portrait .art { position: absolute; inset: 0; margin: auto; width: auto; height: 100%; max-width: 100%; max-height: none; object-fit: contain; }
 .arena-canvas .duel-gems { position: absolute; top: 8%; right: 1%; --gem-size: clamp(1.5rem,6.35dvh,3.85rem); }
 .duelist-order { position: absolute; left: 3%; top: 63%; width: 31%; padding: .35rem .5rem; margin: 0;
   border: 1px solid #8e6846; border-radius: .28rem; background: #160e0de8; font: clamp(.68rem,1vw,1rem) Georgia,serif; }
