@@ -1278,11 +1278,15 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
     }
   });
   const sound = page.waitForResponse(res => new URL(res.url()).pathname === "/sfx/B24.mp3");
+  await page.clock.install();
   await page.goto("/");
   await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
   await page.getByLabel("Identifiant").fill(`Sig${Date.now().toString(36)}`);
   await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.clock.pauseAt(Date.now() + 1000);
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await expect(page.locator('.duel-replay-card[data-card="B24"]')).toHaveAttribute("data-phase", "reveal");
+  await page.clock.runFor(1500);
   const scene = page.locator('.duel-replay-card[data-card="B24"][data-phase="effect"]');
   await expect(scene).toHaveCount(1);
   await expect(scene).toBeVisible();
@@ -1296,7 +1300,12 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   }
   expect([200, 206]).toContain((await sound).status());
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
+  await page.clock.runFor(3100);
+  await expect(page.locator('.duel-replay-card[data-card="B24"]')).toHaveAttribute("data-phase", "land");
+  await page.clock.runFor(300);
   const cancelled = page.locator('.duel-replay-card[data-card="B23"]');
+  await expect(cancelled).toHaveAttribute("data-phase", "reveal");
+  await page.clock.runFor(1500);
   await expect(cancelled.getByText("Annulée", { exact: true })).toBeVisible();
   await expect(cancelled.locator(".signature-effect")).toHaveCount(0);
   await page.getByRole("button", { name: "Passer l’animation" }).click();

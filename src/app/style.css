@@ -463,7 +463,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .account-home .lobby-actions { align-items: center; padding-block: 10px; }
 .account-home .lobby-actions > [role="status"] { margin: 0; }
 .account-home .lobby-actions button { font-family: var(--e-font); }
-.account-screen .lobby-actions > button { min-width: 0; min-height: 2.35rem; padding-inline: .8rem; }
+.account-screen .lobby-actions > button { min-width: 0; min-height: 38px; height: 38px; padding: 2px .8rem; }
 .account-screen .lobby-actions .landing-deck { margin: auto 0; }
 .deck-active { align-self: center; }
 .deck-active p { margin: 0 0 2px; color: var(--e-cream); font: 600 12px/1.2 var(--e-font); }
