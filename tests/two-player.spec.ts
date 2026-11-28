@@ -418,14 +418,52 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(portraits).toHaveCount(6);
   await expect(portraits.first()).toHaveAttribute("src", /^\/cards\/[BRV]P\d+\.webp$/);
   await expect.poll(() => portraits.evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual(Array(6).fill(960));
-  await expect(first.locator(".duel-champions .art")).toHaveCount(2);
-  await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
+  await expect(first.locator(".duel-champions .art")).toHaveCount(0);
+  await expect(second.locator(".duel-champions .art")).toHaveCount(0);
+  const openingDraw = first.locator('.duel-draw[data-camp="own"]');
+  await expect(openingDraw.locator("span")).toHaveCount(5);
+  expect(await openingDraw.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(5);
+  if (evidence) {
+    for (const ms of [55, 215, 375]) {
+      await openingDraw.evaluate((el, time) => el.getAnimations({ subtree: true }).forEach(animation => {
+        animation.pause();
+        animation.currentTime = time;
+      }), ms);
+      await first.screenshot({ path: `${evidence}-draw-${ms}.png` });
+    }
+    await openingDraw.evaluate(el => el.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+  }
+  const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
+  await active.getByLabel("Votre ligne").getByRole("button").first().click();
+  await expect(active.locator(".duel-champions .art")).toHaveCount(1);
+  await expect(active.locator(".duelist-portrait")).toHaveCSS("animation-name", "duelist-enter");
+  if (evidence) {
+    const portrait = active.locator(".duelist-portrait");
+    await portrait.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+    for (const ms of [35, 145, 320]) {
+      await portrait.evaluate((el, time) => el.getAnimations().forEach(animation => {
+        animation.pause();
+        animation.currentTime = time;
+      }), ms);
+      await active.screenshot({ path: `${evidence}-slide-${ms}.png` });
+    }
+    await portrait.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+  }
+  await active.getByLabel("Ligne adverse").getByRole("button").first().click();
+  await expect(active.locator(".duel-champions .art")).toHaveCount(2);
+  await expect((active === first ? second : first).locator(".duel-champions .art")).toHaveCount(0);
+  for (const page of [first, second]) {
+    const enemyRail = (await page.getByRole("group", { name: "Cartes adverses engagées" }).boundingBox())!;
+    const ownRail = (await page.getByRole("group", { name: "Vos cartes engagées" }).boundingBox())!;
+    expect(enemyRail.y + enemyRail.height).toBeLessThan(ownRail.y);
+  }
+  await expect.poll(() => active.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
-    const src = await first.locator(`${roster} .art`).first().getAttribute("src");
+    const src = await active.locator(`${roster} .art`).first().getAttribute("src");
     const body = first.locator(`${roster} .card-body`).first();
     await expectVisibleHeroRules(body, "Passif");
     await expectVisibleHeroRules(body, "Ordre");
-    const portrait = first.locator(".duel-champions .art").nth(i);
+    const portrait = active.locator(".duel-champions .art").nth(i);
     await expect(portrait).toHaveAttribute("src", src!.replace(".webp", "-cutout.webp"));
     expect(await portrait.evaluate(async (img: HTMLImageElement) => {
       await img.decode();
@@ -436,9 +474,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       return [[0, 0], [img.naturalWidth - 1, 0]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
     })).toEqual([0, 0]);
   }
-  await expect(first.locator(".duelist-portrait .art").first()).toHaveCSS("transform", "none");
-  await expect(first.locator(".duel-gems")).toHaveCount(2);
-  await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
+  await expect(active.locator(".duelist-portrait .art").first()).toHaveCSS("transform", "none");
+  await expect(active.locator(".duel-gems")).toHaveCount(2);
+  await expect(active.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
   for (const page of [first, second]) {
     expect(await page.locator(".arena-canvas").evaluate(e => getComputedStyle(e).backgroundImage)).toContain("/ui/arena_bg.webp");
     await expect(page.getByLabel("Votre code de récupération")).toHaveCount(0);
@@ -450,7 +488,6 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(await first.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
   }
   await first.setViewportSize(viewport);
-  const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
   await first.setViewportSize({ width: 800, height: 450 });
   const miniHero = first.locator(".own-roster .hero-card").first();
   await expectHeroCorner(miniHero, 64);
@@ -490,8 +527,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.locator(".own-roster .fighter").first().focus();
   await expect(heroPreview).toBeVisible();
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
-  await first.locator(".duelist-portrait").first().focus();
-  await expect(heroPreview.locator(".card-name")).toHaveText(await first.locator(".enemy-roster .fighter .card-name").first().innerText());
+  await active.locator(".duelist-portrait").first().focus();
+  await expect(active.locator(".arena-detail .card-name")).toHaveText(await active.locator(".enemy-roster .fighter .card-name").first().innerText());
   await active.getByRole("button", { name: /^Jarly Kyrk ·/ }).click();
   const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2-cutout.webp"]');
   await expect(jarlyPortrait).toBeVisible();
@@ -636,7 +673,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     const damage = page.locator('.duel-float[data-effect="damage"][data-gem=hp][data-negative]').first();
     await expect(damage).toBeVisible();
     await expect(damage).toContainText(/PV −\d+/);
-    if (page === first && evidence) await page.screenshot({ path: `${evidence}-damage.png` });
+    await expect(page.locator(".duel-impact").first()).toHaveCSS("animation-name", "duel-hit");
+    if (page === first && evidence) {
+      await page.locator(".duel-impact").first().evaluate(el => el.getAnimations().forEach(animation => {
+        animation.pause();
+        animation.currentTime = 90;
+      }));
+      await page.screenshot({ path: `${evidence}-damage.png` });
+    }
     await expect(page.locator(".duel-skip")).toBeHidden();
     return { origin, cards: [firstCard, secondCard] };
   }));
@@ -680,6 +724,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   if (controlsEvidence) await second.screenshot({ path: `${controlsEvidence}-discard.png` });
   await discard.click();
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();
+  await expect(second.locator('.duel-draw[data-camp="own"] > span').first()).toBeAttached();
   await first.reload();
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();
   if (process.env.FACTION_SCREENSHOT) await first.screenshot({ path: process.env.FACTION_SCREENSHOT, fullPage: true });
@@ -1061,7 +1106,9 @@ for (const fixture of [
       await expect(inclined).toHaveCount(1);
       await expect(inclined).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       const heroCard = inclined.locator(".hero-card");
-      expect(await heroCard.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m23)).toBeGreaterThan(0.7);
+      const tilt = await heroCard.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m23);
+      expect(tilt).toBeGreaterThan(.1);
+      expect(tilt).toBeLessThan(.4);
       await expect(lineup.locator(".fighter:not(.tilted) .hero-card").first()).toHaveCSS("transform", "none");
       const rail = page.locator(".rail-surface .card");
       const { width, height } = (await rail.boundingBox())!;

@@ -6,7 +6,7 @@ import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, her
 import type { DuelStats, GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { CardCreator } from "./card-creator";
-import { DuelEffects, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
+import { DuelEffects, DuelImpact, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
 import { GameAudio, soundCue } from "./game-audio";
 import { decodeDeckCode, encodeDeckCode } from "../lib/deck-code";
@@ -313,8 +313,54 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
 type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (replay: boolean) => Promise<void>; onFinish: () => void };
 
 function MatchArena(props: ArenaProps) {
+  const { view } = props;
+  const decks = [view.players[0].deckCount, view.players[1].deckCount] as const;
+  const previous = useRef<{ turn: number; decks: readonly [number, number] }>(undefined);
+  const [refill, setRefill] = useState<readonly [number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { turn: view.turn, decks: [decks[0], decks[1]] };
+    if (view.phase !== "pair" || last?.turn === view.turn) return;
+    setRefill(last ? [Math.max(0, last.decks[0] - decks[0]), Math.max(0, last.decks[1] - decks[1])] :
+      [view.players[0].handCount, view.players[1].handCount]);
+  }, [view.turn, view.phase, decks[0], decks[1], view.players[0].handCount, view.players[1].handCount]);
+  return <TurnArena key={view.turn} {...props} refill={refill} />;
+}
+
+function TurnArena(props: ArenaProps & { refill: readonly [number, number] }) {
   const replay = useDuelReplay(props.view.duel);
   return <Arena key={props.view.phase} {...props} replay={replay} />;
+}
+
+function DuelDraw({ count, own, sound }: { count: number; own: boolean; sound?: boolean }) {
+  const layer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = layer.current;
+    const arena = node?.closest(".arena");
+    if (!node || !arena) return;
+    if (sound) soundCue("draw");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const camp = own ? "own" : "enemy";
+    const source = arena.querySelector(`.duel-plate-${camp} [data-draw-source]`)?.getBoundingClientRect();
+    const target = arena.querySelector(`.duel-plate-${camp} [data-draw-target]`)?.getBoundingClientRect();
+    const slots = own ? [...arena.querySelectorAll(".hand-slot")].slice(-count) : [];
+    const bounds = node.getBoundingClientRect();
+    if (!source || !target) return;
+    const animations = [...node.children].map((card, i) => {
+      const end = slots[i]?.getBoundingClientRect() ?? target;
+      const x = source.x + source.width / 2 - bounds.x, y = source.y + source.height / 2 - bounds.y;
+      const dx = end.x + end.width / 2 - bounds.x, dy = end.y + end.height / 2 - bounds.y;
+      return card.animate([
+        { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.35) rotate(-12deg)`, opacity: 1 },
+        { transform: `translate(${(x + dx) / 2}px,${Math.min(y, dy) - 30}px) translate(-50%,-50%) scale(.83) rotate(8deg)`, opacity: 1, offset: .55 },
+        { transform: `translate(${dx}px,${dy}px) translate(-50%,-50%) scale(${own ? 1 : .27})`, opacity: 0 },
+      ], { duration: 375, delay: i * Math.min(80, 220 / count), easing: "ease-in-out", fill: "forwards" });
+    });
+    return () => animations.forEach(animation => animation.cancel());
+  }, [count, own, sound]);
+  return <div className="duel-draw" ref={layer} data-camp={own ? "own" : "enemy"} aria-hidden="true">
+    {Array.from({ length: count }, (_, i) => <span className="rail-back" key={i}>◇</span>)}
+  </div>;
 }
 
 function Tombstone({ id }: { id: string }) {
@@ -380,7 +426,7 @@ function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boo
   </section>;
 }
 
-function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & { replay: ReturnType<typeof useDuelReplay> }) {
+function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaProps & { replay: ReturnType<typeof useDuelReplay>; refill: readonly [number, number] }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
   const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number; lastingSpirit?: number; stats?: DuelStats }>();
   const [attachmentPanel, setAttachmentPanel] = useState<string>();
@@ -453,7 +499,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       aria-disabled={!canChoose} tabIndex={dead ? -1 : undefined}
       onPointerEnter={() => !dead && !targets.length && setDetail(f)} onPointerLeave={() => setDetail(undefined)}
       onFocus={() => !dead && !targets.length && setDetail(f)} onBlur={() => setDetail(undefined)}
-      onClick={() => { if (canChoose) target ? chooseTarget(target) : s === side ? setOwn(i) : setEnemy(i); }}>
+      onClick={() => {
+        if (!canChoose) return;
+        if (target) { chooseTarget(target); return; }
+        if (i === (s === side ? own : enemy)) return;
+        soundCue("select");
+        if (s === side) setOwn(i); else setEnemy(i);
+      }}>
       {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
@@ -488,7 +540,10 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         </div>}
       </>}
     </div>}
-    {i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={effects} />}</div>;
+    {i !== g.pair?.[s] && <>
+      {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
+      <DuelEffects key={replay.index} effects={effects} />
+    </>}</div>;
   })}</div>;
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
   const preview = hoveredCard ?? focusedCard ?? pickedCard;
@@ -506,7 +561,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
   const duelHero = (s: 0 | 1) => {
     const roster = g.players[s].line;
     const selected = g.pair?.[s] ?? (s === side ? own : enemy);
-    const hero = selected === undefined ? roster.find(f => !f.dead && !f.tilted) ?? roster[0] : roster[selected];
+    if (selected === undefined) return null;
+    const hero = roster[selected];
     const stats = heroes[hero.id];
     const values = replay.values?.[s];
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
@@ -514,13 +570,15 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     const inspect = () => {
       if (!targets.length) setDetail({ id: hero.id, hp: values?.hp ?? hero.hp, lastingSpirit: hero.lastingSpirit, stats: values?.stats });
     };
-    return <div className={`duel-hero f${stats.faction}`} data-duelist={`${s}-${hero.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
+    return <div key={hero.id} className={`duel-hero f${stats.faction}`} data-camp={s === side ? "own" : "enemy"}
+      data-duelist={`${s}-${hero.id}`} data-entering={(g.phase === "pair" || g.phase === "play" && !active) || undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       {dead ? <Tombstone id={hero.id} /> :
         <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
           onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}>
           <img className="art" src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />
         </div>}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
+      {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {g.phase !== "done" && !dead && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
     </div>;
@@ -528,8 +586,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>
     <ProfileAvatar url={g.avatars?.[s]} hero={g.players[s].line[0].id} />
     <div className="plate-info"><strong>{g.names?.[s] ?? (s === side ? "Vous" : "Adversaire")}</strong>
-      <div className="plate-counters"><span title="Cartes en pioche">▥ {g.players[s].deckCount}</span>
-        <span title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Cartes défaussées">▧ {g.players[s].discardCount}</span></div>
+      <div className="plate-counters"><span data-draw-source title="Cartes en pioche">▥ {g.players[s].deckCount}</span>
+        <span data-draw-target title="Cartes en main">▤ {g.players[s].handCount}</span><span title="Cartes défaussées">▧ {g.players[s].discardCount}</span></div>
     </div>
     <span className="initiative-coin" title={s === g.active ? "Joue en premier" : "Joue en second"}>{s === g.active ? "1" : "2"}</span>
   </div>;
@@ -544,10 +602,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       <div className="rail-cards">{[vs, side].map(owner => {
         const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
         const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
-        return <div className="rail-row" key={owner}>{committed.length ? steps.slice(first, first + 2).map(({ step, i }) => i < replay.revealed ?
+        return <div className="rail-row" key={owner} data-camp={owner === side ? "own" : "enemy"} role="group"
+          aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{committed.length ? steps.slice(first, first + 2).map(({ step, i }) => i < replay.revealed ?
           <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager /></span></span> :
           <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
-          owner === vs ? <span className="rail-card" aria-label="Engagement adverse"><span className={g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>◇</span></span> :
+          owner === vs ? [0, 1].map(i => <span key={i} className="rail-card" aria-label={i === 0 ? "Engagement adverse" : undefined} aria-hidden={i === 1 || undefined}>
+            <span className={i === 0 && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>{i + 1}</span>
+          </span>) :
             [0, 1].map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
               {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
             </span>)}</div>;
@@ -597,6 +658,10 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     </>}
     <details className="log"><summary>Journal du combat</summary><ol reversed>{g.log.slice(-20).reverse().map((event,i) => <li key={i}>{event}</li>)}</ol></details>
     <DuelHistory game={g} includeCurrent={!replay.step} />
+    {g.phase === "pair" && ([side, vs] as const).map(s => refill[s] > 0 &&
+      <DuelDraw key={`refill-${g.turn}-${s}`} count={refill[s]} own={s === side} sound={s === side || !refill[side]} />)}
+    {!!replay.step?.draws && replay.step.side !== undefined &&
+      <DuelDraw key={`draw-${replay.index}`} count={replay.step.draws} own={replay.step.side === side} />}
     <DuelReplay replay={replay} side={side} />
   </section>;
 }
@@ -701,7 +766,7 @@ export default function Home() {
     {!view && recoveryCode && session?.user.id === recoveryCode.owner && <RecoveryCode code={recoveryCode.value} dismiss={() => setRecoveryCode(undefined)} />}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} onSignup={account => void generateCode(account)} />
     : !profile ? <p>Chargement du profil…</p> : view ? <>
-      <MatchArena key={`${view.id}-${view.turn}`} view={view} call={call} update={update}
+      <MatchArena key={view.id} view={view} call={call} update={update}
         exit={async rematch => {
           await call({ op: "ack", id: view.id });
           setView(null); setLobby({}); setTab(rematch && view.mode === "private" ? "Partie privée" : "Jouer");

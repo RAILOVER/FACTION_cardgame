@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-type Cue = "play" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "win" | "loss";
+type Cue = "select" | "play" | "land" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "win" | "loss";
 const level = createContext(.4);
 export const useSoundLevel = () => useContext(level);
 let audio: AudioContext | undefined, master: GainNode | undefined;
@@ -20,7 +20,9 @@ function voice(notes: number[], gap: number, length: number, gain: number, type:
 }
 
 const cues: Record<Cue, [number[], number, number, number, OscillatorType]> = {
-  play: [[52, 59], .035, .17, .16, "triangle"],
+  select: [[52, 62], .04, .15, .08, "triangle"],
+  play: [[51, 40], .035, .14, .1, "triangle"],
+  land: [[35], 0, .11, .12, "triangle"],
   boost: [[64, 69, 76], .063, .33, .17, "sine"],
   damage: [[39, 29], .028, .14, .21, "sawtooth"],
   heal: [[60, 67, 72, 76], .053, .48, .13, "sine"],
@@ -31,7 +33,32 @@ const cues: Record<Cue, [number[], number, number, number, OscillatorType]> = {
   loss: [[65, 60, 57, 50], .14, .72, .15, "sine"],
 };
 
-export const soundCue = (cue: Cue) => voice(...cues[cue]);
+const textures = {
+  select: [.19, 420, 1550, .28],
+  play: [.11, 1350, 420, .3],
+  land: [.075, 440, 160, .22],
+  damage: [.17, 2800, 270, .44],
+  draw: [.16, 2500, 720, .31],
+} as const;
+
+export function soundCue(cue: Cue) {
+  voice(...cues[cue]);
+  if (!(cue in textures) || audio?.state !== "running" || !master) return;
+  const [duration, startHz, endHz, gain] = textures[cue as keyof typeof textures];
+  const start = audio.currentTime + .012;
+  const buffer = audio.createBuffer(1, Math.round(audio.sampleRate * duration), audio.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  const noise = audio.createBufferSource(), filter = audio.createBiquadFilter(), envelope = audio.createGain();
+  noise.buffer = buffer; filter.type = "bandpass"; filter.Q.value = .8;
+  filter.frequency.setValueAtTime(startHz, start);
+  filter.frequency.exponentialRampToValueAtTime(endHz, start + duration);
+  envelope.gain.setValueAtTime(.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(gain, start + .014);
+  envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+  noise.connect(filter).connect(envelope).connect(master);
+  noise.start(start);
+}
 
 const tracks = {
   menu: [

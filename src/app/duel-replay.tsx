@@ -48,6 +48,7 @@ export function useDuelReplay(duel: GameView["duel"]) {
   useEffect(() => {
     if (!step) return;
     if (id && phase === "reveal") soundCue("play");
+    if (id && phase === "land") soundCue("land");
     if (!showingEffect) return;
     if (step.draws) soundCue("draw");
     const kinds = new Set(stepEffects(step).map(effect => effect.kind));
@@ -79,6 +80,14 @@ export function DuelEffects({ effects }: { effects: Effect[] }) {
     {effects.map(({ label, negative, gem, kind }, i) =>
       <span key={i} className="duel-float" data-negative={negative || undefined} data-gem={gem} data-effect={kind}>{label}</span>)}
   </div>;
+}
+
+export function DuelImpact() {
+  return <svg className="duel-impact" viewBox="0 0 140 100" aria-hidden="true">
+    <path d="M17 79 115 13 83 45 28 79 9 88Z" />
+    <path d="M37 86 131 35 103 59 52 81 24 94Z" />
+    <path d="M12 55 82 8 67 28 24 53 3 67Z" />
+  </svg>;
 }
 
 function AbsorptionLink({ side, hero }: { side: Side; hero: string }) {
