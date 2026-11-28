@@ -116,6 +116,14 @@ export async function POST(req: Request) {
         const leaders = checked(await db.from("profiles").select("pseudo,wins").order("wins", { ascending: false }).order("pseudo").order("id").limit(100));
         return ok({ leaders });
       }
+      case "recentOpponents": {
+        const matches = checked(await db.from("matches").select("p0,p1").not("ended_at", "is", null)
+          .or(`p0.eq.${id},p1.eq.${id}`).order("ended_at", { ascending: false }).limit(20));
+        const ids = [...new Set((matches ?? []).map(match => match.p0 === id ? match.p1 : match.p0))].slice(0, 4);
+        if (!ids.length) return ok({ opponents: [] });
+        const profiles = checked(await db.from("profiles").select("id,pseudo,avatar_url").in("id", ids));
+        return ok({ opponents: ids.flatMap(opponent => (profiles ?? []).filter(member => member.id === opponent)) });
+      }
       case "history": {
         const rows = checked(await db.from("matches").select("id,p0,mode,state,ended_at").not("ended_at", "is", null)
           .or(`p0.eq.${id},p1.eq.${id}`).order("ended_at", { ascending: false }).limit(20));

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
 async function register(page: Page, name: string) {
@@ -72,6 +73,16 @@ test("les joueurs envoient des propositions privées et seul le mot de passe ouv
     expect((await second.request.patch("/api/admin/proposals", { data: { status: "accepted" } })).status()).toBe(401);
 
     await admin.goto("/admin");
+    const { hostname, origin } = new URL(admin.url());
+    if (["localhost", "127.0.0.1", "[::1]"].includes(hostname)) {
+      const source = `2001:db8:${Array.from({ length: 6 }, () => randomBytes(2).toString("hex")).join(":")}`;
+      await admin.route(`${origin}/api/admin/proposals`, route => {
+        const request = route.request();
+        return request.method() === "POST"
+          ? route.continue({ headers: { ...request.headers(), "x-vercel-forwarded-for": source } })
+          : route.continue();
+      });
+    }
     const login = admin.getByLabel("Mot de passe administrateur");
     await login.fill("incorrect-local-fixture");
     await admin.getByRole("button", { name: "Ouvrir l’administration" }).click();

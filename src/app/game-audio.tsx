@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 type Cue = "select" | "play" | "land" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "win" | "loss";
 const level = createContext(.4);
@@ -71,7 +72,7 @@ const tracks = {
   ],
 };
 
-export function GameAudio({ mode, children }: { mode: keyof typeof tracks | "result"; children: ReactNode }) {
+export function GameAudio({ mode, children, controlsHost }: { mode: keyof typeof tracks | "result"; children: ReactNode; controlsHost?: HTMLElement | null }) {
   const [volume, setVolume] = useState(.4), [muted, setMuted] = useState(false), [ready, setReady] = useState(false);
   useEffect(() => {
     const stored = localStorage.getItem("faction-audio-volume");
@@ -108,11 +109,12 @@ export function GameAudio({ mode, children }: { mode: keyof typeof tracks | "res
     const clock = setInterval(timedBar, mode === "combat" ? 1160 : mode === "menu" ? 2320 : 300);
     return () => clearInterval(clock);
   }, [mode, muted, volume]);
-  return <level.Provider value={muted ? 0 : volume}>
-    {children}
-    <div className="audio-control" data-mode={mode} role="group" aria-label="Son du jeu">
+  const controls = <div className="audio-control" data-mode={mode} role="group" aria-label="Son du jeu">
       <button type="button" aria-pressed={muted} aria-label="Couper le son" title={muted ? "Rétablir le son" : "Couper le son"} onClick={() => setMuted(v => !v)}>{muted ? "♪̸" : "♪"}</button>
       <input type="range" min="0" max="1" step=".05" value={volume} aria-label="Volume du jeu" onChange={e => setVolume(e.target.valueAsNumber)} />
-    </div>
+    </div>;
+  return <level.Provider value={muted ? 0 : volume}>
+    {children}
+    {controlsHost ? createPortal(controls, controlsHost) : controls}
   </level.Provider>;
 }

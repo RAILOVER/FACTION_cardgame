@@ -16,6 +16,7 @@ type View = GameView & { id: string; version: number; mode: string; names?: stri
 type Lobby = { code?: string; queued?: boolean; match?: string };
 type Leader = { pseudo: string; wins: number };
 type History = { id: string; mode: string; result: string; reason: string };
+type RecentOpponent = { id: string; pseudo: string; avatar_url: string | null };
 const config = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY };
 const nameOf = (id: string) => (heroes[id] ?? cards[id])?.name ?? id;
 const tabs = ["Jouer", "Partie privée", "Collection", "Decks", "Boosters", "Classement", "Profil", "Créateur de cartes"] as const;
@@ -63,13 +64,17 @@ function CollectionCards({ ids, owned }: { ids: string[]; owned: Profile["collec
   </div>;
 }
 
-function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; refresh: () => Promise<void> }) {
+function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: Api; refresh: () => Promise<void>; play: (id: string) => void }) {
   const [deck, setDeck] = useState<Deck>({ name: "", heroes: [], cards: [] }), [id, setId] = useState(""), [busy, setBusy] = useState(false);
   const [faction, setFaction] = useState<Faction>();
   const [search, setSearch] = useState(""), [type, setType] = useState(""), [pool, setPool] = useState<Faction | "N" | "heroes">("heroes");
   const [rarity, setRarity] = useState(""), [ownership, setOwnership] = useState("owned"), [spread, setSpread] = useState(0);
   const [preview, setPreview] = useState<string>();
-  const [code, setCode] = useState(""), [codeStatus, setCodeStatus] = useState(""), [libraryOpen, setLibraryOpen] = useState(false);
+  const [code, setCode] = useState(""), [codeStatus, setCodeStatus] = useState("");
+  const [browsing, setBrowsing] = useState(true), [selected, setSelected] = useState("");
+  const [showcasePreview, setShowcasePreview] = useState<string>();
+  const [savedId, saved] = Object.hasOwn(profile.decks, selected) ? [selected, profile.decks[selected]] :
+    Object.entries(profile.decks)[0] ?? ["", undefined];
   const types = ["Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"];
   const identities = { B: "Lire les noms, accumuler l’Esprit, frapper par la magie.", R: "Graver des serments dans l’acier, les payer de son sang.", V: "Rappeler les noms, soigner les alliés, renvoyer les coups." };
   const matches = (name: string) => name.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"));
@@ -93,6 +98,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
   function open(nextId: string, imported?: Deck) {
     const next = imported ?? profile.decks[nextId];
     setId(nextId);
+    setBrowsing(false);
     setDeck(next ? structuredClone(next) : { name: "", heroes: [], cards: [] });
     setFaction(next ? heroes[next.heroes[0]]?.faction : undefined);
     setPool("heroes"); setType(""); setSearch(""); setRarity(""); setOwnership("owned"); setSpread(0); setPreview(undefined);
@@ -131,37 +137,49 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     </CardTile>;
   }
   return <section className="panel collection-panel grimoire-panel">
-    <header className="grimoire-header">
-      <h2>Grimoire</h2>
-      <label>Ouvrir un deck<select value={id} onChange={e => open(e.target.value)}>
-        <option value="">Nouveau</option>{Object.entries(profile.decks).map(([k, d]) => <option key={k} value={k}>{d.name}</option>)}</select></label>
-      {faction && <button onClick={() => open("")}>Nouveau deck</button>}
+    <header className="workspace-title">
+      <h2>{browsing ? "Mes decks" : "Grimoire"}</h2>
+      {!browsing && <button onClick={() => { setSelected(id); setBrowsing(true); }}>Mes decks</button>}
+      <button onClick={() => open("")}>Nouveau deck</button>
     </header>
-    <details className="deck-library" open={libraryOpen}>
-      <summary onClick={e => { e.preventDefault(); setLibraryOpen(!libraryOpen); }}>Bibliothèque de decks et codes</summary>
-      <ul>{Object.entries(profile.decks).map(([k, saved]) => {
-        const group = heroes[saved.heroes[0]]?.faction, ready = validDeck(saved, profile.collection);
+    {browsing && <div className="deck-workspace">
+      <aside className="deck-selector" aria-label="Decks enregistrés">
+      <ul>{Object.entries(profile.decks).map(([k, entry]) => {
+        const group = heroes[entry.heroes[0]]?.faction;
         return <li key={k}>
-          <button onClick={() => open(k)} aria-current={k === id ? "true" : undefined}>
+          <button onClick={() => setSelected(k)} aria-pressed={k === savedId}>
             {group && <img src={`/ui/emblem-${emblems[group]}.webp`} alt={factions[group].name} />}
-            <strong>{saved.name}</strong><span>{saved.heroes.map(nameOf).join(" · ")}</span>
-            <small>{ready ? "Prêt à jouer" : "À compléter"}</small>
+            <strong>{entry.name}</strong><small>{validDeck(entry, profile.collection) ? "Prêt à jouer" : "À compléter"}</small>
           </button>
-          <button disabled={!ready} aria-label={`Partager ${saved.name}`} onClick={() => {
+        </li>;
+      })}</ul></aside>
+      {saved && <section className="deck-showcase" aria-label="Aperçu du deck">
+        <h3>{saved.name}</h3>
+        <div className="deck-showcase-heroes">{saved.heroes.map(k => <CardTile key={k} id={k} onInspect={setShowcasePreview} />)}</div>
+        <div className="deck-showcase-cards">{[...new Set(saved.cards)].map(k => <CardTile key={k} id={k}
+          count={saved.cards.filter(card => card === k).length} onInspect={setShowcasePreview} />)}</div>
+        <div className="toolbar">
+          <button onClick={() => open(savedId)}>Modifier ce deck</button>
+          <button className="primary" disabled={!validDeck(saved, profile.collection)} onClick={() => play(savedId)}>Jouer avec ce deck</button>
+        </div>
+      </section>}
+      <CardBrowserPreview id={showcasePreview} />
+    </div>}
+    <details className="deck-library">
+      <summary>Bibliothèque de decks et codes</summary>
+      <div className="toolbar">
+        {saved && <button disabled={!validDeck(saved, profile.collection)} aria-label={`Partager ${saved.name}`} onClick={() => {
             const value = encodeDeckCode(saved);
             setCode(value);
             void navigator.clipboard?.writeText(value).then(() => setCodeStatus("Code copié."), () => setCodeStatus("Sélectionnez le code pour le copier."));
             if (!navigator.clipboard) setCodeStatus("Sélectionnez le code pour le copier.");
-          }}>Partager</button>
-        </li>;
-      })}</ul>
-      <div className="toolbar">
+          }}>Partager le deck sélectionné</button>}
         <label>Code de deck<input value={code} maxLength={2048} onChange={e => { setCode(e.target.value); setCodeStatus(""); }} /></label>
         <button onClick={importCode} disabled={!code.trim()}>Importer</button>
       </div>
       {codeStatus && <p role="status">{codeStatus}</p>}
     </details>
-    {!faction ? <>
+    {!browsing && (!faction ? <>
       <h3>Choisissez votre faction</h3>
       <div className="grimoire-factions">{(Object.keys(factions) as Faction[]).map(key => <article key={key} className={`f${key}`}>
         <button className="grimoire-faction" aria-label={factions[key].name} onClick={() => choose(key)}>
@@ -221,7 +239,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     </div>
     </aside>
     <CardBrowserPreview id={preview} />
-    </div>}
+    </div>)}
   </section>;
 }
 
@@ -302,6 +320,14 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
         <h3>{outcome === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h3>
         {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
         <p className="match-points"><span>Points totaux</span><strong>{Math.floor(player.score * progress).toLocaleString("fr-FR")}</strong></p>
+        <ul className="match-heroes" aria-label={local ? "Vos héros" : "Héros adverses"}>
+          {player.line.map(hero => <li key={hero.id}>
+            <strong>{nameOf(hero.id)}</strong>
+            <span>{hero.dead ? "Éliminé" : `${hero.hp} PV`}</span>
+            <div className="match-hero-art">{hero.dead ? <Tombstone id={hero.id} /> :
+              <img src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />}</div>
+          </li>)}
+        </ul>
       </article>;
     })}</div>
     <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{displayedSwords} épée{displayedSwords === 1 ? "" : "s"}</p>
@@ -311,6 +337,30 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
 }
 
 type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (replay: boolean) => Promise<void>; onFinish: () => void };
+
+function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: string; audioHost: (host: HTMLDivElement | null) => void }) {
+  const { view } = props;
+  const windowRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => { windowRef.current?.showModal(); }, []);
+  return <dialog ref={windowRef} className="combat-screen" aria-labelledby="combat-title"
+    onCancel={event => event.preventDefault()}>
+    <header className="combat-titlebar">
+      <h2 id="combat-title" tabIndex={-1} autoFocus>Arène · {view.mode === "private" ? "Partie privée" : "Combat"}</h2>
+      <div className="combat-audio-host" ref={audioHost} />
+      <details className="combat-log">
+        <summary>Journal du combat</summary>
+        <section aria-label="Événements du combat" tabIndex={0}>
+          {view.log.length ? <ol reversed>{view.log.slice().reverse().map((event, index) => <li key={view.log.length - index}>{event}</li>)}</ol> :
+            <p>Aucun événement pour le moment.</p>}
+        </section>
+      </details>
+    </header>
+    <div className="combat-board">
+      {error && <p role="alert" className="error">{error}</p>}
+      <MatchArena key={view.id} {...props} />
+    </div>
+  </dialog>;
+}
 
 function MatchArena(props: ArenaProps) {
   const { view } = props;
@@ -482,15 +532,14 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
     }));
     act({ kind: "play", picks });
   }
-  const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) => {
-    const effects = replay.effects.filter(effect => effect.side === s && effect.hero === f.id);
-    const spiritBonus = (f.lastingSpirit ?? 0) - replay.pendingAbsorptions.filter(target => target.side === s && target.hero === f.id).length;
-    const dead = f.dead && !replay.pendingDefeats.some(target => target.side === s && target.hero === f.id);
-    const status = dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
-    const target = targetKind !== "attachment" && s === (targetKind === "enemy" ? vs : side) ? targets.find(p => p.target === i) : undefined;
-    const canChoose = !busy && (target || g.phase === "pair" && active && !f.dead && !f.tilted);
+  const fighting = g.phase === "play" || !!replay.step;
+  const fighterTarget = (s: 0 | 1, index: number) =>
+    targetKind !== "attachment" && s === (targetKind === "enemy" ? vs : side) ? targets.find(p => p.target === index) : undefined;
+  const attachments = (s: 0 | 1, i: number) => {
+    const f = g.players[s].line[i];
+    const attached = Object.values(f.attached);
+    if (!attached.length) return null;
     const fighterKey = `${s}-${f.id}`, panelId = `attachments-${fighterKey}`;
-    const attached = dead ? [] : Object.values(f.attached);
     const attachmentTarget = (serial: number) => targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === serial) : undefined;
     const panelOpen = attached.length > 3 && attachmentPanel === fighterKey;
     const attachmentCards = () => attached.map(a => {
@@ -505,7 +554,34 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
         <span className="attachment-preview"><CardFace id={a.id} eager expanded /></span>
       </div>;
     });
-    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={fighterKey} data-target={targets.length && targetKind !== "attachment" ? target ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
+    return <div className="fighter-attachments" data-open={panelOpen || undefined}
+      aria-label={`Attaches de ${nameOf(f.id)}`} role="group" onKeyDown={e => {
+        if (e.key !== "Escape" || !panelOpen) return;
+        e.currentTarget.querySelector<HTMLButtonElement>(".attachment-stack")?.focus();
+        setAttachmentPanel(undefined);
+      }}>
+      {attached.length <= 3 ? attachmentCards() : <>
+        <button type="button" className="attachment-stack" aria-expanded={panelOpen} aria-controls={panelOpen ? panelId : undefined}
+          aria-label={`Voir les ${attached.length} attaches de ${nameOf(f.id)}`}
+          data-target={targets.length && targetKind === "attachment" ? attached.some(a => attachmentTarget(a.serial)) ? "legal" : "illegal" : undefined}
+          onClick={() => setAttachmentPanel(panelOpen ? undefined : fighterKey)}>
+          <CardArt id={attached[0].id} eager /><b aria-hidden="true">+</b>
+        </button>
+        {panelOpen && <div className="attachment-panel" id={panelId} role="group" aria-label={`Liste des attaches de ${nameOf(f.id)}`}>
+          <strong>{nameOf(f.id)}</strong><div className="attachment-panel-cards">{attachmentCards()}</div>
+        </div>}
+      </>}
+    </div>;
+  };
+  const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) => {
+    if (fighting && g.pair?.[s] === i) return null;
+    const effects = replay.effects.filter(effect => effect.side === s && effect.hero === f.id);
+    const spiritBonus = (f.lastingSpirit ?? 0) - replay.pendingAbsorptions.filter(target => target.side === s && target.hero === f.id).length;
+    const dead = f.dead && !replay.pendingDefeats.some(target => target.side === s && target.hero === f.id);
+    const status = dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
+    const target = fighterTarget(s, i);
+    const canChoose = !busy && (target || g.phase === "pair" && active && !f.dead && !f.tilted);
+    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={`${s}-${f.id}`} data-target={targets.length && targetKind !== "attachment" ? target ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       <button type="button" className={`fighter f${heroes[f.id].faction} ${dead ? "dead" : f.tilted ? "tilted" : ""}`}
       aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
@@ -535,28 +611,10 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
         ["◇", f.chudusDrawSpirit, "Il prend tout : Esprit réservé pour le prochain duel de Chadus"],
       ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
     </div>
-    {!!attached.length && <div className="fighter-attachments" data-open={panelOpen || undefined}
-      aria-label={`Attaches de ${nameOf(f.id)}`} role="group" onKeyDown={e => {
-        if (e.key !== "Escape" || !panelOpen) return;
-        e.currentTarget.querySelector<HTMLButtonElement>(".attachment-stack")?.focus();
-        setAttachmentPanel(undefined);
-      }}>
-      {attached.length <= 3 ? attachmentCards() : <>
-        <button type="button" className="attachment-stack" aria-expanded={panelOpen} aria-controls={panelOpen ? panelId : undefined}
-          aria-label={`Voir les ${attached.length} attaches de ${nameOf(f.id)}`}
-          data-target={targets.length && targetKind === "attachment" ? attached.some(a => attachmentTarget(a.serial)) ? "legal" : "illegal" : undefined}
-          onClick={() => setAttachmentPanel(panelOpen ? undefined : fighterKey)}>
-          <CardArt id={attached[0].id} eager /><b aria-hidden="true">+</b>
-        </button>
-        {panelOpen && <div className="attachment-panel" id={panelId} role="group" aria-label={`Liste des attaches de ${nameOf(f.id)}`}>
-          <strong>{nameOf(f.id)}</strong><div className="attachment-panel-cards">{attachmentCards()}</div>
-        </div>}
-      </>}
-    </div>}
-    {i !== g.pair?.[s] && <>
-      {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
-      <DuelEffects key={replay.index} effects={effects} />
-    </>}</div>;
+    {!dead && attachments(s, i)}
+    {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
+    <DuelEffects key={replay.index} effects={effects} />
+    </div>;
   })}</div>;
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
   const preview = hoveredCard ?? focusedCard ?? pickedCard;
@@ -573,27 +631,35 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
   };
   const duelHero = (s: 0 | 1) => {
     const roster = g.players[s].line;
-    const selected = g.pair?.[s] ?? (s === side ? own : enemy);
+    const selected = fighting ? g.pair?.[s] : g.phase === "pair" ? (s === side ? own : enemy) : undefined;
     if (selected === undefined) return null;
     const hero = roster[selected];
     const stats = heroes[hero.id];
     const values = replay.values?.[s];
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
     const dead = hero.dead && !replay.pendingDefeats.some(target => target.side === s && target.hero === hero.id);
+    const target = fighterTarget(s, selected);
     const inspect = () => {
       if (!targets.length) setDetail({ id: hero.id, hp: values?.hp ?? hero.hp, lastingSpirit: hero.lastingSpirit, stats: values?.stats });
     };
-    return <div key={hero.id} className={`duel-hero f${stats.faction}`} data-camp={s === side ? "own" : "enemy"}
+    return <div key={`${s}-${hero.id}`} className={`duel-hero f${stats.faction}`} data-camp={s === side ? "own" : "enemy"}
       data-duelist={`${s}-${hero.id}`} data-entering={(g.phase === "pair" || g.phase === "play" && !active) || undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       {dead ? <Tombstone id={hero.id} /> :
         <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
           onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}>
           <img className="art" src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />
         </div>}
+      {!dead && target && <button type="button" className="duelist-target" data-target="legal" disabled={busy}
+        onClick={() => chooseTarget(target)}>Cibler {stats.name}</button>}
+      {!dead && fighting && attachments(s, selected)}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
       {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
-      {g.phase !== "done" && !dead && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
+      {g.phase !== "done" && !dead && !replay.step?.card && <div className="duelist-order">
+        <strong>{stats.name}</strong>
+        {stats.ability && <span><b>Passif · </b>{stats.ability}</span>}
+        <span><b>Ordre · </b>{stats.order}</span>
+      </div>}
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>
@@ -672,7 +738,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
       <div className="toolbar arena-resign">{confirm ? <><button disabled={busy} onClick={() => act({ kind: "resign" })}>Confirmer l’abandon</button><button onClick={() => setConfirm(false)}>Continuer</button></> :
         <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>
     </>}
-    <details className="log"><summary>Journal du combat</summary><ol reversed>{g.log.slice(-20).reverse().map((event,i) => <li key={i}>{event}</li>)}</ol></details>
     <DuelHistory game={g} includeCurrent={!replay.step} />
     {g.phase === "pair" && ([side, vs] as const).map(s => refill[s] > 0 &&
       <DuelDraw key={`refill-${g.turn}-${s}`} count={refill[s]} own={s === side} sound={s === side || !refill[side]} />)}
@@ -690,9 +755,13 @@ export default function Home() {
   const [ownership, setOwnership] = useState<"all" | "owned" | "unowned" | "archive">("all");
   const [draw, setDraw] = useState<{ id: string; opening: string }>(), [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false), [ready, setReady] = useState(false);
+  const [combatAudioHost, setCombatAudioHost] = useState<HTMLDivElement | null>(null);
+  const [recent, setRecent] = useState<{ owner: string; opponents: RecentOpponent[] }>();
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState<{ owner: string; value: string }>(), [issuingCode, setIssuingCode] = useState(false);
   const token = session?.access_token;
+  const accountId = profile?.id;
+  const showSocial = tab === "Jouer" && !view;
   async function generateCode(account: Session) {
     setIssuingCode(true); report("");
     try { setRecoveryCode({ owner: account.user.id, value: await issueRecoveryCode(account.access_token) }); }
@@ -738,6 +807,14 @@ export default function Home() {
     if (token && tab === "Classement") void call<{ leaders: Leader[] }>({ op: "leaderboard" }).then(r => setLeaders(r.leaders)).catch(() => {});
     if (token && tab === "Profil") void call<{ history: History[] }>({ op: "history" }).then(r => setHistory(r.history)).catch(() => {});
   }, [tab, call, token]);
+  useEffect(() => {
+    if (!token || !accountId || !showSocial) return;
+    let cancelled = false;
+    void call<{ opponents: RecentOpponent[] }>({ op: "recentOpponents" }, true).then(({ opponents }) => {
+      if (!cancelled) setRecent({ owner: accountId, opponents });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [token, accountId, showSocial, call]);
   const onFinish = useCallback(() => { void refresh().catch(() => {}); }, [refresh]);
   function enter(op: string) {
     setBusy(true); void call<Lobby>({ op, deckId, code }).then(setLobby).catch(() => {}).finally(() => setBusy(false));
@@ -764,8 +841,10 @@ export default function Home() {
     finally { setUploadingAvatar(false); }
   }
   const avatar = profile?.decks[deckId]?.heroes[0] ?? starterDecks[0].heroes[0];
-  const shop = !!profile && tab === "Boosters" && !view;
+  const shop = !!profile && tab === "Boosters";
   const landing = !!profile && tab === "Jouer";
+  const opponents = recent?.owner === accountId ? recent?.opponents : undefined;
+  const featured = starterDecks.map(deck => deck.heroes[0]);
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
   const collection = profile && tab === "Collection" ? Object.entries({ ...heroes, ...cards }).filter(([id, entry]) => {
@@ -773,29 +852,31 @@ export default function Home() {
     const active = isActiveHero(id) || isActiveCard(id), owned = (profile.collection[id] ?? 0) > 0;
     return ownership === "archive" ? !active && owned : active && (ownership === "all" || owned === (ownership === "owned"));
   }) : [];
-  return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"}><main className={view ? "combat-screen" : shop ? "booster-screen" : `hub-screen${landing || !session ? " entry-screen" : ""}${landing ? " landing-screen" : ""}${session && tab === "Decks" ? " grimoire-screen" : ""}`}>
-    {!view && !shop && <div className="hub-clouds" aria-hidden="true"><span /><span /></div>}
-    {!view && !shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
+  return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"} controlsHost={combatAudioHost}><main inert={!!view} aria-hidden={view ? true : undefined}
+    className={shop ? "booster-screen" : `hub-screen${session && profile ? " account-screen" : " entry-screen"}${session && tab === "Decks" ? " grimoire-screen" : ""}`}>
+    {!shop && <div className="hub-clouds" aria-hidden="true"><span /><span /></div>}
+    {!shop && <header className="masthead"><h1><img className="faction-logo" src="/faction-logo.webp" width="980" height="358" alt="FACTION" /></h1>
       {profile && <><div className="identity"><ProfileAvatar url={profile.avatar_url} hero={avatar} /><b>{profile.pseudo}</b></div>
-      <span className="currency" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span></>}</header>}
-    {error && <p role="alert" className="error">{error}</p>}
+      <div className="account-balances" role="group" aria-label="Vos réserves">
+        <span className="currency" role="img" aria-label={`${profile.coins} épées`}><img src="/ui/sword.webp" alt="" /><span>{profile.coins}</span></span>
+        <span className="currency" role="img" aria-label={`${profile.boosters} ${profile.boosters === 1 ? "booster gratuit" : "boosters gratuits"}`}><img src="/ui/boosters.webp" alt="" /><span>{profile.boosters}</span></span>
+      </div></>}</header>}
+    {!view && error && <p role="alert" className="error">{error}</p>}
     {!view && recoveryCode && session?.user.id === recoveryCode.owner && <RecoveryCode code={recoveryCode.value} dismiss={() => setRecoveryCode(undefined)} />}
     {!ready ? <p>Chargement…</p> : !db ? <p className="panel">Supabase n’est pas configuré.</p> : !session ? <Auth db={db} report={report} onSignup={account => void generateCode(account)} />
-    : !profile ? <p>Chargement du profil…</p> : view ? <>
-      <MatchArena key={view.id} view={view} call={call} update={update}
-        exit={async rematch => {
-          await call({ op: "ack", id: view.id });
-          setView(null); setLobby({}); setTab(rematch && view.mode === "private" ? "Partie privée" : "Jouer");
-          if (rematch) enter(view.mode === "private" ? "create" : "queue");
-        }} onFinish={onFinish} />
-    </> : <>
+    : !profile ? <p>Chargement du profil…</p> : <>
       {!shop && <nav className="main-menu" aria-label="Menu principal">
-        {tab !== "Jouer" && <button onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" />Jouer</button>}
+        <button aria-pressed={tab === "Jouer" || tab === "Partie privée"} onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" /><span>Jouer</span></button>
         {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t}</span></button>)}
       </nav>}
-      {lobby.match ? <p>Préparation de la partie…</p> : (tab === "Jouer" || tab === "Partie privée") && <section className={`panel lobby-panel${tab === "Partie privée" ? " private-lobby-panel" : ""}`}>
+      {landing && <aside className="account-rail account-progress" aria-label="Progression">
+        <h2>Progression</h2><div><strong>{profile.wins}</strong> {profile.wins === 1 ? "victoire" : "victoires"}</div>
+        <div><strong>{Object.values(profile.collection).filter(Boolean).length}</strong> cartes différentes</div>
+      </aside>}
+      {(tab === "Jouer" || tab === "Partie privée") && <section className={`panel lobby-panel${tab === "Partie privée" ? " private-lobby-panel" : ""}`}>
+        {landing && <div className="account-banner" aria-hidden="true" />}
         <h2>Arène</h2>
-        {tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
+        {lobby.match && !view ? <p>Préparation de la partie…</p> : tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
           <button className="primary combat-launch" disabled={busy || !!lobby.code} onClick={() => enter("queue")}><img src="/ui/combat.webp" alt="" /> Combat</button>
           <button className="private-launch" onClick={() => setTab("Partie privée")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9m1.5-1.5 2 2m0-4 2 2"/></svg>
@@ -813,15 +894,27 @@ export default function Home() {
         </>}
         {(lobby.queued || lobby.code) && <button disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
       </section>}
-      {tab === "Collection" && <section className="panel collection-panel"><div className="toolbar"><h2>Collection</h2><label>Faction<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+      {landing && <section className="panel account-featured" aria-label="Les factions">
+        <h2>Les factions</h2><div>{featured.map(id => <figure key={id}><CardArt id={id} eager /><figcaption>{nameOf(id)}</figcaption></figure>)}</div>
+      </section>}
+      {landing && <aside className="account-rail account-social" aria-label="Social">
+        <h2>Social</h2><h3>Adversaires récents</h3>
+        {opponents?.length ? <ul>{opponents.map(opponent => <li key={opponent.id}>
+          <ProfileAvatar url={opponent.avatar_url} hero={starterDecks[0].heroes[0]} /><span>{opponent.pseudo}</span>
+        </li>)}</ul> : <p>Aucun adversaire récent.</p>}
+        <button type="button" onClick={() => setTab("Partie privée")}>Inviter un ami</button>
+      </aside>}
+      {tab === "Collection" && <section className="panel collection-panel"><header className="workspace-title"><h2>Collection</h2><span>{collection.length} cartes</span></header>
+        <div className="collection-layout">
+        <aside className="collection-filters" aria-label="Filtres de collection"><h3>Filtres</h3><label>Faction<select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
         <option value="all">Toutes</option><option value="B">Ophir</option><option value="R">Skald</option>
         <option value="V">Xibalba</option><option value="N">Neutre</option></select></label>
         <label>Possession<select value={ownership} onChange={e => setOwnership(e.target.value as typeof ownership)}>
           <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option><option value="archive">Archives possédées</option>
-        </select></label></div>
-        {collection.length ? <CollectionCards ids={collection.map(([id]) => id)} owned={profile.collection} /> : <p>Aucune carte pour ces filtres.</p>}
+        </select></label></aside>
+        {collection.length ? <CollectionCards ids={collection.map(([id]) => id)} owned={profile.collection} /> : <p>Aucune carte pour ces filtres.</p>}</div>
       </section>}
-      {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
+      {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} play={id => { setDeckId(id); setTab("Jouer"); }} />}
       {tab === "Créateur de cartes" && <CardCreator db={db} author={profile.id} />}
       {shop && <section className="booster-stage" aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
         {!draw && <button className="booster-exit" aria-label="Jouer" title="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
@@ -862,5 +955,12 @@ export default function Home() {
           <button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button>
         </div></section>}
     </>}
-  </main></GameAudio>;
+  </main>
+    {view && <CombatWindow key={view.id} view={view} error={error} audioHost={setCombatAudioHost} call={call} update={update}
+      exit={async rematch => {
+        await call({ op: "ack", id: view.id });
+        setView(null); setLobby({}); setTab(rematch && view.mode === "private" ? "Partie privée" : "Jouer");
+        if (rematch) enter(view.mode === "private" ? "create" : "queue");
+      }} onFinish={onFinish} />}
+  </GameAudio>;
 }
