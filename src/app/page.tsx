@@ -51,6 +51,18 @@ function Auth({ db, report, onSignup }: { db: SupabaseClient; report: (s: string
   </section>;
 }
 
+function CardBrowserPreview({ id }: { id?: string }) {
+  return id && <aside className="card-browser-preview" aria-label="Aperçu de la carte"><CardFace id={id} eager expanded /></aside>;
+}
+
+function CollectionCards({ ids, owned }: { ids: string[]; owned: Profile["collection"] }) {
+  const [preview, setPreview] = useState<string>();
+  return <div className="collection-browser">
+    <div className="catalog">{ids.map(id => <CardTile key={id} id={id} count={owned[id] ?? 0} onInspect={setPreview} />)}</div>
+    <CardBrowserPreview id={preview} />
+  </div>;
+}
+
 function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; refresh: () => Promise<void> }) {
   const [deck, setDeck] = useState<Deck>({ name: "", heroes: [], cards: [] }), [id, setId] = useState(""), [busy, setBusy] = useState(false);
   const [faction, setFaction] = useState<Faction>();
@@ -108,12 +120,12 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
   }
   function slot(k: string) {
     const count = deck.cards.filter(c => c === k).length, available = profile.collection[k] ?? 0;
-    if (pool === "heroes") return <CardTile key={k} id={k}><button aria-pressed={deck.heroes.includes(k)}
+    if (pool === "heroes") return <CardTile key={k} id={k} onInspect={setPreview}><button aria-pressed={deck.heroes.includes(k)}
       disabled={!available || (deck.heroes.length === 3 && !deck.heroes.includes(k))}
       onClick={() => pickHero(k)}>{deck.heroes.includes(k) ? "Retirer" : "Choisir"} {nameOf(k)}</button></CardTile>;
     const usable = !!available && (cards[k].faction === faction || cards[k].faction === "N") && deck.heroes.some(h => canUse(heroes[h], cards[k]));
     const disabled = !usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), available));
-    return <CardTile id={k} key={k} count={available} deckCount={count} deckMax={Math.min(deckLimit(k), available)}>
+    return <CardTile id={k} key={k} count={available} deckCount={count} deckMax={Math.min(deckLimit(k), available)} onInspect={setPreview}>
       <button className="grimoire-add" aria-label={`Ajouter ${nameOf(k)}`} disabled={disabled} title={!usable ? "Carte indisponible pour ce deck" : undefined}
         onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
     </CardTile>;
@@ -160,6 +172,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
       </article>)}</div>
     </> : <div className="grimoire">
     <div className="grimoire-book">
+      <p className="grimoire-hint">Survolez une carte pour l’agrandir.</p>
       <nav className="grimoire-bookmarks" aria-label="Signets">{(["B", "R", "V", "N", "heroes"] as const).map(key =>
         <button key={key} aria-pressed={pool === key} onClick={() => { setPool(key); setSpread(0); }}>
           {key === "heroes" ? <span aria-hidden="true">♜</span> : <img src={`/ui/emblem-${emblems[key]}.webp`} alt="" />}
@@ -188,7 +201,11 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
     <aside className="grimoire-list" aria-label="Contenu du deck">
       <label>Nom du deck<input value={deck.name} maxLength={40} onChange={e => setDeck({ ...deck, name: e.target.value })} /></label>
       {!id && !deck.heroes.length && <button onClick={() => choose(faction, true)}>Utiliser le deck de départ</button>}
-      <ol className="grimoire-heroes">{[0, 1, 2].map(i => <li key={i}>{deck.heroes[i] ? <button onClick={() => pickHero(deck.heroes[i])} aria-label={`Retirer ${nameOf(deck.heroes[i])}`}><CardArt id={deck.heroes[i]} />{nameOf(deck.heroes[i])}</button> : "Emplacement libre"}</li>)}</ol>
+      <ol className="grimoire-heroes">{[0, 1, 2].map(i => {
+        const k = deck.heroes[i];
+        return <li key={i}>{k ? <button onClick={() => { pickHero(k); setPreview(undefined); }} aria-label={`Retirer ${nameOf(k)}`}
+          onMouseEnter={() => setPreview(k)} onMouseLeave={() => setPreview(undefined)} onFocus={() => setPreview(k)} onBlur={() => setPreview(undefined)}><CardArt id={k} />{nameOf(k)}</button> : "Emplacement libre"}</li>;
+      })}</ol>
       <h3>{deck.cards.length}/20 cartes</h3>
       <p className="signature-label">{signature ? `Signature : ${nameOf(signature)}` : "Ajoutez une signature liée à un héros du deck."}</p>
       {needed.length > 0 && <p className="grimoire-missing">Manque : {needed.join(", ")}</p>}
@@ -203,7 +220,7 @@ function DeckEditor({ profile, call, refresh }: { profile: Profile; call: Api; r
       {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { open(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
     </div>
     </aside>
-    {preview && <div className="grimoire-preview"><CardFace id={preview} eager expanded /></div>}
+    <CardBrowserPreview id={preview} />
     </div>}
   </section>;
 }
@@ -692,8 +709,7 @@ export default function Home() {
         <label>Possession<select value={ownership} onChange={e => setOwnership(e.target.value as typeof ownership)}>
           <option value="all">Toutes</option><option value="owned">Possédées</option><option value="unowned">Non possédées</option><option value="archive">Archives possédées</option>
         </select></label></div>
-        {collection.length ? <div className="catalog">{collection.map(([id]) =>
-          <CardTile key={id} id={id} count={profile.collection[id] ?? 0} />)}</div> : <p>Aucune carte pour ces filtres.</p>}
+        {collection.length ? <CollectionCards ids={collection.map(([id]) => id)} owned={profile.collection} /> : <p>Aucune carte pour ces filtres.</p>}
       </section>}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} />}
       {tab === "Créateur de cartes" && <CardCreator db={db} author={profile.id} />}

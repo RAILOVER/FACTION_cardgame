@@ -98,6 +98,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const first = await a.newPage(), second = await b.newPage();
   const tag = Date.now().toString(36);
   const evidence = process.env.FACTION_EVIDENCE;
+  const jarlyEvidence = process.env.FACTION_JARLY_EVIDENCE;
   async function register(page: Page, label: string) {
     await page.goto("/");
     await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
@@ -208,6 +209,31 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark img")).toHaveAttribute("src", "/ui/hero-medallions/ophir-192.webp");
   const heroCard = first.locator(".catalog .hero-card").first();
   await expectHeroCorner(heroCard);
+  const jarlyCard = first.locator('.catalog .hero-card:has(.art[src="/cards/RP2.webp"])');
+  await jarlyCard.scrollIntoViewIfNeeded();
+  expect(await jarlyCard.locator(".art").evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+    return Math.min(...context.getImageData(0, 0, 1, 1).data);
+  })).toBeGreaterThan(175);
+  if (jarlyEvidence) {
+    await jarlyCard.evaluate(card => card.scrollIntoView({ block: "center" }));
+    const { x, y, width, height } = (await jarlyCard.boundingBox())!;
+    await first.screenshot({ path: `${jarlyEvidence}-collection.png`, clip: { x: x - 12, y: y - 12, width: width + 18, height: height + 18 } });
+  }
+  await jarlyCard.hover();
+  const collectionPreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
+  await expect(collectionPreview.locator(".card-name")).toHaveText("Jarly Kyrk");
+  const collectionPreviewBox = (await collectionPreview.boundingBox())!;
+  const catalogBox = (await first.locator(".catalog").boundingBox())!;
+  expect(collectionPreviewBox.x).toBeGreaterThanOrEqual(catalogBox.x + catalogBox.width);
+  expect(collectionPreviewBox.width).toBeGreaterThan((await jarlyCard.boundingBox())!.width);
+  if (jarlyEvidence) await first.screenshot({ path: `${jarlyEvidence}-collection-preview.png` });
+  await first.mouse.move(0, 0);
+  await expect(collectionPreview).toBeHidden();
   if (evidence) {
     await heroCard.evaluate(card => card.scrollIntoView({ block: "center" }));
     const { x, y, width, height } = (await heroCard.boundingBox())!;
@@ -283,6 +309,26 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(parade).not.toHaveAttribute("data-unowned");
   await expect(parade.locator(".deck-card-count")).toHaveText(/^0\/\d$/);
   await expect(first.getByRole("button", { name: "Ajouter Sceau vif" })).toHaveCount(0);
+  const grimoirePreview = first.getByRole("complementary", { name: "Aperçu de la carte" });
+  await parade.hover();
+  await expect(grimoirePreview.locator(".card-name")).toHaveText("Parade");
+  const previewBounds = (await grimoirePreview.boundingBox())!;
+  const deckBounds = (await contents.boundingBox())!;
+  expect(previewBounds.x).toBeGreaterThanOrEqual(deckBounds.x + deckBounds.width);
+  expect(previewBounds.width).toBeGreaterThan(200);
+  if (jarlyEvidence) await first.screenshot({ path: `${jarlyEvidence}-grimoire.png` });
+  await contents.getByRole("button", { name: "Retirer Baume gris" }).hover();
+  await expect(grimoirePreview.locator(".card-name")).toHaveText("Baume gris");
+  await expect(contents.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+  await first.getByLabel("Nom du deck").hover();
+  await expect(grimoirePreview).toBeHidden();
+  await first.setViewportSize({ width: 800, height: 520 });
+  await parade.hover();
+  await expect(grimoirePreview.locator(".card-name")).toHaveText("Parade");
+  const compactPreview = (await grimoirePreview.boundingBox())!;
+  expect(compactPreview.x + compactPreview.width).toBeLessThanOrEqual(800);
+  expect(compactPreview.y + compactPreview.height).toBeLessThanOrEqual(520);
+  await first.setViewportSize(viewport);
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-deck.png` });
   await first.getByLabel("Nom du deck").fill("Mon équipe");
   await first.getByRole("button", { name: "Enregistrer" }).click();
@@ -366,6 +412,24 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
   await first.locator(".duelist-portrait.opposing").focus();
   await expect(heroPreview.locator(".card-name")).toHaveText(await first.locator(".enemy-roster .fighter .card-name").first().innerText());
+  await active.getByRole("button", { name: /^Jarly Kyrk ·/ }).click();
+  const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2-arena.webp"]');
+  await expect(jarlyPortrait).toBeVisible();
+  expect(await jarlyPortrait.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+    return context.getImageData(0, 0, 1, 1).data[3];
+  })).toBe(0);
+  if (jarlyEvidence) {
+    await active.mouse.move(0, 0);
+    await active.screenshot({ path: `${jarlyEvidence}-arena.png` });
+  }
+  await jarlyPortrait.hover();
+  await expect(active.locator(".arena-detail .card-name")).toHaveText("Jarly Kyrk");
+  if (jarlyEvidence) await active.screenshot({ path: `${jarlyEvidence}-preview.png` });
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
   await active.getByRole("button", { name: "Confirmer le duel" }).click();

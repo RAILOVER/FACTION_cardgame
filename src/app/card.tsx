@@ -153,8 +153,10 @@ export function CardFace(props: CardProps | ProposalFace) {
   </span>;
 }
 
-export function CardTile({ id, count, deckCount, deckMax, children }: CardProps & { deckCount?: number; deckMax?: number }) {
-  return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}>
+export function CardTile({ id, count, deckCount, deckMax, onInspect, children }: CardProps & { deckCount?: number; deckMax?: number; onInspect?: (id?: string) => void }) {
+  return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}
+    onMouseEnter={onInspect && (() => onInspect(id))} onMouseLeave={onInspect && (() => onInspect())}
+    onFocus={onInspect && (() => onInspect(id))} onBlur={onInspect && (() => onInspect())}>
     <CardFace id={id} count={deckCount === undefined ? count : undefined} />
     {deckCount !== undefined && deckMax !== undefined && <span className="deck-card-count" title={`${count} exemplaire(s) possédé(s)`}>
       {deckCount >= deckMax ? "MAX" : `${deckCount}/${deckMax}`}
