@@ -214,6 +214,56 @@ test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic e
   await expect(deck.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
 });
 
+test("Mes decks réserve le zoom et garde les actions du deck ouvert visibles", async ({ page, browserName }) => {
+  await page.route("**/api/game", async route => {
+    if (route.request().postDataJSON().op !== "profile") return route.continue();
+    const response = await route.fetch();
+    const data = await response.json();
+    data.profile.decks.incomplete = { ...starterDecks[0], name: "Brouillon", cards: starterDecks[0].cards.slice(1) };
+    return route.fulfill({ response, json: data });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Deck${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
+  await page.getByRole("button", { name: "Decks", exact: true }).click();
+  const queue = page.getByRole("complementary", { name: "Decks enregistrés" });
+  const deck = page.getByRole("region", { name: "Aperçu du deck" });
+  const play = deck.getByRole("button", { name: "Jouer avec ce deck" });
+  const edit = deck.getByRole("button", { name: "Modifier ce deck" });
+  await queue.getByRole("button", { name: /Brouillon/ }).click();
+  await expect(deck.getByText("3/3 héros · 19/20 cartes")).toBeVisible();
+  await expect(deck.getByText("Le deck doit contenir 20 cartes.")).toBeVisible();
+  await expect(play).toBeDisabled();
+  await queue.getByRole("button", { name: new RegExp(starterDecks[1].name) }).click();
+  await expect(deck.getByText("3/3 héros · 20/20 cartes")).toBeVisible();
+  await expect(deck.locator(".deck-showcase-heroes .card-flat")).toHaveCount(3);
+  const grid = deck.locator(".deck-showcase-cards");
+  await expect(grid.locator(".flat-count").first()).toHaveCSS("font-size", "13px");
+  const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
+  for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080], [853, 480], [911, 512]]) {
+    await page.setViewportSize({ width, height });
+    await deck.locator(".deck-showcase-heroes .card-tile").first().hover();
+    await expect(preview.locator(".card-name")).toHaveText("Hald");
+    await expect(grid).toHaveCSS("grid-template-columns", "62px 62px 62px 62px");
+    const zoom = (await preview.boundingBox())!;
+    const opened = (await deck.boundingBox())!;
+    expect(zoom.x).toBeGreaterThanOrEqual(opened.x + opened.width);
+    expect(zoom.y + zoom.height).toBeLessThanOrEqual(height);
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect(play).toBeInViewport({ ratio: 1 });
+    if (process.env.FACTION_EVIDENCE && [853, 1280].includes(width)) {
+      await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-decks-${browserName}-${width}.png` });
+    }
+  }
+  await play.click();
+  await expect(page.getByText(`Deck : ${starterDecks[1].name}`, { exact: true })).toBeVisible();
+  await page.getByText("Deck actif", { exact: true }).click();
+  await expect(page.getByLabel("Votre deck")).toHaveValue("R");
+});
+
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
   const identifier = `Recup${Date.now().toString(36)}`;
   await page.goto("/");

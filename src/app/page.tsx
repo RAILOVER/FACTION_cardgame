@@ -136,6 +136,22 @@ function CollectionCards({ owned, openShop, close }: { owned: Profile["collectio
   </section>;
 }
 
+function deckBlocker(deck: Deck, owned: Profile["collection"]) {
+  if (!deck.name.trim() || deck.name.length > 40) return "Le nom doit contenir 1 à 40 caractères.";
+  if (deck.heroes.length !== 3 || new Set(deck.heroes).size !== 3) return "Sélectionnez trois héros différents.";
+  if (deck.heroes.some(id => !isActiveHero(id) || !(owned[id] >= 1))) return "Un héros est indisponible ou non possédé.";
+  if (deck.heroes.some(id => heroes[id].faction !== heroes[deck.heroes[0]].faction)) return "Les trois héros doivent appartenir à la même faction.";
+  if (deck.cards.length !== 20) return "Le deck doit contenir 20 cartes.";
+  for (const id of new Set(deck.cards)) {
+    if (!isActiveCard(id)) return `Carte indisponible : ${nameOf(id)}.`;
+    const count = deck.cards.filter(card => card === id).length;
+    if (!(owned[id] >= count)) return `Exemplaires manquants : ${nameOf(id)}.`;
+    if (count > deckLimit(id)) return `Limite d’exemplaires dépassée : ${nameOf(id)}.`;
+    if (!deck.heroes.some(hero => canUse(heroes[hero], cards[id]))) return `Aucun héros ne peut jouer ${nameOf(id)}.`;
+  }
+  return "Le deck doit contenir exactement une signature.";
+}
+
 function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: Api; refresh: () => Promise<void>; play: (id: string) => void }) {
   const [deck, setDeck] = useState<Deck>({ name: "", heroes: [], cards: [] }), [id, setId] = useState(""), [busy, setBusy] = useState(false);
   const [faction, setFaction] = useState<Faction>();
@@ -147,6 +163,7 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
   const [showcasePreview, setShowcasePreview] = useState<string>();
   const [savedId, saved] = Object.hasOwn(profile.decks, selected) ? [selected, profile.decks[selected]] :
     Object.entries(profile.decks)[0] ?? ["", undefined];
+  const savedReady = validDeck(saved, profile.collection);
   const types = ["Action", "Objet", "Arme", "Armure", "Bijou", "Familier", "Sortilège", "Théurgie"];
   const identities = { B: "Lire les noms, accumuler l’Esprit, frapper par la magie.", R: "Graver des serments dans l’acier, les payer de son sang.", V: "Rappeler les noms, soigner les alliés, renvoyer les coups." };
   const matches = (name: string) => name.toLocaleLowerCase("fr").includes(search.trim().toLocaleLowerCase("fr"));
@@ -213,9 +230,9 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
         onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}><span aria-hidden="true">+</span></button>
     </CardTile>;
   }
-  return <section className={`panel collection-panel grimoire-panel${!browsing ? " e-window grimoire-editing" : ""}`}>
-    <header className={browsing ? "workspace-title" : "e-window-title"}>
-      {!browsing && <img src="/ui/decks.webp" alt="" />}
+  return <section className={`panel collection-panel e-window grimoire-panel ${browsing ? "decks-window" : "grimoire-editing"}`}>
+    <header className="e-window-title deck-window-title">
+      <img src="/ui/decks.webp" alt="" />
       <h2>{browsing ? "Mes decks" : "Grimoire"}</h2>
       {!browsing && <button onClick={() => { setSelected(id); setBrowsing(true); }}>Mes decks</button>}
       <button onClick={() => open("")}>Nouveau deck</button>
@@ -225,28 +242,32 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
       <ul>{Object.entries(profile.decks).map(([k, entry]) => {
         const group = heroes[entry.heroes[0]]?.faction;
         return <li key={k}>
-          <button onClick={() => setSelected(k)} aria-pressed={k === savedId}>
+          <button onClick={() => { setSelected(k); setShowcasePreview(undefined); }} aria-pressed={k === savedId}>
             {group && <img src={`/ui/emblem-${emblems[group]}.webp`} alt={factions[group].name} />}
             <strong>{entry.name}</strong><small>{validDeck(entry, profile.collection) ? "Prêt à jouer" : "À compléter"}</small>
           </button>
         </li>;
       })}</ul></aside>
       {saved && <section className="deck-showcase" aria-label="Aperçu du deck">
-        <h3>{saved.name}</h3>
-        <div className="deck-showcase-heroes">{saved.heroes.map(k => <CardTile key={k} id={k} onInspect={setShowcasePreview} />)}</div>
-        <div className="deck-showcase-cards">{[...new Set(saved.cards)].map(k => <CardTile key={k} id={k}
-          count={saved.cards.filter(card => card === k).length} onInspect={setShowcasePreview} />)}</div>
-        <div className="toolbar">
-          <button onClick={() => open(savedId)}>Modifier ce deck</button>
-          <button className="primary" disabled={!validDeck(saved, profile.collection)} onClick={() => play(savedId)}>Jouer avec ce deck</button>
+        <div className="deck-showcase-content">
+          <h3>{saved.name}</h3>
+          <p className="deck-showcase-status">{saved.heroes.length}/3 héros · {saved.cards.length}/20 cartes</p>
+          {!savedReady && <p className="grimoire-missing">{deckBlocker(saved, profile.collection)}</p>}
+          <div className="deck-showcase-heroes">{saved.heroes.map((k, index) => <CardTile key={`${index}-${k}`} id={k} onInspect={setShowcasePreview} />)}</div>
+          <div className="deck-showcase-cards">{[...new Set(saved.cards)].map(k => <CardTile key={k} id={k}
+            count={saved.cards.filter(card => card === k).length} onInspect={setShowcasePreview} />)}</div>
         </div>
+        <footer className="deck-showcase-footer">
+          <button className="e-btn-gold" onClick={() => { setShowcasePreview(undefined); open(savedId); }}>Modifier ce deck</button>
+          <button className="e-btn-gold" disabled={!savedReady} onClick={() => play(savedId)}>Jouer avec ce deck</button>
+        </footer>
       </section>}
-      <CardBrowserPreview id={showcasePreview} />
+      <div className="deck-showcase-preview"><CardBrowserPreview id={showcasePreview} /></div>
     </div>}
     <details className="deck-library">
       <summary>Bibliothèque de decks et codes</summary>
       <div className="toolbar">
-        {saved && <button disabled={!validDeck(saved, profile.collection)} aria-label={`Partager ${saved.name}`} onClick={() => {
+        {saved && <button disabled={!savedReady} aria-label={`Partager ${saved.name}`} onClick={() => {
             const value = encodeDeckCode(saved);
             setCode(value);
             void navigator.clipboard?.writeText(value).then(() => setCodeStatus("Code copié."), () => setCodeStatus("Sélectionnez le code pour le copier."));
@@ -1020,7 +1041,9 @@ export default function Home() {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9m1.5-1.5 2 2m0-4 2 2"/></svg>
             Partie privée
           </button>
-          <details className="landing-deck"><summary>Deck actif</summary>{deckChoice}</details>
+          <div className="deck-active"><p>Deck : {profile.decks[deckId]?.name ?? profile.decks.B?.name}</p>
+            <details className="landing-deck"><summary>Deck actif</summary>{deckChoice}</details>
+          </div>
         </div>) : <>
         <h3>Partie privée</h3>
         {deckChoice}
