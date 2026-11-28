@@ -249,14 +249,19 @@ body:has(.hub-screen) { background: #291b2d; }
 .stat-gem img { width: 100%; aspect-ratio: .82; object-fit: contain; filter: drop-shadow(0 1px 2px #130a05); }
 .stat-gem b { position: absolute; inset: auto 0 15%; text-align: center; color: #fff7e4;
   font: bold calc(var(--gem-size, 1.65rem) * .31)/1 Georgia,serif; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-.hero-marks { position: absolute; z-index: 6; top: 5%; left: 5.5%; display: grid; grid-template-columns: auto auto; justify-items: center; gap: .6cqw; }
-.hero-marks > span { display: grid; place-items: center; box-sizing: border-box; width: 7.4cqw; aspect-ratio: 1;
-  border: max(1px,.85cqw) solid #c95b42; border-radius: 50%; background: radial-gradient(circle at 36% 26%,#8d4939,#441b1d 70%);
-  color: #ffe9bf; font: bold 5.1cqw/1 Georgia,serif; box-shadow: 0 1px 2px #170909, inset 0 0 0 1px #441b15; }
-.hero-marks > .hero-faction-mark { width: 12.5cqw; border-color: #e8a66f; background: radial-gradient(circle at 34% 24%,var(--f),#25131c 75%); }
-.hero-faction-mark img { width: 71%; height: 71%; object-fit: contain; }
-.hero-marks > .hero-race-mark { margin-top: 1cqw; }
+.hero-card.fB { --insignia-ring: #72c8ff; --insignia-fill: #1562bb; }
+.hero-card.fR { --insignia-ring: #ff9475; --insignia-fill: #b72620; }
+.hero-card.fV { --insignia-ring: #92df84; --insignia-fill: #12773a; }
+.hero-marks { position: absolute; z-index: 6; top: -3cqw; left: -3cqw; display: grid; grid-template-columns: auto auto; place-items: center; gap: .8cqw; }
+.hero-marks > span { display: grid; place-items: center; width: 12.1cqw; aspect-ratio: 1;
+  border: max(1px,1.35cqw) solid #ff795c; border-radius: 50%; background: #a22023;
+  color: #fff3df; font: bold 8cqw/1 Georgia,serif; text-shadow: 0 1px 1px #3d0a13; box-shadow: 0 0 0 1px #2c0f12; }
+.hero-marks > .hero-faction-mark { width: 22cqw; border: max(2px,2.5cqw) solid var(--insignia-ring);
+  background: radial-gradient(circle at 39% 30%, var(--insignia-fill) 42%, color-mix(in srgb,var(--insignia-fill),#050821 45%));
+  box-shadow: 0 0 0 1px #221523, 0 2px 4px #100906b3; }
+.hero-faction-mark img { width: 88%; height: 88%; object-fit: contain; }
 .hero-marks > .hero-class-mark { grid-area: 2 / 1; }
+.card-compact .hero-marks { top: calc(-3cqw - 4px); left: calc(-3cqw - 4px); }
 .rarity-signature { --f: #e9bb69; }
 .rarity-signature .gem { background: radial-gradient(#fff7b4,#f09166,#a04bd5); }
 .signature-label { color: #f0c978; font-weight: 700; }
@@ -379,6 +384,12 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .duel-roster { position: absolute; z-index: 2; left: var(--roster-gutter); width: var(--roster-width); height: 28%; }
 .arena-canvas .enemy-roster { top: 8%; }
 .arena-canvas .own-roster { top: 45.5%; }
+@media (max-height: 650px) {
+  .arena-canvas { --enemy-roster-top: max(8%,3.5rem); --own-roster-top: max(45.5%,calc(43% + 1.4rem)); }
+  .arena-canvas .duel-roster { height: min(calc(36% - var(--enemy-roster-top)),calc(73.5% - var(--own-roster-top))); }
+  .arena-canvas .enemy-roster { top: var(--enemy-roster-top); }
+  .arena-canvas .own-roster { top: var(--own-roster-top); }
+}
 .arena-canvas .line { max-width: none; height: 100%; margin: 0; gap: clamp(.35rem,1vw,1rem); }
 .fighter-item { position: relative; min-width: 0; min-height: 0; height: 100%; width: 100%; }
 .arena-canvas .fighter { height: 100%; width: 100%; min-height: 0; display: block; }
@@ -415,8 +426,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .arena-canvas .fighter .card-art-window { grid-area: 2 / 1; min-height: 0; overflow: hidden; }
 .arena-canvas .fighter .card-picture .art { height: 100%; object-fit: cover; object-position: top; }
 .arena-canvas .fighter .card-name { grid-area: 1 / 1; }
-.arena-canvas .fighter .hero-marks { top: .06rem; left: .11rem; }
-.arena-canvas .fighter .card-name { background: #1c130fe8; min-height: 1.25rem; padding: .13rem 13cqw .13rem 31cqw; font-size: clamp(.5rem,9cqw,1.12rem); }
+.arena-canvas .fighter .card-name { background: #1c130fe8; min-height: 1.25rem; padding: .13rem 13cqw .13rem 34cqw; font-size: clamp(.5rem,9cqw,1.12rem); }
 .arena-canvas .fighter .card-name .gem { right: 5cqw; width: 6cqw; height: 6cqw; }
 .arena-canvas .fighter-status { color: #f2dfbb; background: #382b22; padding: .08rem .13rem; font-size: clamp(.43rem,.75vw,.7rem); text-align: center; }
 .arena-canvas .fighter .card-body { flex: 0 0 25%; min-height: 0; padding: .18em .35em; color: #fbdfae; background: #261911;
@@ -507,6 +517,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .card-full[data-signature] { --frame: url(/ui/frame-signature.webp); --field: #341d31; --parchment: #f3dfb6; }
 .card.card-full .card-picture { display: block; position: absolute; inset: 0; min-height: 0;
   border: 0; border-radius: 0; background: none; overflow: hidden; }
+.card.hero-card, .card.hero-card .card-picture { overflow: visible; }
 .card.card-full { --kind-top: 71%; --body-top: 76%; --art-end: calc(100% - var(--kind-top)); }
 .card.card-full[data-expanded] { --kind-top: 64%; --body-top: 70%; }
 .card.card-full .card-art-window { position: absolute; inset: 8% 5% var(--art-end);
@@ -521,7 +532,7 @@ body:has(.hub-screen) { background: #291b2d; }
   border: 1px solid #aa8655; border-radius: 5% / 22%; background: linear-gradient(100deg,#201714,#492f24,#211814);
   font: bold clamp(.5rem,6.1cqw,1.12rem)/1.05 Georgia,serif; text-wrap: balance; }
 .card.card-full .card-name strong { display: block; min-width: 0; overflow: visible; overflow-wrap: anywhere; }
-.card.card-full.hero-card .card-name { padding-left: 31cqw; }
+.card.card-full.hero-card .card-name { padding-left: 28cqw; }
 .card.card-full.hero-card { --body-top: var(--kind-top); }
 .card.card-full .card-crest { z-index: 6; top: 7%; left: 8%; width: 10cqw; height: auto; }
 .card.card-full .card-name .gem { right: 4%; width: 5.5cqw; height: 5.5cqw; }

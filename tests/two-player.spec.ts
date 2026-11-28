@@ -19,6 +19,24 @@ async function expectUnclippedTitles(cards: Locator) {
   expect(clipped).toEqual([]);
 }
 
+async function expectHeroCorner(card: Locator) {
+  const bounds = (await card.boundingBox())!;
+  const faction = (await card.locator(".hero-faction-mark").boundingBox())!;
+  const race = (await card.locator(".hero-race-mark").boundingBox())!;
+  const heroClass = (await card.locator(".hero-class-mark").boundingBox())!;
+  const title = (await card.locator(".card-name strong").boundingBox())!;
+  expect(faction.width / bounds.width).toBeGreaterThan(0.19);
+  expect(faction.width / bounds.width).toBeLessThan(0.23);
+  expect(faction.x).toBeLessThan(bounds.x);
+  expect(faction.y).toBeLessThan(bounds.y);
+  expect(race.width / faction.width).toBeCloseTo(0.55, 2);
+  expect(heroClass.width / faction.width).toBeCloseTo(0.55, 2);
+  expect(heroClass.y).toBeGreaterThan(faction.y + faction.height);
+  expect(title.x).toBeGreaterThan(race.x + race.width);
+  await expect(card).toHaveCSS("overflow", "visible");
+  await expect(card.locator(".card-picture")).toHaveCSS("overflow", "visible");
+}
+
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
   const identifier = `Recup${Date.now().toString(36)}`;
   await page.goto("/");
@@ -183,7 +201,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
   await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
-  if (evidence) await first.locator(".catalog .hero-card").first().screenshot({ path: `${evidence}-collection-hero.png` });
+  const heroCard = first.locator(".catalog .hero-card").first();
+  await expectHeroCorner(heroCard);
+  if (evidence) {
+    await heroCard.evaluate(card => card.scrollIntoView({ block: "center" }));
+    const { x, y, width, height } = (await heroCard.boundingBox())!;
+    await first.screenshot({ path: `${evidence}-collection-hero.png`, clip: { x: x - 12, y: y - 12, width: width + 18, height: height + 18 } });
+  }
   await first.getByLabel("Faction").selectOption("B");
   await first.getByLabel("Possession").selectOption("owned");
   await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
@@ -296,6 +320,16 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.setViewportSize(viewport);
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
+  await first.setViewportSize({ width: 800, height: 450 });
+  const miniHero = first.locator(".own-roster .hero-card").first();
+  await expectHeroCorner(miniHero);
+  for (const [hero, preceding] of [[miniHero, first.locator(".arena-rail h2")], [first.locator(".enemy-roster .hero-card").first(), first.locator(".duel-plate-enemy")]]) {
+    const badge = (await hero.locator(".hero-faction-mark").boundingBox())!;
+    const hud = (await preceding.boundingBox())!;
+    expect(badge.y).toBeGreaterThan(hud.y + hud.height);
+  }
+  if (evidence) await first.screenshot({ path: `${evidence}-mini-hero.png` });
+  await first.setViewportSize(viewport);
   await first.locator(".own-roster .fighter-item").first().hover();
   const heroPreview = first.locator(".arena-detail");
   await expect(heroPreview.locator(".art")).toBeVisible();
@@ -314,6 +348,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(heroPreview.locator(".hero-faction-mark > img")).toBeVisible();
   await expect(heroPreview.locator(".hero-race-mark").first()).toBeVisible();
   await expect(heroPreview.getByRole("img", { name: /^Classe : / })).toBeVisible();
+  await expectHeroCorner(heroPreview.locator(".hero-card"));
   const artBounds = (await heroPreview.locator(".card-art-window").boundingBox())!;
   expect(artBounds.width).toBeCloseTo(previewSize.width, 0);
   await expect(heroPreview.locator(".card-art-window .art")).toHaveCSS("object-fit", "cover");
