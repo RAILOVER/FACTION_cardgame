@@ -356,8 +356,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       const { x, y, width } = slot.getBoundingClientRect();
       slot.animate([{ transform: `translate(${engaged[i].x - x}px,${engaged[i].y - y}px) scale(${engaged[i].width / width})` }, { transform: "none" }],
         { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
-      slot.querySelector(".rail-surface")?.animate({ transform: ["perspective(220px) rotateX(0deg)", "perspective(220px) rotateX(58deg)"] },
-        { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
     });
   }, [engaged]);
   if (g.phase === "done" && !replay.step) return <><MatchResult game={g} busy={busy} exit={rematch => {

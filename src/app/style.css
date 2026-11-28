@@ -63,7 +63,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
 .fighter { background: none; padding: 0; border: 1px solid transparent; color: var(--ink); text-align: center; display: grid; overflow-wrap: anywhere; }
 .fighter:disabled { opacity: 1; }
 .fighter[aria-pressed="true"] .card, .hand-slot[data-selected="true"] .card { box-shadow: 0 0 0 2px #ffda7a, 0 0 16px #e6a93f; }
-.fighter.tilted { transform: rotate(-9deg) scale(.92); filter: saturate(.6); } .fighter.dead { opacity: .45; filter: grayscale(1); }
+.fighter.dead { opacity: .45; filter: grayscale(1); }
 .hand { display: flex; justify-content: center; align-items: stretch; }
 .hand-slot { display: flex; min-width: 0; }
 .hand-pick { position: absolute; inset: 0; background: transparent !important; border: 0; }
@@ -414,6 +414,8 @@ body:has(.hub-screen) { background: #291b2d; }
 .enemy-roster .attachment-preview { top: 0; bottom: auto; }
 .attachment-mini:is(:hover,:focus-visible) + .attachment-preview { display: block; }
 .arena-canvas .fighter .card { height: 100%; container-type: inline-size; border-color: #c5a167; border-radius: .3rem; background: #22170e; }
+.arena-canvas .fighter.tilted { background: none; border-color: transparent; }
+.arena-canvas .fighter.tilted .hero-card { transform: perspective(360px) rotateX(55deg); }
 .arena-canvas .fighter .card-picture { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); min-height: 0; flex: 1; }
 .arena-canvas .fighter .card-art-window { grid-area: 2 / 1; min-height: 0; overflow: hidden; }
 .arena-canvas .fighter .card-picture .art { height: 100%; object-fit: cover; object-position: top; }
@@ -464,7 +466,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .rail-row:empty { display: none; }
 .rail-card { display: grid; place-items: center; width: min(8vw,12dvh,7.25rem); aspect-ratio: 5 / 7; transform-origin: top left; }
 .rail-surface, .rail-placeholder { width: 100%; aspect-ratio: 5 / 7; border-radius: .3rem; }
-.rail-surface { transform: perspective(220px) rotateX(58deg); box-shadow: 0 .35rem .5rem #130a05c9; }
+.rail-surface { box-shadow: 0 .35rem .5rem #130a05c9; }
 .rail-back { display: grid; place-items: center; border: 2px double #d8ad68; font-size: 1.4rem; color: #ddaf60;
   background: repeating-linear-gradient(26deg,#372715 0 2px,#211711 2px 8px); }
 .rail-placeholder { opacity: .48; }
@@ -648,7 +650,7 @@ body:has(.hub-screen) { background: #291b2d; }
 .signature-night .signature-effect { animation: signature-drift 2.1s ease both; }
 .signature-splash .signature-effect { color: #ffad37; }
 @keyframes duel-card-in { from { transform: translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) scale(.42); opacity: .4; } }
-@keyframes duel-card-out { to { transform: translate(calc(-50% + var(--rail-x, 0px)),calc(-50% + var(--rail-y, 0px))) perspective(220px) rotateX(58deg) scale(var(--rail-scale, .4)); } }
+@keyframes duel-card-out { to { transform: translate(calc(-50% + var(--rail-x, 0px)),calc(-50% + var(--rail-y, 0px))) scale(var(--rail-scale, .4)); } }
 @keyframes duel-float { from { translate: 0 .45rem; opacity: .45; } 25%,80% { opacity: 1; } to { translate: 0 -.8rem; opacity: .75; } }
 @keyframes impact-recoil { 0% { transform: translateX(-.5rem) scale(1.25); } 22% { transform: translateX(.25rem); } 55% { transform: none; } }
 @keyframes debuff-drop { from { translate: 0 -.8rem; opacity: .3; } 40%,75% { opacity: 1; } to { translate: 0 .7rem; opacity: .65; } }

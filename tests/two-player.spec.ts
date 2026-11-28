@@ -471,7 +471,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await engaged.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
       const engagedBox = (await engaged.locator(".card").boundingBox())!;
       expect(engagedBox.width).toBeGreaterThan(64);
-      expect(engagedBox.width).toBeGreaterThan(engagedBox.height);
+      expect(engagedBox.width / engagedBox.height).toBeCloseTo(5 / 7, 2);
       await expect(second.locator(".rail-own img")).toHaveCount(0);
       await expect(second.locator(".duel-replay-card")).toHaveCount(0);
       if (evidence) await first.screenshot({ path: `${evidence}-engagement.png`, animations: "disabled" });
@@ -873,6 +873,16 @@ for (const fixture of [
       await page.screenshot({ path: `${evidence}-${fixture.id}.png` });
     }
     if (fixture.id === "V38") {
+      const landing = page.locator('.duel-replay-card[data-phase="land"]');
+      await expect(landing).toBeVisible();
+      const ratio = await landing.evaluate(element => {
+        const animation = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "duel-card-out")!;
+        animation.pause();
+        animation.currentTime = 280;
+        const { width, height } = element.getBoundingClientRect();
+        return width / height;
+      });
+      expect(ratio).toBeCloseTo(5 / 7, 2);
       const heal = page.locator('.duel-float[data-effect="heal"][data-gem=hp]').filter({ hasText: "PV +1" });
       await expect(heal).toBeVisible();
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
@@ -886,6 +896,24 @@ for (const fixture of [
       await page.getByRole("button", { name: "Trempe de guerre · Passer l’animation" }).click();
       await expect(card).toHaveCount(0);
       await expect(page.locator(".duelist-order")).toHaveCount(2);
+      await expect(page.locator(".duel-skip")).toBeHidden();
+      const lineup = page.getByRole("group", { name: "Votre ligne" });
+      const inclined = lineup.locator(".fighter.tilted");
+      await expect(inclined).toHaveCount(1);
+      await expect(inclined).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const heroCard = inclined.locator(".hero-card");
+      expect(await heroCard.evaluate(element => new DOMMatrix(getComputedStyle(element).transform).m23)).toBeGreaterThan(0.7);
+      await expect(lineup.locator(".fighter:not(.tilted) .hero-card").first()).toHaveCSS("transform", "none");
+      const rail = page.locator(".rail-surface .card");
+      const { width, height } = (await rail.boundingBox())!;
+      expect(width / height).toBeCloseTo(5 / 7, 2);
+      if (evidence) await page.screenshot({ path: `${evidence}-inclined-heroes.png` });
+      await inclined.hover();
+      const preview = page.locator(".arena-detail .hero-card");
+      await expect(preview).toBeVisible();
+      await expect(preview).toHaveCSS("transform", "none");
+      await expect(preview.locator(".card-name")).toHaveText("Hald");
+      if (evidence) await page.screenshot({ path: `${evidence}-inclined-preview.png` });
     }
   });
 }
