@@ -183,6 +183,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
   await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
+  if (evidence) await first.locator(".catalog .hero-card").first().screenshot({ path: `${evidence}-collection-hero.png` });
   await first.getByLabel("Faction").selectOption("B");
   await first.getByLabel("Possession").selectOption("owned");
   await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
@@ -307,6 +308,12 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(gemSize.y + gemSize.height).toBeLessThan(previewBody.y);
   }
   await expect(heroPreview.locator(".stat-gem")).toHaveCount(4);
+  expect(await heroPreview.locator(".stat-gem").evaluateAll(gems => gems.map(gem => gem.getAttribute("data-stat"))))
+    .toEqual(["attack", "hp", "defense", "spirit"]);
+  await expect(heroPreview.locator('[data-stat="hp"] b')).toHaveText(/^\d+\/\d+$/);
+  await expect(heroPreview.locator(".hero-marks > img")).toBeVisible();
+  await expect(heroPreview.locator(".hero-race-mark").first()).toBeVisible();
+  await expect(heroPreview.locator(".card-kind")).toHaveCount(0);
   await expect(heroPreview.locator(".card-body")).toContainText("Passif");
   await expect(heroPreview.locator(".card-body")).toContainText("Ordre");
   await first.mouse.move(0, 0);
@@ -412,7 +419,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
     await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
     if (page === first) {
-      await expect(first.getByLabel(/^Engagement 1 ·/)).toBeVisible();
+      const engaged = first.getByLabel(/^Engagement 1 ·/);
+      await expect(engaged).toBeVisible();
+      await expect(engaged.locator(".card-name strong")).not.toBeEmpty();
+      await expect(engaged.locator(".card-body")).toBeVisible();
+      const engagedBox = (await engaged.locator(".card").boundingBox())!;
+      expect(engagedBox.width).toBeGreaterThan(64);
+      expect(engagedBox.width / engagedBox.height).toBeCloseTo(5 / 7, 1);
       await expect(second.locator(".rail-own img")).toHaveCount(0);
       await expect(second.locator(".duel-replay-card")).toHaveCount(0);
       if (evidence) await first.screenshot({ path: `${evidence}-engagement.png`, animations: "disabled" });
@@ -632,10 +645,10 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   await page.getByLabel("Mot de passe").fill("local-test-password-123");
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
   const chadus = page.locator('[data-fighter="0-BP8"]');
-  await expect(chadus.locator(".stat-gem").nth(2)).toHaveAttribute("title", "Esprit : 3");
+  await expect(chadus.locator('[data-stat="spirit"]')).toHaveAttribute("title", "Esprit : 3");
   const beam = page.locator(".duel-absorption-link path");
   await expect(beam).toHaveAttribute("d", /^M .+ Q /, { timeout: 12000 });
-  await expect(chadus.locator(".stat-gem").nth(2)).toHaveAttribute("data-pulse", "true");
+  await expect(chadus.locator('[data-stat="spirit"]')).toHaveAttribute("data-pulse", "true");
   await expect(chadus.getByText("+1 Esprit permanent")).toBeVisible();
   await expect(page.getByText("Absorbée par Chadus", { exact: true })).toHaveCount(0);
   const evidence = process.env.FACTION_EVIDENCE;
@@ -780,12 +793,12 @@ for (const fixture of [
     })).toEqual([744, 600]);
     if (fixture.id === "R35") {
       const hald = page.getByRole("group", { name: "Votre ligne" }).locator(".fighter").first();
-      await expect(hald.locator(".hero-races")).toHaveText("Humain");
-      await expect(hald.locator(".hero-classes")).toHaveText("Combattant");
+      await expect(hald.getByRole("img", { name: "Humain" })).toBeVisible();
+      await expect(hald.locator(".card-kind")).toHaveCount(0);
       await expect(hald.locator(".fighter-status")).toHaveText("Incliné");
-      expect(await hald.locator(".card-kind").evaluate(kind => {
-        const status = kind.parentElement!.querySelector<HTMLElement>(".fighter-status")!;
-        return (kind as HTMLElement).offsetTop + (kind as HTMLElement).offsetHeight <= status.offsetTop;
+      expect(await hald.locator(".card-body").evaluate(body => {
+        const status = body.parentElement!.querySelector<HTMLElement>(".fighter-status")!;
+        return (body as HTMLElement).offsetTop + (body as HTMLElement).offsetHeight <= status.offsetTop;
       })).toBe(true);
     }
     const evidence = process.env.FACTION_EVIDENCE;

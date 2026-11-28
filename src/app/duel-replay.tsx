@@ -90,8 +90,8 @@ function AbsorptionLink({ side, hero }: { side: Side; hero: string }) {
     if (!overlay || !arena) return;
     const measure = () => {
       const source = arena.querySelector(".duel-replay-card")?.getBoundingClientRect();
-      const target = (arena.querySelector(`[data-duelist="${side}-${hero}"] .stat-gem:nth-child(3)`) ??
-        arena.querySelector(`[data-fighter="${side}-${hero}"] .stat-gem:nth-child(3)`))?.getBoundingClientRect();
+      const target = (arena.querySelector(`[data-duelist="${side}-${hero}"] [data-stat="spirit"]`) ??
+        arena.querySelector(`[data-fighter="${side}-${hero}"] [data-stat="spirit"]`))?.getBoundingClientRect();
       if (!source || !target) return;
       const { left, top } = overlay.getBoundingClientRect();
       const [x, y] = [source.left + source.width / 2 - left, source.top + source.height / 2 - top];
@@ -106,17 +106,30 @@ function AbsorptionLink({ side, hero }: { side: Side; hero: string }) {
   return <svg className="duel-absorption-link" ref={svg} aria-hidden="true"><path d={path} pathLength="1" /></svg>;
 }
 
-export function DuelReplay({ replay, side, cardCount }: { replay: ReturnType<typeof useDuelReplay>; side: Side; cardCount: number }) {
+export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuelReplay>; side: Side }) {
   const { step, phase, move, revealed, skip } = replay;
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = card.current;
+    const slot = node?.closest(".arena")?.querySelector(`[data-rail-index="${revealed}"]`);
+    if (!node || !slot || phase !== "land") return;
+    const { offsetLeft, offsetTop, offsetWidth } = node;
+    const arena = node.offsetParent?.getBoundingClientRect();
+    if (!arena || !offsetWidth) return;
+    const target = slot.getBoundingClientRect();
+    node.style.setProperty("--rail-x", `${target.x + target.width / 2 - arena.x - offsetLeft}px`);
+    node.style.setProperty("--rail-y", `${target.y + target.height / 2 - arena.y - offsetTop}px`);
+    node.style.setProperty("--rail-scale", String(target.width / offsetWidth));
+  }, [phase, revealed]);
   if (!step) return null;
   const id = step.card;
   const signature = move && phase === "effect";
   return <>
     <button className="duel-skip" type="button" onClick={skip}
       aria-label={`${id ? cards[id].name : step.label} · Passer l’animation`} />
-    {id && <div key={replay.index} className={`duel-replay-card${signature ? ` signature-${move[2]}` : ""}`} data-absorbed={step.absorbed || undefined}
+    {id && <div ref={card} key={replay.index} className={`duel-replay-card${signature ? ` signature-${move[2]}` : ""}`} data-absorbed={step.absorbed || undefined}
       data-phase={phase} data-origin={step.side === side ? "own" : "enemy"} data-card={id}
-      style={{ "--rail-offset": `${(revealed - (cardCount - 1) / 2) * 3.2}rem`, "--accent": move?.[1] } as CSSProperties}>
+      style={{ "--accent": move?.[1] } as CSSProperties}>
       <CardFace id={id} eager artOverlay={move ? signature ? <span className="signature-effect" aria-hidden="true">{move[0]}</span> : null : undefined} />
       {phase === "effect" && step.cancelled && !step.absorbed && <span className="duel-cancelled">Annulée</span>}
       {signature && <SignatureSound id={id} />}

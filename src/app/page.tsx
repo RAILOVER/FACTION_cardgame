@@ -339,7 +339,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
   const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number; lastingSpirit?: number; stats?: DuelStats }>();
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
-  const [engaged, setEngaged] = useState<{ id: string; x: number; y: number }[]>([]);
+  const [engaged, setEngaged] = useState<{ id: string; x: number; y: number; width: number }[]>([]);
   const arena = useRef<HTMLElement>(null);
   const [left, setLeft] = useState(0), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
@@ -352,8 +352,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     if (!engaged.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     arena.current?.querySelectorAll<HTMLElement>(".rail-own").forEach((slot, i) => {
       if (!engaged[i]) return;
-      const { x, y } = slot.getBoundingClientRect();
-      slot.animate([{ transform: `translate(${engaged[i].x - x}px,${engaged[i].y - y}px) scale(1.3)` }, { transform: "none" }],
+      const { x, y, width } = slot.getBoundingClientRect();
+      slot.animate([{ transform: `translate(${engaged[i].x - x}px,${engaged[i].y - y}px) scale(${engaged[i].width / width})` }, { transform: "none" }],
         { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
     });
   }, [engaged]);
@@ -372,8 +372,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
   }
   function engage() {
     setEngaged(picks.map(p => {
-      const rect = arena.current?.querySelectorAll(".hand-slot")[p.index]?.getBoundingClientRect();
-      return { id: g.hand[p.index], x: rect?.x ?? 0, y: rect?.y ?? 0 };
+      const rect = arena.current?.querySelectorAll(".hand-slot > .card")[p.index]?.getBoundingClientRect();
+      return { id: g.hand[p.index], x: rect?.x ?? 0, y: rect?.y ?? 0, width: rect?.width ?? 1 };
     }));
     act({ kind: "play", picks });
   }
@@ -463,13 +463,16 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
       <h2>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
-      <div className="rail-cards">{committed.length ? committed.map((step, i) => i < replay.revealed ?
-        <span className="rail-card" key={i} title={step.label}><CardArt id={step.card!} eager /></span> :
-        <span className="rail-card rail-back is-committed" key={i} aria-hidden="true">◇</span>) :
-        <><span className={`rail-card rail-back ${g.commitments[vs] ? "is-committed" : ""}`} aria-label="Engagement adverse">◇</span>
-          {[0, 1].map(i => <span className={`rail-card rail-own${engaged[i] ? " is-committed" : " rail-back"}`} key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
-            {engaged[i] ? <CardArt id={engaged[i].id} eager /> : i + 1}
-          </span>)}</>}</div>
+      <div className="rail-cards">{[vs, side].map(owner => {
+        const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
+        return <div className="rail-row" key={owner}>{committed.length ? steps.map(({ step, i }) => i < replay.revealed ?
+          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><CardFace id={step.card!} eager /></span> :
+          <span className="rail-card rail-back is-committed" key={i} data-rail-index={i} aria-hidden="true">◇</span>) :
+          owner === vs ? <span className={`rail-card rail-back ${g.commitments[vs] ? "is-committed" : ""}`} aria-label="Engagement adverse">◇</span> :
+            [0, 1].map(i => <span className={`rail-card rail-own${engaged[i] ? " is-committed" : " rail-back"}`} key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
+              {engaged[i] ? <CardFace id={engaged[i].id} eager /> : i + 1}
+            </span>)}</div>;
+      })}</div>
       {g.phase === "discard" && !g.locked && <button className="next-turn" title="Tour suivant" aria-label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })}>❯</button>}
       <time>{left} s</time>
     </div>
@@ -514,7 +517,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     </>}
     <details className="log"><summary>Journal du combat</summary><ol reversed>{g.log.slice(-20).reverse().map((event,i) => <li key={i}>{event}</li>)}</ol></details>
     <DuelHistory game={g} includeCurrent={!replay.step} />
-    <DuelReplay replay={replay} side={side} cardCount={committed.length} />
+    <DuelReplay replay={replay} side={side} />
   </section>;
 }
 

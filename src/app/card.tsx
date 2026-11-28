@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { boosterTactic, cards, factions, heroes, isActiveHero, type Hero } from "../lib/catalog";
+import { boosterTactic, cards, factions, heroes, isActiveHero, type Hero, type Race } from "../lib/catalog";
 import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
@@ -15,6 +15,9 @@ const artCrops: Record<string, { inset?: string; position?: string; fit?: "conta
   V23: { position: "center 42%" },
   V39: { position: "center 36%" },
 };
+const raceMarks: Record<Race, string> = {
+  Humain: "♟", Sylvain: "❧", Esprit: "✧", Jaguar: "✦", Serpentin: "∿",
+};
 
 export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
@@ -28,11 +31,12 @@ export type Gem = "defense" | "attack" | "spirit" | "hp";
 
 export function HeroStats({ hero, hp, large, values = hero, pulse }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[] }) {
   const stats = [
-    ["defense", "Défense", values.def], ["attack", "Attaque", `${values.amin}/${values.amax}`],
-    ["spirit", "Esprit", values.spi], ["hp", "Points de vie", Math.max(0, hp ?? hero.hp)],
+    ["attack", "Attaque", `${values.amin}/${values.amax}`],
+    ["hp", "Points de vie", `${Math.max(0, hp ?? hero.hp)}/${hero.hp}`],
+    ["defense", "Défense", values.def], ["spirit", "Esprit", values.spi],
   ] as const;
   return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
-    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
+    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-stat={key} data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
       <img src={`/ui/gem-${key}.webp`} alt={label} /><b>{value}</b>
     </span>)}
   </span>;
@@ -75,7 +79,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
   const body = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const text = body.current;
-    if (compact || !text) return;
+    if (!text || compact && !hero) return;
     const fit = () => {
       text.style.removeProperty("font-size");
       if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
@@ -92,7 +96,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
     return () => observer.disconnect();
-  }, [id, compact, expanded, inspection]);
+  }, [id, hero, compact, expanded, inspection]);
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
@@ -100,17 +104,18 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
         <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
         {artOverlay}
       </span>
-      <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />
+      {hero ? <span className="hero-marks">
+        <img className="faction-badge" src={`/ui/emblem-${emblems[hero.faction]}-mono.webp`} alt={faction} title={faction} />
+        {hero.races.map(race => <span className="hero-race-mark" key={race} role="img" aria-label={race} title={race}>{raceMarks[race]}</span>)}
+      </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     </span>
-    <span className="card-kind">{hero ? <>
-      <span className="hero-races" title="Nature">{hero.races.join(" – ")}</span><span className="hero-kind-separator"> · </span><span className="hero-classes" title="Classe">{hero.classes.join(" – ")}</span>
-    </> : <><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</>}</span>
+    {!hero && <span className="card-kind"><span className="card-type-icon" aria-hidden="true">{kind?.[1]}</span>{[card.type, card.slot !== card.type && card.slot].filter(Boolean).join(" · ")}</span>}
     <span className="card-body" ref={body}>
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
-      {hero?.origin && (expanded || inspection) && <span>Origine : {hero.origin}.</span>}
+      {hero && !compact && <span className="hero-classes" title="Classe">{hero.classes.join(" · ")}{(expanded || inspection) && hero.origin ? ` · ${hero.origin}` : ""}</span>}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
       {tactic && <span><b>Tactique · </b>{tactic}</span>}
