@@ -3,7 +3,7 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
-import type { DuelStats, GameView, Pick } from "../lib/engine";
+import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelImpact, DuelReplay, replayBoard, stepEffects, useDuelReplay } from "./duel-replay";
@@ -12,7 +12,7 @@ import { GameAudio, soundCue } from "./game-audio";
 import { decodeDeckCode, encodeDeckCode } from "../lib/deck-code";
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
-type View = GameView & { id: string; version: number; mode: string; names?: string[]; avatars?: (string | null)[] };
+type View = GameView & { id: string; version: number; mode: string; names?: string[]; avatars?: (string | null)[]; clockOffset?: number };
 type Lobby = { code?: string; queued?: boolean; match?: string };
 type Leader = { pseudo: string; wins: number };
 type History = { id: string; mode: string; result: string; reason: string };
@@ -480,13 +480,13 @@ function TurnArena({ journal, ...props }: CombatPanelProps & { refill: readonly 
   const replay = useDuelReplay(props.view.duel);
   const opening = useRef<GameView>(undefined);
   useLayoutEffect(() => {
-    if (props.view.phase === "play") opening.current = props.view;
+    if (props.view.phase === "pair" || props.view.phase === "play") opening.current = props.view;
   }, [props.view]);
   return <>
     <div className="combat-stage" hidden={journal}>
       <Arena key={props.view.phase} {...props} view={replayBoard(props.view, opening.current, replay)} replay={replay} />
     </div>
-    {journal && <DuelHistory game={props.view} replay={replay} />}
+    {journal && <DuelHistory game={props.view} replay={replay} previousLog={opening.current?.log} />}
   </>;
 }
 
@@ -552,7 +552,7 @@ function DuelControl({ kind, label, disabled, onClick }: { kind: "play" | "disca
   </button>;
 }
 
-function useRemainingTime(deadline: number) {
+function useRemainingTime(deadline: number, clockOffset: number) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -560,7 +560,7 @@ function useRemainingTime(deadline: number) {
     const timer = setInterval(tick, 125);
     return () => clearInterval(timer);
   }, [deadline]);
-  return Math.max(0, deadline - now);
+  return Math.max(0, deadline - (now + clockOffset));
 }
 
 function DuelTimer({ remaining, duration }: { remaining: number; duration: number }) {
@@ -573,13 +573,13 @@ function DuelTimer({ remaining, duration }: { remaining: number; duration: numbe
   </div>;
 }
 
-function DuelHistory({ game, replay }: { game: View; replay: ReturnType<typeof useDuelReplay> }) {
+function DuelHistory({ game, replay, previousLog }: { game: View; replay: ReturnType<typeof useDuelReplay>; previousLog?: string[] }) {
   const recent = game.duelHistory.flatMap(duel => {
     const incomplete = !!replay.step && duel.turn === game.turn;
     const completed = game.duel?.steps.flatMap((step, i) => replay.completed.includes(step) ? [i] : []) ?? [];
     return duel.steps.flatMap((step, i) => incomplete && !completed.includes(i) ? [] : [{ duel, step, i, incomplete }]);
   });
-  const log = !replay.step ? game.log : [];
+  const log = replay.step ? previousLog ?? [] : game.log;
   return <section className="duel-history" aria-label="Historique du duel" tabIndex={0}>
     <h3>Journal du combat</h3>
     {!recent.length && !log.length && <p>Aucun événement rejoué.</p>}
@@ -614,13 +614,16 @@ function DuelHistory({ game, replay }: { game: View; replay: ReturnType<typeof u
 
 function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm, setConfirm }: Omit<CombatPanelProps, "journal"> & { replay: ReturnType<typeof useDuelReplay>; refill: readonly [number, number] }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
-  const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number; lastingSpirit?: number; stats?: DuelStats }>();
+  const [targetCard, setTargetCard] = useState<number>(), [inspected, setInspected] = useState<{ side: 0 | 1; index: number }>();
   const [attachmentPanel, setAttachmentPanel] = useState<string>();
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
   const [engaged, setEngaged] = useState<{ id: string; x: number; y: number; width: number }[]>([]);
   const arena = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
-  const remaining = useRemainingTime(g.deadline);
+  const clockOffset = g.clockOffset ?? 0;
+  const remaining = useRemainingTime(g.deadline, clockOffset);
+  const detail = inspected && g.players[inspected.side].line[inspected.index];
+  const detailStats = inspected && g.pair?.[inspected.side] === inspected.index ? replay.values?.[inspected.side]?.stats : undefined;
   const expired = remaining === 0;
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
   useEffect(() => { if (g.phase === "done") onFinish(); }, [g.phase, onFinish]);
@@ -637,7 +640,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
   }} />;
   function act(action: unknown) {
-    if (Date.now() >= g.deadline && (action as { kind: string }).kind !== "resign") return;
+    if (Date.now() + clockOffset >= g.deadline && (action as { kind: string }).kind !== "resign") return;
     setBusy(true);
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => setEngaged([])).finally(() => setBusy(false));
   }
@@ -708,8 +711,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       aria-disabled={!canChoose} tabIndex={dead ? -1 : undefined}
-      onPointerEnter={() => !dead && !targets.length && setDetail(f)} onPointerLeave={() => setDetail(undefined)}
-      onFocus={() => !dead && !targets.length && setDetail(f)} onBlur={() => setDetail(undefined)}
+      onPointerEnter={() => !dead && !targets.length && setInspected({ side: s, index: i })} onPointerLeave={() => setInspected(undefined)}
+      onFocus={() => !dead && !targets.length && setInspected({ side: s, index: i })} onBlur={() => setInspected(undefined)}
       onClick={() => {
         if (!canChoose) return;
         if (target) { chooseTarget(target); return; }
@@ -762,13 +765,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     const dead = hero.dead;
     const target = fighterTarget(s, selected);
     const inspect = () => {
-      if (!targets.length) setDetail({ id: hero.id, hp: values?.hp ?? hero.hp, lastingSpirit: hero.lastingSpirit, stats: values?.stats });
+      if (!targets.length) setInspected({ side: s, index: selected });
     };
     return <div key={`${s}-${hero.id}`} className={`duel-hero f${stats.faction}`} data-camp={s === side ? "own" : "enemy"}
       data-duelist={`${s}-${hero.id}`} data-entering={(g.phase === "pair" || g.phase === "play" && !active) || undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       {dead ? <Tombstone id={hero.id} /> :
         <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
-          onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}>
+          onPointerEnter={inspect} onPointerLeave={() => setInspected(undefined)} onFocus={inspect} onBlur={() => setInspected(undefined)}>
           <img className="art" src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />
         </div>}
       {!dead && target && <button type="button" className="duelist-target" data-target="legal" disabled={busy}
@@ -827,7 +830,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
           <DuelControl kind="discard" label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })} />}
       </div>}
     </div>
-    {detail && !targets.length && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detail.stats} eager inspection /></aside>}
+    {detail && !detail.dead && !targets.length && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detailStats} eager inspection /></aside>}
     {g.phase !== "done" && <>
       <div className="arena-actions">
         {g.phase === "pair" && active && <p>Sélectionnez un personnage sur chaque ligne.</p>}
@@ -905,6 +908,7 @@ export default function Home() {
       const value = await res.json();
       if (!res.ok) throw Error(value.error ?? "Requête impossible.");
       if (!quiet) report("");
+      if (typeof value.serverNow === "number") value.clockOffset = value.serverNow - Date.now();
       return value as T;
     } catch (e) { if (!quiet) report((e as Error).message); throw e; }
   }, [token]);

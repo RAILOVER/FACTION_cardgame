@@ -52,7 +52,7 @@ async function match(db: Db, actor: string, data: Record<string, unknown>) {
     const view = async (state: State, version: number) => {
       const members = checked(await db.from("profiles").select("id,pseudo,avatar_url").in("id", [row.p0, row.p1]));
       const players = [row.p0, row.p1].map(id => members?.find(member => member.id === id));
-      return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version,
+      return ok({ ...playerView(state, side), id: row.id, mode: row.mode, version, serverNow: Date.now(),
         names: players.map(player => player?.pseudo ?? "Duelliste"), avatars: players.map(player => player?.avatar_url ?? null) });
     };
     const now = Date.now();

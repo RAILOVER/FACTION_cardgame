@@ -1053,6 +1053,57 @@ test("le second emplacement apparaît seulement pour un enchaînement, dans la r
   }
 });
 
+test("le replay remplace l’Armure à sa résolution et reprend le chrono serveur de défausse", async ({ page }) => {
+  const now = Date.now(), rng = () => 0;
+  const initial = start([starterDecks[1], starterDecks[0]], now, rng);
+  initial.players[0].line[0].attached.Armure = { id: "N12", serial: 1, active: true };
+  initial.serial = 1;
+  initial.players[0].hand = ["R16", "N02"];
+  const paired = perform(initial, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, now, rng);
+  const resolved = perform(locked, 1, { kind: "play", picks: [] }, now, rng);
+  const id = "replay-armure";
+  let resolvedOnServer = false;
+  await page.clock.setFixedTime(now + 150_000);
+  await page.route("**/api/game", route => {
+    const op = route.request().postDataJSON().op;
+    if (op === "lobby") return route.fulfill({ json: { match: id } });
+    if (op === "act") resolvedOnServer = true;
+    if (op !== "view" && op !== "act") return route.continue();
+    const state = resolvedOnServer ? resolved : paired;
+    return route.fulfill({ json: { ...playerView(state, 0), id, mode: "private", version: resolvedOnServer ? 2 : 1,
+      serverNow: state.deadline - (resolvedOnServer ? 7000 : 12000) } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Armure${now.toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  const plate = page.locator(".duel-plate-own");
+  const discarded = plate.getByTitle("Cartes défaussées");
+  const oldArmor = page.locator(`.attachment-mini[title="${cards.N12.name}"]`);
+  await expect(oldArmor).toBeVisible();
+  const initialDiscard = await discarded.textContent();
+  await page.getByRole("button", { name: cards.R16.name, exact: true }).click();
+  await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
+  await expect(page.locator('.duel-replay-card[data-card="R16"][data-phase="reveal"]')).toBeVisible();
+  await expect(oldArmor).toBeVisible();
+  await expect(discarded).toHaveText(initialDiscard!);
+  await expect(page.getByRole("progressbar", { name: "Temps restant" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Garder la main" })).toHaveCount(0);
+  await expect(page.locator('.duel-replay-card[data-card="R16"][data-phase="effect"]')).toBeVisible();
+  await expect(oldArmor).toHaveCount(0);
+  await expect(page.locator(`.attachment-mini[title="${cards.R16.name}"]`)).toBeVisible();
+  await expect(discarded).toHaveText(/1$/);
+  await expect(page.getByRole("button", { name: "Garder la main" })).toBeVisible({ timeout: 8000 });
+  const timer = page.getByRole("progressbar", { name: "Temps restant" });
+  await expect(timer).toHaveAttribute("aria-valuetext", "7 s");
+  await expect(timer).toHaveAttribute("data-color", "orange");
+  await page.clock.setFixedTime(now + 157_000);
+  await expect(page.getByText("Temps écoulé")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Garder la main" })).toHaveCount(0);
+});
+
 test("une signature résolue déclenche l’animation et le MP3, jamais la signature annulée", async ({ page }) => {
   const id = "test-signature";
   const rng = () => 0;

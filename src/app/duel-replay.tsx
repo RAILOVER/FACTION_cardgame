@@ -79,6 +79,8 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
   if (!replay.step) return game;
   const remaining = (game.duel?.steps ?? []).filter(step => !replay.completed.includes(step));
   const pendingDraws = (side: number) => remaining.reduce((total, step) => total + (step.side === side ? step.draws ?? 0 : 0), 0);
+  const closed = replay.applied.some(step => step.label === "Fin du duel");
+  const activated = replay.applied.some(step => step.label === "Activation des attaches");
   const hand = game.hand.slice(0, Math.max(0, game.hand.length - pendingDraws(game.side)));
   const players = game.players.map((player, side) => {
     const before = opening?.players[side];
@@ -108,25 +110,40 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
           const slot = cards[step.card].slot;
           if (slot) {
             if (original && attached[slot]) discardCount++;
-            attached[slot] = final.attached[slot]?.id === step.card ? final.attached[slot] :
-              { id: step.card, serial: -stepIndex - 1, active: !!cards[step.card].immediateGear };
+            const item = final.attached[slot];
+            attached[slot] = {
+              id: step.card, serial: item?.id === step.card ? item.serial : -stepIndex - 1,
+              active: !!cards[step.card].immediateGear,
+            };
           }
         }
         if (step.defeated?.some(belongs)) {
-          discardCount += Object.keys(attached).length;
+          discardCount += Object.values(attached).filter(item =>
+            !player.line.some(ally => ally.id !== final.id && Object.values(ally.attached).some(kept => kept.serial === item.serial))
+          ).length;
           for (const slot of Object.keys(attached) as (keyof typeof attached)[]) delete attached[slot];
         }
       }
       const pendingSpirit = replay.pendingAbsorptions.filter(belongs).length;
       const dead = final.dead && !replay.pendingDefeats.some(belongs);
       const conditions = replay.applied.flatMap(step => step.conditions ?? []).filter(belongs).map(condition => condition.label);
-      return { ...original ?? final, hp: Math.max(0, hp), attached, dead, lastingSpirit: (final.lastingSpirit ?? 0) - pendingSpirit,
-        poison: conditions.includes("Poison") ? final.poison : original?.poison,
-        regeneration: conditions.includes("Régénération") ? final.regeneration : original?.regeneration,
+      if (activated && !dead) for (const slot of Object.keys(attached) as (keyof typeof attached)[]) {
+        const item = attached[slot];
+        if (item && item.serial === final.attached[slot]?.serial) attached[slot] = final.attached[slot];
+      }
+      const base = original ?? final;
+      return { ...base, hp: Math.max(0, hp), attached, dead, lastingSpirit: (final.lastingSpirit ?? 0) - pendingSpirit,
+        poison: closed ? final.poison : original?.poison,
+        regeneration: closed ? final.regeneration : original?.regeneration,
+        delayedDamage: closed ? final.delayedDamage : original?.delayedDamage,
+        wither: closed ? final.wither : original?.wither,
+        sleepTurn: conditions.includes("Sommeil") ? final.sleepTurn : base.sleepTurn,
         chudusDrawSpirit: draws ? original?.chudusDrawSpirit : final.chudusDrawSpirit };
     });
     if (before) discardCount += replay.applied.filter(step => step.side === side && step.card && (step.cancelled || !cards[step.card].slot)).length;
     return { ...player, line, deckCount: player.deckCount + draws, handCount: Math.max(0, player.handCount - draws),
+      bonusDraws: Math.max(0, player.bonusDraws - remaining.reduce((total, step) =>
+        total + (step.side === side && step.label === "Pioche" ? step.draws ?? 0 : 0), 0)),
       discardCount: Math.min(player.discardCount, discardCount) };
   });
   return { ...game, players, hand };
