@@ -170,6 +170,50 @@ async function expectHeroCorner(card: Locator, size = 192) {
   await expect(card.locator(".card-picture")).toHaveCSS("overflow", "visible");
 }
 
+test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic et au clavier", async ({ page, browserName }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+  await page.getByLabel("Identifiant").fill(`Edit${Date.now().toString(36)}`);
+  await page.getByLabel("Mot de passe").fill("local-test-password-123");
+  await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+  await page.getByRole("button", { name: "J’ai noté ce code" }).click();
+  await page.getByRole("button", { name: "Decks", exact: true }).click();
+  await page.getByRole("button", { name: "Modifier ce deck" }).click();
+  await page.getByRole("button", { name: "Neutres", exact: true }).click();
+  await page.getByLabel("Rechercher une carte").fill("Baume gris");
+  const tile = page.locator(".grimoire-leaf .card-tile");
+  const add = tile.getByRole("button", { name: "Ajouter Baume gris" });
+  const deck = page.getByRole("complementary", { name: "Contenu du deck" });
+  const remove = deck.getByRole("button", { name: "Retirer Baume gris" });
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  const pages = page.locator(".grimoire-pages");
+  const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
+  for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080], [853, 480], [911, 512]]) {
+    await page.setViewportSize({ width, height });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(pages).toBeInViewport({ ratio: 1 });
+    await tile.hover();
+    await expect(preview.locator(".card-name")).toHaveText("Baume gris");
+    const [zoom, list, button] = await Promise.all([preview, deck, save].map(locator => locator.boundingBox()));
+    expect(zoom!.x).toBeGreaterThanOrEqual(list!.x + list!.width);
+    expect(button!.x + button!.width).toBeLessThanOrEqual(zoom!.x);
+    expect(zoom!.x + zoom!.width).toBeLessThanOrEqual(width);
+    expect(zoom!.y + zoom!.height).toBeLessThanOrEqual(height);
+    if (process.env.FACTION_EVIDENCE && [853, 1280].includes(width)) {
+      await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-grimoire-${browserName}-${width}.png` });
+    }
+  }
+  await remove.click();
+  await expect(deck.getByRole("heading", { name: "19/20 cartes" })).toBeVisible();
+  await add.click({ position: { x: 8, y: 8 } });
+  await expect(deck.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+  await remove.press("Delete");
+  await expect(deck.getByRole("heading", { name: "19/20 cartes" })).toBeVisible();
+  await add.press("Enter");
+  await expect(save).toBeEnabled();
+  await expect(deck.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
+});
+
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
   const identifier = `Recup${Date.now().toString(36)}`;
   await page.goto("/");

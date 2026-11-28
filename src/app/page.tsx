@@ -167,6 +167,10 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
   function remove(k: string) {
     setDeck({ ...deck, cards: deck.cards.filter((c, i) => c !== k || i !== deck.cards.indexOf(k)) });
   }
+  function removeCard(k: string) {
+    remove(k);
+    setPreview(undefined);
+  }
   function open(nextId: string, imported?: Deck) {
     const next = imported ?? profile.decks[nextId];
     setId(nextId);
@@ -198,18 +202,20 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
   }
   function slot(k: string) {
     const count = deck.cards.filter(c => c === k).length, available = profile.collection[k] ?? 0;
-    if (pool === "heroes") return <CardTile key={k} id={k} onInspect={setPreview}><button aria-pressed={deck.heroes.includes(k)}
+    if (pool === "heroes") return <CardTile key={k} id={k} onInspect={setPreview}><button className="grimoire-add" aria-pressed={deck.heroes.includes(k)}
+      aria-label={`${deck.heroes.includes(k) ? "Retirer" : "Choisir"} ${nameOf(k)}`}
       disabled={!available || (deck.heroes.length === 3 && !deck.heroes.includes(k))}
-      onClick={() => pickHero(k)}>{deck.heroes.includes(k) ? "Retirer" : "Choisir"} {nameOf(k)}</button></CardTile>;
+      onClick={() => pickHero(k)}><span aria-hidden="true">{deck.heroes.includes(k) ? "−" : "+"}</span></button></CardTile>;
     const usable = !!available && (cards[k].faction === faction || cards[k].faction === "N") && deck.heroes.some(h => canUse(heroes[h], cards[k]));
     const disabled = !usable || (cards[k].signature && signature ? signature === k : deck.cards.length >= 20 || count >= Math.min(deckLimit(k), available));
     return <CardTile id={k} key={k} count={available} deckCount={count} deckMax={Math.min(deckLimit(k), available)} onInspect={setPreview}>
       <button className="grimoire-add" aria-label={`Ajouter ${nameOf(k)}`} disabled={disabled} title={!usable ? "Carte indisponible pour ce deck" : undefined}
-        onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}>+</button>
+        onClick={() => setDeck({ ...deck, cards: cards[k].signature && signature ? deck.cards.map(id => id === signature ? k : id) : [...deck.cards, k] })}><span aria-hidden="true">+</span></button>
     </CardTile>;
   }
-  return <section className="panel collection-panel grimoire-panel">
-    <header className="workspace-title">
+  return <section className={`panel collection-panel grimoire-panel${!browsing ? " e-window grimoire-editing" : ""}`}>
+    <header className={browsing ? "workspace-title" : "e-window-title"}>
+      {!browsing && <img src="/ui/decks.webp" alt="" />}
       <h2>{browsing ? "Mes decks" : "Grimoire"}</h2>
       {!browsing && <button onClick={() => { setSelected(id); setBrowsing(true); }}>Mes decks</button>}
       <button onClick={() => open("")}>Nouveau deck</button>
@@ -280,8 +286,9 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
         <option value="owned">Possédées</option><option value="missing">Non possédées</option><option value="">Toutes</option>
       </select></label>
     </div>
-    {compatible.length ? <div className="grimoire-spread">{[0, 4].map(offset =>
+    <div className="grimoire-page-content">{compatible.length ? <div className="grimoire-spread">{[0, 4].map(offset =>
       <div className="grimoire-leaf" key={offset}>{compatible.slice(page * 8 + offset, page * 8 + offset + 4).map(slot)}</div>)}</div> : <p className="grimoire-empty">Aucune carte dans cette page.</p>}
+    </div>
     <div className="grimoire-pages">
       <button aria-label="Page précédente" disabled={!page} onClick={() => setSpread(page - 1)}>‹</button>
       <output aria-live="polite">Page {page + 1} / {lastSpread + 1}</output>
@@ -290,6 +297,7 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
     </div>
     <aside className="grimoire-list" aria-label="Contenu du deck">
       <label>Nom du deck<input value={deck.name} maxLength={40} onChange={e => setDeck({ ...deck, name: e.target.value })} /></label>
+      <div className="grimoire-deck-content">
       {!id && !deck.heroes.length && <button onClick={() => choose(faction, true)}>Utiliser le deck de départ</button>}
       <ol className="grimoire-heroes">{[0, 1, 2].map(i => {
         const k = deck.heroes[i];
@@ -302,15 +310,18 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
       <div className="grimoire-distribution">{[...distribution, ["Enchaînements", deck.cards.filter(k => cards[k].chainTo?.length || cards[k].sequel).length] as const].map(([label, n]) =>
         <label key={label}>{label}<meter min={0} max={20} value={n}>{n}/20</meter><span>{n}</span></label>)}</div>
       <ul>{[...new Set(deck.cards)].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "fr")).map(k =>
-        <li key={k}><button aria-label={`Retirer ${nameOf(k)}`} onClick={() => { remove(k); setPreview(undefined); }} onMouseEnter={() => setPreview(k)} onMouseLeave={() => setPreview(undefined)} onFocus={() => setPreview(k)} onBlur={() => setPreview(undefined)}>
-          <CardArt id={k} /><span><strong>{nameOf(k)}</strong><small>{cards[k].slot ?? cards[k].type}</small></span><span>×{deck.cards.filter(c => c === k).length}</span>
+        <li key={k}><button aria-label={`Retirer ${nameOf(k)}`} onClick={() => removeCard(k)}
+          onKeyDown={event => { if (event.key === "Delete") { event.preventDefault(); removeCard(k); } }}
+          onMouseEnter={() => setPreview(k)} onMouseLeave={() => setPreview(undefined)} onFocus={() => setPreview(k)} onBlur={() => setPreview(undefined)}>
+          <CardArt id={k} /><span><strong>{nameOf(k)}</strong><small>{cards[k].slot ?? cards[k].type}</small></span><span>×{deck.cards.filter(c => c === k).length}</span><b aria-hidden="true">−</b>
         </button></li>)}</ul>
-    <div className="toolbar">
-      <button className="primary" disabled={!allowed || busy} onClick={() => void save().catch(() => {})}>Enregistrer</button>
+    </div>
+    <div className="toolbar grimoire-footer">
+      <button className="e-btn-gold" disabled={!allowed || busy} onClick={() => void save().catch(() => {})}>Enregistrer</button>
       {id.length === 36 && <button disabled={busy} onClick={() => void call({ op: "deleteDeck", id }).then(() => { open(""); return refresh(); }).catch(() => {})}>Supprimer</button>}
     </div>
     </aside>
-    <CardBrowserPreview id={preview} />
+    <div className="grimoire-preview-pane"><CardBrowserPreview id={preview} /></div>
     </div>)}
   </section>;
 }
