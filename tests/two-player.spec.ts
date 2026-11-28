@@ -1,6 +1,23 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { cards, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
+
+async function expectUnclippedTitles(cards: Locator) {
+  const clipped = await cards.locator(".card-name strong").evaluateAll(names => names.filter(name => {
+    const banner = name.parentElement!;
+    const card = name.closest(".card-full")!;
+    const frame = getComputedStyle(card, "::after");
+    const bounds = banner.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    const lines = Array.from(range.getClientRects());
+    return Number(getComputedStyle(banner).zIndex) <= Number(frame.zIndex) ||
+      name.scrollHeight > name.clientHeight || !lines.length ||
+      lines.some(line => line.top < bounds.top || line.bottom > bounds.bottom ||
+        line.left < bounds.left || line.right > bounds.right);
+  }).map(name => name.textContent));
+  expect(clipped).toEqual([]);
+}
 
 test("le code de récupération affiché à l’inscription permet une seule réinitialisation", async ({ page }) => {
   const identifier = `Recup${Date.now().toString(36)}`;
@@ -225,6 +242,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const [cardBox, kindBox, artBox] = await Promise.all([grimoireCard, grimoireCard.locator(".card-kind"), grimoireCard.locator(".card-art-window")].map(item => item.boundingBox()));
   expect((cardBox!.y + cardBox!.height - kindBox!.y) / cardBox!.height).toBeLessThan(.32);
   expect(artBox!.height / cardBox!.height).toBeGreaterThan(.60);
+  await expectUnclippedTitles(first.locator(".grimoire-leaf .card-full"));
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-spread.png` });
   await first.getByRole("button", { name: "Page suivante" }).click();
   await expect(first.locator(".grimoire-pages output")).toContainText("Page 2");
@@ -316,6 +334,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         await expect(preview).toBeHidden();
         const miniCards = page.locator(".hand-slot > .card");
         await miniCards.evaluateAll(cards => Promise.allSettled(cards.flatMap(card => card.getAnimations().map(animation => animation.finished))));
+        await expectUnclippedTitles(miniCards);
         const [left, center, right] = await Promise.all([miniCards.first(), miniCards.nth(2), miniCards.last()].map(card => card.boundingBox()));
         expect(left!.y).toBe(center!.y);
         expect(right!.y).toBe(center!.y);
@@ -329,6 +348,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         }
         await slots.nth(2).hover();
         await expect(preview.locator(".card-name")).toHaveText(await miniCards.nth(2).locator(".card-name").innerText());
+        await expectUnclippedTitles(preview);
         await expect(preview.locator(".card-body")).toBeVisible();
         await expect(preview.locator(".card-body")).toHaveText(await miniCards.nth(2).locator(".card-body").textContent() ?? "");
         expect(await preview.locator(".card-body").evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);

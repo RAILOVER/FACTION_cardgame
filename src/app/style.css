@@ -488,10 +488,11 @@ body:has(.hub-screen) { background: #291b2d; }
 .card.card-full.hero-card .card-art-window { inset: 8% 0 var(--art-end); }
 .card.card-full:is(.hero-card,[data-card-kind="equipment"],[data-card-kind="familiar"]) .card-picture .art { object-fit: contain; }
 .hand-slot:not([data-expanded]) .card.card-full { --art-end: 14%; }
-.card.card-full .card-name { position: absolute; z-index: 3; inset: 4% 6% auto; min-height: 0; height: 9%; padding: 0 13cqw;
+.card.card-full .card-name { position: absolute; z-index: 5; inset: 6% 6% auto; min-height: 9%; padding: 1px 13cqw;
   border: 1px solid #aa8655; border-radius: 5% / 22%; background: linear-gradient(100deg,#201714,#492f24,#211814);
   font: bold clamp(.5rem,6.1cqw,1.12rem)/1.05 Georgia,serif; text-wrap: balance; }
-.card.card-full .card-crest { z-index: 4; top: 5%; left: 8%; width: 10cqw; height: auto; }
+.card.card-full .card-name strong { display: block; min-width: 0; overflow: visible; overflow-wrap: anywhere; }
+.card.card-full .card-crest { z-index: 6; top: 7%; left: 8%; width: 10cqw; height: auto; }
 .card.card-full .card-name .gem { right: 4%; width: 5.5cqw; height: 5.5cqw; }
 .card.card-full.rarity-signature .gem { background: linear-gradient(135deg,#fff1c3,#d4a444,#704261); }
 .card.card-full .card-kind { position: absolute; z-index: 2; inset: var(--kind-top) 6% calc(100% - var(--body-top)); min-height: 0; margin: 0;
@@ -521,14 +522,14 @@ body:has(.hub-screen) { background: #291b2d; }
   border: 1px solid #b28d58; border-radius: .2rem; background: #211713; color: #fae4b7; font-size: 5.4cqw; }
 .hand-slot { flex: 0 0 auto; aspect-ratio: 5 / 7; height: 100%; }
 .hand-slot .card.card-full { height: auto; }
-.hand-slot .card.card-full .card-name { height: 24%; font-size: 9cqw; }
+.hand-slot .card.card-full .card-name { min-height: 24%; font-size: 9cqw; }
 .hand-slot .card.card-full .card-crest { top: 9%; }
 .hand-slot .card.card-full .card-name .gem { right: 4%; }
 .hand-slot .card.card-full .card-kind { inset: auto 6% 5%; font-size: 8cqw; font-weight: normal; }
 .hand-slot[data-engaged] { visibility: hidden; }
 .hand-slot[data-expanded] { z-index: 3; }
 .hand-slot[data-expanded] .card.card-full { position: absolute; width: clamp(7rem,19dvh,12rem); max-width: 39vw; inset: auto auto 0 0; filter: none; }
-.hand-slot[data-expanded] .card.card-full .card-name { height: 14%; font-size: 7cqw; }
+.hand-slot[data-expanded] .card.card-full .card-name { min-height: 14%; font-size: 7cqw; }
 .hand-slot[data-expanded] .card.card-full .card-kind { inset: var(--kind-top) 6% calc(100% - var(--body-top)); font-size: 4.5cqw; }
 .hand .hand-slot[data-expanded] .scene-card .card-body { display: block; }
 .duel-replay-card { max-width: 30dvh; }
