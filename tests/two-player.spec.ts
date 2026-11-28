@@ -983,6 +983,10 @@ for (const fixture of [
       expect(step.impacts).toContainEqual({ side: 1, hero: "RP1", delta: fixture.delta });
     }
     const id = `replay-${fixture.id}`;
+    if (fixture.id === "V38") {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.clock.install();
+    }
     await page.route("**/api/game", route => {
       switch (route.request().postDataJSON().op) {
         case "lobby": return route.fulfill({ json: { match: id } });
@@ -991,6 +995,7 @@ for (const fixture of [
       }
     });
     await page.goto("/");
+    if (fixture.id === "V38") await page.clock.pauseAt(Date.now() + 1000);
     await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
     await page.getByLabel("Identifiant").fill(`${fixture.id}${now.toString(36)}`);
     await page.getByLabel("Mot de passe").fill("local-test-password-123");
@@ -1022,6 +1027,10 @@ for (const fixture of [
       await page.screenshot({ path: `${evidence}-${fixture.id}.png` });
     }
     if (fixture.id === "V38") {
+      await expect(card).toHaveAttribute("data-phase", "reveal");
+      await page.clock.runFor(1500);
+      await expect(card).toHaveAttribute("data-phase", "effect");
+      await page.clock.runFor(650);
       const landing = page.locator('.duel-replay-card[data-phase="land"]');
       await expect(landing).toBeVisible();
       const ratio = await landing.evaluate(element => {
@@ -1032,6 +1041,7 @@ for (const fixture of [
         return width / height;
       });
       expect(ratio).toBeCloseTo(5 / 7, 2);
+      await page.clock.runFor(300);
       const heal = page.locator('.duel-float[data-effect="heal"][data-gem=hp]').filter({ hasText: "PV +1" });
       await expect(heal).toBeVisible();
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
