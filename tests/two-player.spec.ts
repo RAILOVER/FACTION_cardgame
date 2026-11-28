@@ -99,6 +99,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const tag = Date.now().toString(36);
   const evidence = process.env.FACTION_EVIDENCE;
   const jarlyEvidence = process.env.FACTION_JARLY_EVIDENCE;
+  const controlsEvidence = process.env.FACTION_DUEL_CONTROLS_EVIDENCE;
   async function register(page: Page, label: string) {
     await page.goto("/");
     await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
@@ -354,9 +355,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect.poll(() => first.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
     const src = await first.locator(`${roster} .art`).first().getAttribute("src");
-    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!.replace(".webp", "-arena.webp"));
+    await expect(first.locator(".duel-champions .art").nth(i)).toHaveAttribute("src", src!);
   }
-  await expect(first.locator(".duelist-portrait.opposing .art")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+  await expect(first.locator(".duelist-portrait .art").first()).toHaveCSS("transform", "none");
   await expect(first.locator(".duel-gems")).toHaveCount(2);
   await expect(first.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
   for (const page of [first, second]) {
@@ -410,19 +411,12 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await first.locator(".own-roster .fighter").first().focus();
   await expect(heroPreview).toBeVisible();
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
-  await first.locator(".duelist-portrait.opposing").focus();
+  await first.locator(".duelist-portrait").first().focus();
   await expect(heroPreview.locator(".card-name")).toHaveText(await first.locator(".enemy-roster .fighter .card-name").first().innerText());
   await active.getByRole("button", { name: /^Jarly Kyrk ·/ }).click();
-  const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2-arena.webp"]');
+  const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2.webp"]');
   await expect(jarlyPortrait).toBeVisible();
-  expect(await jarlyPortrait.evaluate(async (img: HTMLImageElement) => {
-    await img.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext("2d")!;
-    context.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
-    return context.getImageData(0, 0, 1, 1).data[3];
-  })).toBe(0);
+  await expect(jarlyPortrait).toHaveAttribute("src", await active.locator('.duel-roster .art[src="/cards/RP2.webp"]').getAttribute("src") ?? "");
   if (jarlyEvidence) {
     await active.mouse.move(0, 0);
     await active.screenshot({ path: `${jarlyEvidence}-arena.png` });
@@ -432,9 +426,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   if (jarlyEvidence) await active.screenshot({ path: `${jarlyEvidence}-preview.png` });
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
-  await active.getByRole("button", { name: "Confirmer le duel" }).click();
+  const confirmDuel = active.getByRole("button", { name: "Confirmer le duel" });
+  const waiting = (page: Page) => page.getByRole("status", { name: "En attente de l’adversaire" });
+  await expect(confirmDuel).toHaveAttribute("data-control", "play");
+  await expect(waiting(active === first ? second : first).locator("svg")).toBeVisible();
+  if (controlsEvidence) await active.screenshot({ path: `${controlsEvidence}-pair.png` });
+  await confirmDuel.click();
   for (const page of [first, second]) {
-    await expect(page.getByRole("heading", { name: "Cartes du duel" })).toBeVisible();
+    const pass = page.getByRole("button", { name: "Passer", exact: true });
+    await expect(pass).toHaveAttribute("data-control", "play");
     await expect(page.locator(".hand .card")).toHaveCount(5);
     await expect(page.locator(".hand .card-kind").first()).toBeVisible();
     await expect(page.locator(".hand .card-name").first()).toBeVisible();
@@ -496,15 +496,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(actionsBox!.y).toBeGreaterThan(rosterBox!.y);
         expect(actionsBox!.y + actionsBox!.height).toBeLessThanOrEqual(rosterBox!.y + rosterBox!.height);
         expect(actionsBox!.y + actionsBox!.height).toBeLessThan(handBox!.y);
-        for (const control of [
-          page.getByRole("heading", { name: "Cartes du duel" }),
-          page.getByText("Vous pouvez passer ou jouer une carte.", { exact: true }),
-          page.getByRole("button", { name: "Passer", exact: true }),
-        ]) {
-          const box = (await control.boundingBox())!;
-          expect(box.y).toBeGreaterThanOrEqual(actionsBox!.y);
-          expect(box.y + box.height).toBeLessThanOrEqual(actionsBox!.y + actionsBox!.height);
-        }
+        const controlBox = (await pass.boundingBox())!;
+        expect(controlBox.y).toBeGreaterThanOrEqual(actionsBox!.y);
+        expect(controlBox.y + controlBox.height).toBeLessThanOrEqual(actionsBox!.y + actionsBox!.height);
         const plate = (await page.locator(".duel-plate-own").boundingBox())!;
         expect(left!.x).toBeGreaterThan(plate.x + plate.width);
         const order = (await page.locator(".duelist-order").last().boundingBox())!;
@@ -525,8 +519,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await page.mouse.move(0, 0);
     await expect(page.locator(".hand-slot[data-expanded] > .card .card-name"))
       .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
-    await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
+    const engage = page.getByRole("button", { name: "Verrouiller les cartes" });
+    await expect(engage.locator("svg")).toBeVisible();
+    if (controlsEvidence && page === first) await first.screenshot({ path: `${controlsEvidence}-engage.png` });
+    await engage.click();
     if (page === first) {
+      await expect(waiting(first).locator("svg")).toBeVisible();
+      if (controlsEvidence) await first.screenshot({ path: `${controlsEvidence}-wait.png` });
       const engaged = first.getByLabel(/^Engagement 1 ·/);
       await expect(engaged).toBeVisible();
       await expect(engaged.locator(".card-name strong")).not.toBeEmpty();
@@ -592,8 +591,15 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   for (const page of [first, second]) {
     const resolution = page.locator(".compact-resolution[open] summary");
     if (await resolution.count()) await resolution.click();
-    await page.getByRole("button", { name: "Garder la main" }).click();
   }
+  await first.getByRole("button", { name: "Garder la main" }).click();
+  await expect(waiting(first).locator("svg")).toBeVisible();
+  await second.locator(".hand-pick").first().click();
+  const discard = second.getByRole("button", { name: "Défausser", exact: true });
+  await expect(discard).toHaveAttribute("data-control", "discard");
+  await expect(discard.locator("svg")).toBeVisible();
+  if (controlsEvidence) await second.screenshot({ path: `${controlsEvidence}-discard.png` });
+  await discard.click();
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();
   await first.reload();
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();

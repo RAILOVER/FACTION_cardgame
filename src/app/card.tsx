@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { boosterTactic, cards, factions, heroes, isActiveHero, type Card, type Class, type Hero, type Race } from "../lib/catalog";
+import { boosterTactic, cards, factions, heroes, type Card, type Class, type Hero, type Race } from "../lib/catalog";
 import type { ProposalDraft } from "../lib/card-proposals";
 import type { DuelStats } from "../lib/engine";
 
@@ -28,10 +28,9 @@ function Insignia({ id, compact }: { id: string; compact?: boolean }) {
   return <img src={`/ui/hero-medallions/${id}-${size}.webp`} width={size} height={size} alt="" />;
 }
 
-export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
+export function CardArt({ id, eager, position, fit }: { id: string; eager?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
-  const art = arena && isActiveHero(id) ? `${id}-arena` : id;
-  return <img key={id} className="art" src={`/cards/${art}.webp`}
+  return <img key={id} className="art" src={`/cards/${id}.webp`}
     width={hero ? 640 : 744} height={hero ? 960 : 600} alt="" loading={eager ? "eager" : "lazy"}
     decoding="async" style={position || fit ? { objectPosition: position, objectFit: fit } : undefined} onError={e => { e.currentTarget.dataset.unavailable = ""; }} />;
 }

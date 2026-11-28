@@ -321,6 +321,33 @@ function Tombstone({ id }: { id: string }) {
   return <img className="tombstone" src="/ui/fallen-reaper.svg" width={204} height={206} alt={`${heroes[id].name} · Éliminé`} />;
 }
 
+function DuelControlIcon({ kind }: { kind: "play" | "discard" | "wait" }) {
+  return <svg className="duel-control-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" strokeLinejoin="round">
+    {kind === "play" && <>
+      <path fill="#b57229" stroke="#3c2212" strokeWidth="3" d="M13 6 40 24 13 42Z" />
+      <path fill="#ffd980" stroke="#fff0be" strokeWidth="2" d="M14 7 38 23 14 38Z" />
+      <path stroke="#d19846" strokeWidth="2" d="M15 36 33 24 15 12" />
+    </>}
+    {kind === "discard" && <>
+      <path fill="#7a6860" stroke="#dabb8b" strokeWidth="2" d="M8 39V21a5 5 0 0 1 10 0v18M34 39V20a5 5 0 0 1 10 0v19" />
+      <path fill="#ad9781" stroke="#ffdb9b" strokeWidth="2" d="M16 39V15a9 9 0 0 1 18 0v24Z" />
+      <path stroke="#3c251c" strokeWidth="2.4" strokeLinecap="round" d="M25 14v15m-5-10h10M13 23v8m-2-5h4m24-4v8m-2-5h4" />
+      <path stroke="#ffe0a4" strokeWidth="2" strokeLinecap="round" d="M5 39h40" />
+    </>}
+    {kind === "wait" && <>
+      <path fill="#51412d" stroke="#bb9d64" strokeWidth="2" d="M12 7h24v5c0 5-5 8-9 12 4 4 9 7 9 12v5H12v-5c0-5 5-8 9-12-4-4-9-7-9-12Z" />
+      <path fill="#ffce72" d="M17 14h14l-7 7Zm7 15 8 8H16Z" />
+      <path stroke="#ffe7a8" strokeWidth="3.5" strokeLinecap="round" d="M9 7h30M9 41h30" />
+    </>}
+  </svg>;
+}
+
+function DuelControl({ kind, label, disabled, onClick }: { kind: "play" | "discard"; label: string; disabled: boolean; onClick: () => void }) {
+  return <button type="button" className="duel-control" data-control={kind} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <DuelControlIcon kind={kind} />
+  </button>;
+}
+
 function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boolean }) {
   const recent = game.duelHistory.filter(duel => includeCurrent || duel.turn !== game.turn).flatMap(duel =>
     duel.steps.filter(step => step.card || step.defeated?.length).map(step => ({ duel, step }))).slice(-6).reverse();
@@ -489,9 +516,10 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     };
     return <div className={`duel-hero f${stats.faction}`} data-duelist={`${s}-${hero.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       {dead ? <Tombstone id={hero.id} /> :
-        <div className={`duelist-portrait${s !== side ? " opposing" : ""}`} tabIndex={0} aria-label={`Examiner ${stats.name}`}
-          onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}
-          style={{ "--portrait-setting": `url(/cards/${hero.id}.webp)` } as CSSProperties}><CardArt id={hero.id} eager arena /></div>}
+        <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
+          onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}>
+          <CardArt id={hero.id} eager />
+        </div>}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {g.phase !== "done" && !dead && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
@@ -524,23 +552,24 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
               {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
             </span>)}</div>;
       })}</div>
-      {g.phase === "discard" && !g.locked && <button className="next-turn" title="Tour suivant" aria-label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })}>❯</button>}
       <time>{left} s</time>
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
     {detail && !targets.length && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detail.stats} eager inspection /></aside>}
     {g.phase !== "done" && <>
       <div className="arena-actions">
-      {g.phase === "pair" && <div className="toolbar"><p>{active ? "Sélectionnez un personnage sur chaque ligne." : "L’adversaire choisit le duel."}</p>
-        {active && <button className="primary" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })}>Confirmer le duel</button>}</div>}
-      {g.phase === "play" && <><h3>Cartes du duel</h3>
-        {g.locked ? <p>Choix verrouillé. En attente de l’adversaire.</p> : <>
+      {(g.phase === "pair" ? !active : g.locked) ?
+        <span className="duel-control" data-control="wait" role="status" aria-label="En attente de l’adversaire" title="En attente de l’adversaire"><DuelControlIcon kind="wait" /></span> :
+        g.phase === "pair" ? <>
+          <p>Sélectionnez un personnage sur chaque ligne.</p>
+          <DuelControl kind="play" label="Confirmer le duel" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })} />
+        </> : g.phase === "play" ? <>
           {targets.length > 0 && <div className="toolbar"><b>Choisissez une cible</b>{targets.map(p => <button key={`${p.index}-${p.target}`} disabled={busy} onClick={() => chooseTarget(p)}>{candidate(p)}</button>)}<button onClick={() => setTargetCard(undefined)}>Annuler le ciblage</button></div>}
-          <p>{picks.length ? picks.map(candidate).join(" puis ") : "Vous pouvez passer ou jouer une carte."}</p>
-          <div className="toolbar"><button className="primary" disabled={busy || targets.length > 0} onClick={engage}>{picks.length ? "Verrouiller les cartes" : "Passer"}</button>
-            {picks.length > 0 && <button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button>}</div></>}
-      </>}
-      {g.phase === "discard" && g.locked && <p>En attente de l’adversaire.</p>}
+          {picks.length > 0 && <p>{picks.map(candidate).join(" puis ")}</p>}
+          <div className="toolbar"><DuelControl kind="play" label={picks.length ? "Verrouiller les cartes" : "Passer"} disabled={busy || targets.length > 0} onClick={engage} />
+            {picks.length > 0 && <button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button>}</div>
+        </>
+        : <DuelControl kind="discard" label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })} />}
       </div>
       <div className="hand" role="group" aria-label="Votre main">{g.hand.map((id, i) => {
         const eligible = choices.some(p => p.index === i);
