@@ -22,7 +22,7 @@
 | Chudus | Il travaille dans l’ombre de Chadus, qui détourne l’attention. Quand son frère tombe, sa colère devient un savoir qui ne s’efface pas. |
 | Chadus | L’improvisateur attire les regards et transforme les trouvailles de son frère en Esprit. Son Brutal Mog ne se joue pas sans lui. |
 | Hald | Le maître de hache forge et attaque dans le même geste, avant que le fer ne refroidisse. |
-| Jarly Kyrk | La capitaine abrite son équipage derrière son écu cabossé, puis donne le signal de l’action. |
+| Jarly Kyrk | Le capitaine abrite son équipage derrière son écu cabossé, puis donne le signal de l’action. |
 | Yrsa | La guetteuse au corbeau attend le mauvais appui pour frapper, surtout quand l’adversaire a l’initiative. |
 | Styr | Son bras de fer sert d’étau : il peut retremper une lame sans interrompre sa manœuvre. |
 | Runa | La graveuse donne d’abord une protection au clan, puis transforme la tenue du bouclier en occasion d’agir. |

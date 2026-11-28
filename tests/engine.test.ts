@@ -995,6 +995,28 @@ test("sans héroïne, Hypergamy donne un Esprit de duel; Seethe exige la mort de
   assert.equal(seethe.players[0].line[1].lastingSpirit, 3);
 });
 
+test("Hypergamy n’absorbe pas la première carte de Jarly, même si Yrsa vit en réserve", () => {
+  for (const yrsaAlive of [true, false]) {
+    const s = state();
+    s.players[0].line[0].id = "BP8";
+    s.players[1].line[0].id = "RP2";
+    s.players[1].line[1].id = "RP3";
+    s.players[1].line[1].dead = !yrsaAlive;
+    s.players[1].line[2].dead = true;
+    s.players[0].hand = ["B40"];
+    s.players[1].hand = ["R06"];
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    const end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [{ index: 0 }] }, 3, min);
+    const hypergamy = end.duel?.steps.find(step => step.card === "B40");
+    const jarlyPlay = end.duel?.steps.find(step => step.card === "R06");
+    assert.ok(hypergamy && jarlyPlay);
+    assert.equal(jarlyPlay.cancelled, undefined);
+    assert.equal(jarlyPlay.absorbed, undefined);
+    assert.equal(hypergamy.statChanges?.find(stat => stat.stat === "spi")?.delta, yrsaAlive ? undefined : 1);
+    assert.equal(end.players[0].line[0].lastingSpirit, undefined);
+  }
+});
+
 test("les bonus ordinaires ne persistent pas, même quand ils modifient l’Esprit affiché", () => {
   const s = state();
   s.players[0].hand = ["N03"];
