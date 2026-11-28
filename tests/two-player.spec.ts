@@ -221,6 +221,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(deckSignature).toBeVisible();
   await expect(deckSignature).toHaveCSS("color", "rgb(240, 201, 120)");
   await expect(first.locator(".grimoire-leaf .card-tile")).toHaveCount(8);
+  const grimoireCard = first.locator(".grimoire-leaf .card-full").first();
+  const [cardBox, kindBox, artBox] = await Promise.all([grimoireCard, grimoireCard.locator(".card-kind"), grimoireCard.locator(".card-art-window")].map(item => item.boundingBox()));
+  expect((cardBox!.y + cardBox!.height - kindBox!.y) / cardBox!.height).toBeLessThan(.32);
+  expect(artBox!.height / cardBox!.height).toBeGreaterThan(.60);
   if (evidence) await first.screenshot({ path: `${evidence}-grimoire-spread.png` });
   await first.getByRole("button", { name: "Page suivante" }).click();
   await expect(first.locator(".grimoire-pages output")).toContainText("Page 2");
@@ -625,8 +629,10 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   if (evidence) await page.screenshot({ path: `${evidence}-death.png` });
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toBeVisible();
-  await expect(page.locator('[data-fighter="0-BP7"] .tombstone-topper img')).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
-  await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toContainText("Éliminé");
+  await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toHaveAttribute("src", "/ui/fallen-reaper.svg");
+  await expect(page.locator('[data-duelist="0-BP7"] .tombstone')).toHaveAttribute("alt", "Chudus · Éliminé");
+  await expect(page.locator('[data-duelist="1-RP3"] .tombstone')).toBeVisible();
+  await expect(page.locator('[data-duelist="0-BP7"] .duel-gems')).toHaveCount(0);
   if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
   const history = page.getByRole("region", { name: "Historique du duel" });
   await expect(history).toBeVisible();

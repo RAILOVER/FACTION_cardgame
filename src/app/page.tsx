@@ -300,11 +300,7 @@ function MatchArena(props: ArenaProps) {
 }
 
 function Tombstone({ id }: { id: string }) {
-  const { name, faction } = heroes[id];
-  return <span className="tombstone">
-    <span className="tombstone-topper" aria-hidden="true"><img src={`/ui/emblem-${emblems[faction]}-mono.webp`} alt="" /></span>
-    <strong>{name}</strong><small>Éliminé</small>
-  </span>;
+  return <img className="tombstone" src="/ui/fallen-reaper.svg" width={204} height={206} alt={`${heroes[id].name} · Éliminé`} />;
 }
 
 function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boolean }) {
@@ -398,7 +394,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
-      {Object.values(f.attached).map(a => {
+      {!dead && Object.values(f.attached).map(a => {
         const target = targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === a.serial) : undefined;
         return <span key={a.serial} data-target={targets.length && targetKind === "attachment" ? target ? "legal" : "illegal" : undefined} title={`${nameOf(a.id)}${a.charges === undefined ? "" : ` · ${a.charges} charge(s)`}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
         <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
@@ -446,7 +442,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         <div className={`duelist-portrait${s !== side ? " opposing" : ""}`} tabIndex={0} aria-label={`Examiner ${stats.name}`}
           onPointerEnter={inspect} onPointerLeave={() => setDetail(undefined)} onFocus={inspect} onBlur={() => setDetail(undefined)}
           style={{ "--portrait-setting": `url(/cards/${hero.id}.webp)` } as CSSProperties}><CardArt id={hero.id} eager arena /></div>}
-      <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />
+      {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {g.phase !== "done" && !dead && !replay.step?.card && <p className="duelist-order"><strong>{stats.name}</strong> · {stats.order}</p>}
     </div>;

@@ -10,8 +10,8 @@ const cardKinds = {
   Sortilège: ["spell", "✧"], Théurgie: ["theurgy", "☼"],
 };
 const artCrops: Record<string, { inset?: string; position?: string; fit?: "contain" | "cover" }> = {
-  B23: { inset: "16% 2% auto", position: "center", fit: "contain" },
-  B40: { inset: "17% 4% auto", position: "center", fit: "contain" },
+  B23: { inset: "8% 2% var(--art-end)", position: "center", fit: "contain" },
+  B40: { inset: "8% 4% var(--art-end)", position: "center", fit: "contain" },
   V23: { position: "center 42%" },
   V39: { position: "center 36%" },
 };
@@ -59,7 +59,6 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
   const order = hero?.order;
   const effect = hero ? hero.ability : card.text;
   const tactic = hero && boosterTactic(id);
-  const dense = (effect?.length ?? 0) + (order?.length ?? 0) + (tactic ? tactic.length : 0) >= 220;
   const reminder = !hero && [
     "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
@@ -95,7 +94,7 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
     return () => observer.disconnect();
   }, [id, compact, expanded, inspection]);
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
-    data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-dense={dense || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
+    data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
       <span className={`card-art-window${artOverlay !== undefined ? " signature-picture" : ""}`} style={crop && { inset: crop.inset }}>
         <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
