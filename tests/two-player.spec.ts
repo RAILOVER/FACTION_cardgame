@@ -19,7 +19,12 @@ async function expectUnclippedTitles(cards: Locator) {
   expect(clipped).toEqual([]);
 }
 
-async function expectHeroCorner(card: Locator) {
+async function expectHeroCorner(card: Locator, size = 192) {
+  const medallions = card.locator(".hero-marks img");
+  await expect(medallions).toHaveCount(3);
+  await expect.poll(() => medallions.evaluateAll(images =>
+    images.map(img => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight])
+  )).toEqual(Array.from({ length: 3 }, () => [size, size]));
   const bounds = (await card.boundingBox())!;
   const faction = (await card.locator(".hero-faction-mark").boundingBox())!;
   const race = (await card.locator(".hero-race-mark").boundingBox())!;
@@ -200,7 +205,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
-  await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark use")).toHaveAttribute("href", "/ui/hero-insignia.svg#ophir");
+  await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark img")).toHaveAttribute("src", "/ui/hero-medallions/ophir-192.webp");
   const heroCard = first.locator(".catalog .hero-card").first();
   await expectHeroCorner(heroCard);
   if (evidence) {
@@ -322,7 +327,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
   await first.setViewportSize({ width: 800, height: 450 });
   const miniHero = first.locator(".own-roster .hero-card").first();
-  await expectHeroCorner(miniHero);
+  await expectHeroCorner(miniHero, 64);
   for (const [hero, preceding] of [[miniHero, first.locator(".arena-rail h2")], [first.locator(".enemy-roster .hero-card").first(), first.locator(".duel-plate-enemy")]]) {
     const badge = (await hero.locator(".hero-faction-mark").boundingBox())!;
     const hud = (await preceding.boundingBox())!;
@@ -345,7 +350,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(await heroPreview.locator(".stat-gem").evaluateAll(gems => gems.map(gem => gem.getAttribute("data-stat"))))
     .toEqual(["spirit", "attack", "defense", "hp"]);
   await expect(heroPreview.locator('[data-stat="hp"] b')).toHaveText(/^\d+\/\d+$/);
-  await expect(heroPreview.locator(".hero-faction-mark svg")).toBeVisible();
+  await expect(heroPreview.locator(".hero-faction-mark img")).toBeVisible();
   await expect(heroPreview.locator(".hero-race-mark").first()).toBeVisible();
   await expect(heroPreview.getByRole("img", { name: /^Classe : / })).toBeVisible();
   await expectHeroCorner(heroPreview.locator(".hero-card"));

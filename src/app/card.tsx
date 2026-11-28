@@ -22,8 +22,9 @@ const classMarks: Record<Class, string> = {
   Mage: "mage", Combattant: "combattant", Maraudeur: "maraudeur", Prêtre: "pretre",
 };
 
-function Insignia({ id }: { id: string }) {
-  return <svg aria-hidden="true" viewBox="0 0 32 32"><use href={`/ui/hero-insignia.svg#${id}`} /></svg>;
+function Insignia({ id, compact }: { id: string; compact?: boolean }) {
+  const size = compact ? 64 : 192;
+  return <img src={`/ui/hero-medallions/${id}-${size}.webp`} width={size} height={size} alt="" />;
 }
 
 export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
@@ -112,9 +113,9 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
         {artOverlay}
       </span>
       {hero ? <span className="hero-marks">
-        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} /></span>
-        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} /></span>
-        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} /></span>
+        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} compact={compact} /></span>
+        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} compact={compact} /></span>
+        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} compact={compact} /></span>
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}

@@ -248,17 +248,10 @@ body:has(.hub-screen) { background: #291b2d; }
 .stat-gem img { width: 100%; aspect-ratio: .82; object-fit: contain; filter: drop-shadow(0 1px 2px #130a05); }
 .stat-gem b { position: absolute; inset: auto 0 15%; text-align: center; color: #fff7e4;
   font: bold calc(var(--gem-size, 1.65rem) * .31)/1 Georgia,serif; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-.hero-card.fB { --insignia-ring: #72c8ff; --insignia-fill: #1562bb; }
-.hero-card.fR { --insignia-ring: #ff9475; --insignia-fill: #b72620; }
-.hero-card.fV { --insignia-ring: #92df84; --insignia-fill: #12773a; }
 .hero-marks { position: absolute; z-index: 6; top: -3cqw; left: -3cqw; display: grid; grid-template-columns: auto auto; place-items: center; gap: .8cqw; }
-.hero-marks > span { display: grid; place-items: center; width: 12.1cqw; aspect-ratio: 1;
-  border: max(1px,1.35cqw) solid #ff795c; border-radius: 50%; background: #a22023;
-  box-shadow: 0 0 0 1px #2c0f12; }
-.hero-marks > .hero-faction-mark { width: 22cqw; border: max(2px,2.5cqw) solid var(--insignia-ring);
-  background: radial-gradient(circle at 39% 30%, var(--insignia-fill) 42%, color-mix(in srgb,var(--insignia-fill),#050821 45%));
-  box-shadow: 0 0 0 1px #221523, 0 2px 4px #100906b3; }
-.hero-marks svg { width: 88%; height: 88%; }
+.hero-marks > span { width: 12.1cqw; aspect-ratio: 1; }
+.hero-marks > .hero-faction-mark { width: 22cqw; }
+.hero-marks img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px #130a05); }
 .hero-marks > .hero-class-mark { grid-area: 2 / 1; }
 .card-compact .hero-marks { top: calc(-3cqw - 4px); left: calc(-3cqw - 4px); }
 .rarity-signature { --f: #e9bb69; }
