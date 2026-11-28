@@ -394,6 +394,23 @@ function DuelControl({ kind, label, disabled, onClick }: { kind: "play" | "disca
   </button>;
 }
 
+function DuelTimer({ deadline, duration }: { deadline: number; duration: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = setInterval(tick, 125);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  const left = Math.max(0, Math.min(duration, deadline - now));
+  const fraction = left / duration;
+  const color = fraction > 0.5 ? "green" : fraction > 0.2 ? "orange" : "red";
+  return <div className="duel-timer" data-color={color} role="progressbar" aria-label="Temps restant"
+    aria-valuenow={Math.round(fraction * 100)} aria-valuetext={`${Math.ceil(left / 1000)} s`}>
+    <span style={{ transform: `scaleX(${fraction})` }} />
+  </div>;
+}
+
 function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boolean }) {
   const recent = game.duelHistory.filter(duel => includeCurrent || duel.turn !== game.turn).flatMap(duel =>
     duel.steps.filter(step => step.card || step.defeated?.length).map(step => ({ duel, step }))).slice(-6).reverse();
@@ -433,12 +450,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
   const [engaged, setEngaged] = useState<{ id: string; x: number; y: number; width: number }[]>([]);
   const arena = useRef<HTMLElement>(null);
-  const [left, setLeft] = useState(0), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false);
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
-  useEffect(() => {
-    const tick = () => setLeft(Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000)));
-    tick(); const id = setInterval(tick, 250); return () => clearInterval(id);
-  }, [g.deadline]);
   useEffect(() => { if (g.phase === "done") onFinish(); }, [g.phase, onFinish]);
   useLayoutEffect(() => {
     if (!engaged.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -592,6 +605,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
     <span className="initiative-coin" title={s === g.active ? "Joue en premier" : "Joue en second"}>{s === g.active ? "1" : "2"}</span>
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
+  const canChain = g.phase === "play" && !g.locked && picks.length > 0 && (g.second[picks[0].index]?.length ?? 0) > 0;
   return <section className="arena arena-canvas" ref={arena}>
     {plate(vs)}{plate(side)}
     <div className="duel-roster enemy-roster">{line(vs)}</div>
@@ -603,36 +617,38 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
         const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
         const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
         return <div className="rail-row" key={owner} data-camp={owner === side ? "own" : "enemy"} role="group"
-          aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{committed.length ? steps.slice(first, first + 2).map(({ step, i }) => i < replay.revealed ?
+          aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{steps.length ? steps.slice(first, first + 2).filter(({ i }, n) => n === 0 || i <= replay.revealed).map(({ step, i }) => i < replay.revealed ?
           <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager /></span></span> :
           <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
-          owner === vs ? [0, 1].map(i => <span key={i} className="rail-card" aria-label={i === 0 ? "Engagement adverse" : undefined} aria-hidden={i === 1 || undefined}>
-            <span className={i === 0 && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>{i + 1}</span>
-          </span>) :
-            [0, 1].map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
+          owner === vs ? <span className="rail-card" aria-label="Engagement adverse">
+            <span className={g.phase === "play" && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>1</span>
+          </span> :
+            (canChain || engaged.length > 1 ? [0, 1] : [0]).map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
               {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
             </span>)}</div>;
       })}</div>
-      <time>{left} s</time>
+      {g.phase !== "done" && <div className="duel-phase-control">
+        {(g.phase === "pair" ? !active : g.locked) ?
+          <span className="duel-control" data-control="wait" role="status" aria-label="En attente de l’adversaire" title="En attente de l’adversaire"><DuelControlIcon kind="wait" /></span> :
+          g.phase === "pair" ? <DuelControl kind="play" label="Confirmer le duel" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })} /> :
+          g.phase === "play" ? <DuelControl kind="play" label={picks.length ? "Verrouiller les cartes" : "Passer"} disabled={busy || targets.length > 0} onClick={engage} /> :
+          <DuelControl kind="discard" label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })} />}
+      </div>}
     </div>
     {g.duel && <details className="compact-resolution"><summary>Résolution en N</summary><DuelTimeline duel={g.duel} /></details>}
     {detail && !targets.length && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detail.stats} eager inspection /></aside>}
     {g.phase !== "done" && <>
       <div className="arena-actions">
-      {(g.phase === "pair" ? !active : g.locked) ?
-        <span className="duel-control" data-control="wait" role="status" aria-label="En attente de l’adversaire" title="En attente de l’adversaire"><DuelControlIcon kind="wait" /></span> :
-        g.phase === "pair" ? <>
-          <p>Sélectionnez un personnage sur chaque ligne.</p>
-          <DuelControl kind="play" label="Confirmer le duel" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })} />
-        </> : g.phase === "play" ? <>
+        {g.phase === "pair" && active && <p>Sélectionnez un personnage sur chaque ligne.</p>}
+        {g.phase === "play" && !g.locked && <>
           {targets.length > 0 && <div className="toolbar"><b>Choisissez une cible</b>{targets.map(p => <button key={`${p.index}-${p.target}`} disabled={busy} onClick={() => chooseTarget(p)}>{candidate(p)}</button>)}<button onClick={() => setTargetCard(undefined)}>Annuler le ciblage</button></div>}
           {picks.length > 0 && <p>{picks.map(candidate).join(" puis ")}</p>}
-          <div className="toolbar"><DuelControl kind="play" label={picks.length ? "Verrouiller les cartes" : "Passer"} disabled={busy || targets.length > 0} onClick={engage} />
-            {picks.length > 0 && <button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button>}</div>
-        </>
-        : <DuelControl kind="discard" label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })} />}
+          {picks.length > 0 && <div className="toolbar"><button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button></div>}
+        </>}
       </div>
-      <div className="hand" role="group" aria-label="Votre main">{g.hand.map((id, i) => {
+      <div className="hand" role="group" aria-label="Votre main">
+      <DuelTimer deadline={g.deadline} duration={g.phaseDuration} />
+      {g.hand.map((id, i) => {
         const eligible = choices.some(p => p.index === i);
         const available = !busy && !g.locked && (g.phase === "discard" || eligible);
         const selected = picks.some(p => p.index === i) || drops.includes(i);

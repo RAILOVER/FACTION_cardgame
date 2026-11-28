@@ -326,6 +326,44 @@ test("un soin peut éviter la mort, la fatigue attend la clôture et les délais
   assert.match(expired.reason!, /Forfait/);
 });
 
+test("à l’expiration, le serveur joue sans carte pour le retardataire même au troisième délai", () => {
+  const initial = state();
+  initial.players[0].hand = ["N04"];
+  initial.players[1].hand = ["N04"];
+  initial.players[1].missed = 2;
+  const paired = perform(initial, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  const locked = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min);
+  assert.equal(advanceExpired(locked, locked.deadline - 1, min), locked);
+  const resolved = advanceExpired(locked, locked.deadline, min);
+  assert.equal(resolved.phase, "discard");
+  assert.equal(resolved.winner, null);
+  assert.deepEqual(resolved.committed, [[{ index: 0, target: undefined }], []]);
+  assert.deepEqual(resolved.duel?.steps.filter(step => step.card).map(step => [step.side, step.card]), [[0, "N04"]]);
+  assert.deepEqual(resolved.players[1].hand, ["N04"]);
+  assert.equal(resolved.players[1].missed, 3);
+
+  const neither = advanceExpired(paired, paired.deadline, min);
+  assert.equal(neither.phase, "discard");
+  assert.deepEqual(neither.committed, [[], []]);
+  assert.ok(neither.duel?.steps.every(step => !step.card));
+});
+
+test("la sélection expirée choisit les premiers héros disponibles et la défausse expirée garde la main", () => {
+  const initial = state();
+  initial.players[0].line[0].dead = true;
+  initial.players[1].line[0].tilted = true;
+  const paired = advanceExpired(initial, initial.deadline, min);
+  assert.deepEqual(paired.pair, [1, 1]);
+  assert.equal(paired.deadline - initial.deadline, 45_000);
+  const resolved = perform(perform(paired, 0, { kind: "play", picks: [] }, paired.deadline - 1, min), 1, { kind: "play", picks: [] }, paired.deadline - 1, min);
+  const waiting = perform(resolved, 0, { kind: "discard", indices: [0] }, resolved.deadline - 1, min);
+  const next = advanceExpired(waiting, waiting.deadline, min);
+  assert.equal(next.turn, 2);
+  assert.deepEqual(next.players[1].hand, waiting.players[1].hand);
+  assert.deepEqual(next.players[1].discard, waiting.players[1].discard);
+  assert.equal(next.players[0].discard.at(-1), waiting.players[0].hand[0]);
+});
+
 test("Brutal Mog se débloque avec Chadus, exige Chudus vivant et ne s’enchaîne pas", () => {
   assert.equal(baseCollection.B23, undefined);
   const otherCommons = Object.fromEntries(Object.keys(cards)

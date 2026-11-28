@@ -184,12 +184,12 @@ export function advanceExpired(input: State, now: number, rng: Random): State {
     const t = s.deadline;
     const pending = s.phase === "pair" ? [s.active] : sides.filter(i => !(s.phase === "play" ? s.committed[i] : s.discarded[i]));
     const forfeits = pending.filter(i => ++s.players[i].missed >= 3);
-    if (forfeits.length) {
+    if (s.phase === "play") {
+      for (const i of pending) play(s, i, [], t, rng);
+    } else if (forfeits.length) {
       finish(s, forfeits.length === 2 ? "draw" : other(forfeits[0]), "Forfait : délais expirés");
     } else if (s.phase === "pair") {
       pair(s, s.players[s.active].line.findIndex(ready), s.players[other(s.active)].line.findIndex(ready), t);
-    } else if (s.phase === "play") {
-      for (const i of pending) play(s, i, [], t, rng);
     } else {
       for (const i of pending) discard(s, i, [], t);
     }
@@ -734,7 +734,7 @@ export function matchSummary(s: State) {
 export function playerView(s: State, side: Side) {
   const { phase, turn, deadline, active, pair, winner, reason, log, duel } = s;
   const p = s.players[side];
-  return { phase, turn, deadline, active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined, duelHistory: s.duelHistory ?? [], summary: matchSummary(s),
+  return { phase, turn, deadline, phaseDuration: phase === "done" ? 0 : phaseTime[phase], active, pair, winner, reason, log, side, duel: duel?.turn === turn ? duel : undefined, duelHistory: s.duelHistory ?? [], summary: matchSummary(s),
     players: s.players.map(({ line, deck, hand, discard, score, bonusDraws }) => ({ line, handCount: hand.length, deckCount: deck.length, discardCount: discard.length, score, bonusDraws: bonusDraws ?? 0 })),
     hand: p.hand, locked: phase === "play" ? s.committed[side] !== null : phase === "discard" ? s.discarded[side] !== null : false,
     commitments: s.committed.map(value => value !== null),
