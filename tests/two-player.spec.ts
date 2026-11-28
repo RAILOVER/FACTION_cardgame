@@ -96,6 +96,16 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
     try {
       const screen = await context.newPage();
       await screen.goto(page.url());
+      const featured = screen.getByRole("region", { name: "Cartes à la une" });
+      await expect(featured.locator(".card-flat")).toHaveCount(8);
+      await expect(screen.locator(".account-home .deck-active")).toContainText("Deck :");
+      const landingDock = (await screen.getByRole("navigation", { name: "Menu principal" }).boundingBox())!;
+      const featuredBounds = (await featured.boundingBox())!;
+      const gap = landingDock.y - featuredBounds.y - featuredBounds.height;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(height * .05);
+      if (process.env.FACTION_HUB_EVIDENCE && deviceScaleFactor === 1.5 && [853, 1280].includes(width))
+        await screen.screenshot({ path: `${process.env.FACTION_HUB_EVIDENCE}-jouer-${width}.png` });
       await screen.getByRole("button", { name: "Collection", exact: true }).click();
       const mast = await screen.locator(".account-screen .masthead").boundingBox();
       const dock = await screen.getByRole("navigation", { name: "Menu principal" }).boundingBox();

@@ -1061,7 +1061,7 @@ export default function Home() {
   const openingPack = shop && !!draw;
   const landing = !!profile && tab === "Jouer";
   const opponents = recent?.owner === accountId ? recent?.opponents : undefined;
-  const featured = starterDecks.map(deck => deck.heroes[0]);
+  const featured = [...new Set(starterDecks.flatMap(deck => [deck.heroes[0], ...deck.cards.slice(0, 4)]))].slice(0, 8);
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"} controlsHost={combatAudioHost}><main inert={!!view} aria-hidden={view ? true : undefined}
@@ -1088,19 +1088,35 @@ export default function Home() {
         <div className="progress-row"><img src="/ui/combat.webp" alt="" /><span><strong>{profile.wins}</strong> {profile.wins === 1 ? "victoire" : "victoires"}</span></div>
         <div className="progress-row"><img src="/ui/collection.webp" alt="" /><span><strong>{Object.values(profile.collection).filter(Boolean).length}</strong> cartes différentes</span></div>
       </AccountRail>}
-      {(tab === "Jouer" || tab === "Partie privée") && <section className={`panel lobby-panel${tab === "Partie privée" ? " private-lobby-panel" : ""}`}>
-        {landing && <div className="account-banner" aria-hidden="true" />}
-        <h2>Arène</h2>
-        {lobby.match && !view ? <p>Préparation de la partie…</p> : tab === "Jouer" ? (lobby.queued ? <p>En file « Combat » : recherche d’un adversaire…</p> : <div className="lobby-actions">
+      {landing && <div className="account-home">
+        <section className="e-window lobby-panel">
+          <div className="account-banner"><h2>Arène</h2></div>
+          <div className="lobby-actions">
+          {lobby.match && !view ? <p role="status">Préparation de la partie…</p> : lobby.queued ? <p role="status">En file « Combat » : recherche d’un adversaire…</p> : <>
           <button className="primary combat-launch" disabled={busy || !!lobby.code} onClick={() => enter("queue")}><img src="/ui/combat.webp" alt="" /> Combat</button>
-          <button className="private-launch" onClick={() => setTab("Partie privée")}>
+          <button className="private-launch e-btn-gold" onClick={() => setTab("Partie privée")}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9m1.5-1.5 2 2m0-4 2 2"/></svg>
             Partie privée
           </button>
+          </>}
           <div className="deck-active"><p>Deck : {profile.decks[deckId]?.name ?? profile.decks.B?.name}</p>
             <details className="landing-deck"><summary>Deck actif</summary>{deckChoice}</details>
           </div>
-        </div>) : <>
+          {(lobby.queued || lobby.code) && <button className="e-btn-secondary" disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
+          </div>
+        </section>
+        <section className="e-window account-featured" aria-labelledby="featured-title">
+          <h2 id="featured-title">Cartes à la une</h2>
+          <ul>{featured.map(id => <li key={id}><CardFace id={id} variant="flat" eager /></li>)}</ul>
+          <div className="featured-links">
+            <button className="e-btn-gold" aria-label="Voir la Collection" onClick={() => setTab("Collection")}>Collection</button>
+            <button className="e-btn-gold" aria-label="Voir la Boutique" onClick={() => setTab("Boosters")}>Boutique</button>
+          </div>
+        </section>
+      </div>}
+      {tab === "Partie privée" && <section className="panel lobby-panel private-lobby-panel">
+        <h2>Arène</h2>
+        {lobby.match && !view ? <p>Préparation de la partie…</p> : <>
         <h3>Partie privée</h3>
         {deckChoice}
         {lobby.code ? <p>Code à partager : <strong data-testid="lobby-code" className="code">{lobby.code}</strong>{" "}
@@ -1110,9 +1126,6 @@ export default function Home() {
           <button disabled={busy || code.trim().length !== 8 || !!lobby.queued} onClick={() => enter("join")}>Rejoindre</button></div>}
         </>}
         {(lobby.queued || lobby.code) && <button disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
-      </section>}
-      {landing && <section className="panel account-featured" aria-label="Les factions">
-        <h2>Les factions</h2><div>{featured.map(id => <figure key={id}><CardArt id={id} eager /><figcaption>{nameOf(id)}</figcaption></figure>)}</div>
       </section>}
       {showRails && <SocialRail onInvite={() => setTab("Partie privée")}>
         <h3>Adversaires récents</h3>
