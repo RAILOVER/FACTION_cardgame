@@ -595,7 +595,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
         soundCue("select");
         if (s === side) setOwn(i); else setEnemy(i);
       }}>
-      {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
+      {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager variant="flat">
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
@@ -724,7 +724,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill }: ArenaP
         return <div key={i} className="hand-slot" data-expanded={expanded || undefined} data-engaged={g.phase === "play" && selected && engaged.length > 0 || undefined} data-selected={selected} data-unplayable={unplayable || undefined}
           tabIndex={available ? undefined : 0} onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
-          <CardFace id={id} eager expanded={expanded} />
+          <CardFace id={id} eager expanded={expanded} variant={expanded ? "ornate" : "flat"} />
           {available && <button className="hand-pick" aria-label={nameOf(id)} aria-pressed={selected} onClick={() => {
             if (g.phase === "discard") setDrops(drops.includes(i) ? drops.filter(n => n !== i) : [...drops, i]);
             else {

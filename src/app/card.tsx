@@ -60,6 +60,7 @@ type CardProps = {
   eager?: boolean;
   artOverlay?: ReactNode;
   compact?: boolean;
+  variant?: "flat" | "ornate";
   expanded?: boolean;
   inspection?: boolean;
   browserPreview?: boolean;
@@ -70,7 +71,7 @@ type CardProps = {
 type ProposalFace = Omit<CardProps, "id"> & { proposal: ProposalDraft; imageUrl?: string };
 
 export function CardFace(props: CardProps | ProposalFace) {
-  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, browserPreview, pulse, children } = props;
+  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, variant, expanded, inspection, browserPreview, pulse, children } = props;
   const id = "id" in props ? props.id : "";
   const draft = "proposal" in props ? props.proposal : undefined;
   const imageUrl = "imageUrl" in props ? props.imageUrl : undefined;
@@ -126,7 +127,22 @@ export function CardFace(props: CardProps | ProposalFace) {
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
     return () => observer.disconnect();
-  }, [id, hero, draft, compact, expanded, inspection, browserPreview]);
+  }, [id, hero, draft, compact, variant, expanded, inspection, browserPreview]);
+  if (variant === "flat") return <span className={`card card-flat ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
+    data-card-kind={kind?.[0]}>
+    <span className="card-name flat-name">
+      <span className="flat-emblem" title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
+      <strong title={entry.name}>{entry.name}</strong>
+    </span>
+    <span className="flat-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} /></span>
+    <span className="flat-caption">
+      <span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} />
+      {!hero && <span className="flat-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
+    </span>
+    {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
+    {count !== undefined && <span className="card-count">×{count}</span>}
+    {children}
+  </span>;
   return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
@@ -163,7 +179,7 @@ export function CardTile({ id, count, deckCount, deckMax, onInspect, children }:
   return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}
     onMouseEnter={onInspect && (() => onInspect(id))} onMouseLeave={onInspect && (() => onInspect())}
     onFocus={onInspect && (() => onInspect(id))} onBlur={onInspect && (() => onInspect())}>
-    <CardFace id={id} count={deckCount === undefined ? count : undefined} />
+    <CardFace id={id} variant="flat" count={deckCount === undefined ? count : undefined} />
     {deckCount !== undefined && deckMax !== undefined && <span className="deck-card-count" title={`${count} exemplaire(s) possédé(s)`}>
       {deckCount >= deckMax ? "MAX" : `${deckCount}/${deckMax}`}
     </span>}
