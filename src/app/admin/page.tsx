@@ -62,12 +62,13 @@ export default function Admin() {
   }
 
   return <main className="proposal-admin">
-    <section className="panel">
-      <h1>Admin · Propositions</h1>
+    <section className="e-window">
+      <header className="e-window-title"><img src="/ui/decks.webp" alt="" /><h1>Admin · Propositions</h1></header>
+      <div className="utility-body">
       {locked === undefined && loading && <p>Chargement…</p>}
       {locked && <form className="proposal-login" onSubmit={login}>
         <label>Mot de passe administrateur<input name="password" type="password" autoComplete="current-password" required maxLength={256} /></label>
-        <button className="primary" disabled={busy}>Ouvrir l’administration</button>
+        <button className="e-btn-gold" disabled={busy}>Ouvrir l’administration</button>
       </form>}
       {error && <p className="error" role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
@@ -79,12 +80,13 @@ export default function Admin() {
             <option value="">Tous</option>{proposalTypes.map(t => <option key={t}>{t}</option>)}</select></label>
           <label>Statut<select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }}>
             <option value="">Tous</option>{statuses.map(([s, label]) => <option key={s} value={s}>{label}</option>)}</select></label>
-          <button onClick={() => void logout()}>Fermer la session</button>
+          <button className="e-btn-secondary" onClick={() => void logout()}>Fermer la session</button>
         </div>
         <div className="proposal-list">{loading ? <p>Chargement…</p> : !proposals.length ? <p>Aucune proposition.</p> :
           proposals.map(p => <Review key={`${p.id}:${p.updated_at}`} proposal={p} save={save} />)}</div>
         <ProposalPages offset={offset} count={count} change={setOffset} />
       </>}
+      </div>
     </section>
   </main>;
 }
@@ -111,7 +113,7 @@ function Review({ proposal: p, save }: { proposal: AdminProposal; save: (id: str
           <option value="accepted">Accepter</option><option value="refused">Refuser</option><option value="to_revise">Demander une révision</option>
         </select></label>
         <label>Commentaire<textarea rows={2} maxLength={1000} value={comment} onChange={e => setComment(e.target.value)} /></label>
-        <button disabled={busy || decision === "pending"} className="primary">Enregistrer la décision</button>
+        <button disabled={busy || decision === "pending"} className="e-btn-gold">Enregistrer la décision</button>
       </form>
     </div>
     <aside className="proposal-preview" aria-label={`Aperçu : ${p.name}`}><CardFace proposal={p} imageUrl={p.imageUrl} expanded /></aside>

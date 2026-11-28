@@ -1114,18 +1114,19 @@ export default function Home() {
           </div>
         </section>
       </div>}
-      {tab === "Partie privée" && <section className="panel lobby-panel private-lobby-panel">
-        <h2>Arène</h2>
+      {tab === "Partie privée" && <section className="e-window account-window private-lobby-panel" aria-label="Salon privé">
+        <WindowTitle title="Partie privée" icon="combat" close={() => setTab("Jouer")} />
+        <div className="utility-body private-lobby-body">
         {lobby.match && !view ? <p>Préparation de la partie…</p> : <>
-        <h3>Partie privée</h3>
         {deckChoice}
         {lobby.code ? <p>Code à partager : <strong data-testid="lobby-code" className="code">{lobby.code}</strong>{" "}
-          <button onClick={() => void navigator.clipboard.writeText(lobby.code!).catch(() => report("Copiez le code affiché."))}>Copier le code</button></p> : <div className="toolbar">
-          <button disabled={busy || !!lobby.queued} onClick={() => enter("create")}>Créer un salon</button>
+          <button className="e-btn-gold" onClick={() => void navigator.clipboard.writeText(lobby.code!).catch(() => report("Copiez le code affiché."))}>Copier le code</button></p> : <div className="toolbar">
+          <button className="e-btn-gold" disabled={busy || !!lobby.queued} onClick={() => enter("create")}>Créer un salon</button>
           <label>Code du salon<input value={code} onChange={e => setCode(e.target.value.toUpperCase())} maxLength={8} /></label>
-          <button disabled={busy || code.trim().length !== 8 || !!lobby.queued} onClick={() => enter("join")}>Rejoindre</button></div>}
+          <button className="e-btn-gold" disabled={busy || code.trim().length !== 8 || !!lobby.queued} onClick={() => enter("join")}>Rejoindre</button></div>}
         </>}
-        {(lobby.queued || lobby.code) && <button disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
+        {(lobby.queued || lobby.code) && <button className="e-btn-secondary" disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
+        </div>
       </section>}
       {showRails && <SocialRail onInvite={() => setTab("Partie privée")}>
         <h3>Adversaires récents</h3>
@@ -1136,8 +1137,10 @@ export default function Home() {
       {tab === "Collection" && <CollectionCards owned={profile.collection} openShop={() => setTab("Boosters")} close={() => setTab("Jouer")} />}
       {tab === "Decks" && <DeckEditor profile={profile} call={call} refresh={refresh} play={id => { setDeckId(id); setTab("Jouer"); }} />}
       {tab === "Créateur de cartes" && <CardCreator db={db} author={profile.id} />}
-      {shop && <section className="booster-stage" aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
-        {!draw && <button className="booster-exit" aria-label="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>‹</button>}
+      {shop && <section className={`booster-stage${draw ? "" : " e-window booster-shop"}`} aria-label={`Ouvrir un booster · ${boosterHeroPercent} % de chance de tirer un personnage ultra rare`}>
+        {!draw && <header className="e-window-title booster-shop-title"><img src="/ui/boosters.webp" alt="" /><h2>Boutique</h2>
+          <button className="e-btn-secondary" aria-label="Retour au jeu" disabled={busy} onClick={() => setTab("Jouer")}>×</button>
+        </header>}
         {!draw && <div className="booster-balance" role="status" aria-label={`${profile.boosters} booster(s) gratuit(s) · ${profile.coins} épées`}>
           <span><img src="/ui/boosters.webp" alt="" />{profile.boosters}</span>
           <span><img src="/ui/sword.webp" alt="" />{profile.coins}</span>
@@ -1147,7 +1150,7 @@ export default function Home() {
             aria-label={profile.boosters > 0 ? "Ouvrir un booster gratuit" : "Acheter et ouvrir · 20 épées"}
             onClick={() => booster(profile.boosters < 1)}>
             <span className="booster-pack" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></span>
-            {profile.boosters < 1 && <span className="pack-price" aria-hidden="true"><img src="/ui/sword.webp" alt="" />20</span>}
+            <span className="pack-price" aria-hidden="true">{profile.boosters > 0 ? "Ouvrir · Gratuit" : <><img src="/ui/sword.webp" alt="" />20 épées</>}</span>
           </button> : <>
             <div className="booster-pack opened" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></div>
             <span className="pack-flash" aria-hidden="true" /><img className="pack-sword" src="/ui/sword.webp" alt="" />
@@ -1158,11 +1161,21 @@ export default function Home() {
             </div>
           </>}
         </div>
-        {revealed && <button className="booster-done" disabled={busy} onClick={resetBooster}>Terminé</button>}
+        {revealed && <button className="e-btn-gold booster-done" disabled={busy} onClick={resetBooster}>Terminé</button>}
       </section>}
-      {tab === "Classement" && <section className="panel"><h2>Classement</h2><p>Toutes les victoires comptent, y compris en partie privée.</p>
-        <table><thead><tr><th>Rang</th><th>Pseudo</th><th>Victoires</th></tr></thead><tbody>{leaders.map((l, i) => <tr key={i}><td>{leaders.findIndex(x => x.wins === l.wins) + 1}</td><td>{l.pseudo}</td><td>{l.wins}</td></tr>)}</tbody></table></section>}
-      {tab === "Profil" && <section className="panel"><h2>Profil</h2><p>{profile.pseudo} · {profile.coins} épées · {profile.wins} victoire(s)</p>
+      {tab === "Classement" && <section className="e-window account-window account-ranking" aria-label="Classement">
+        <WindowTitle title="Classement" icon="classement" close={() => setTab("Jouer")} />
+        <div className="utility-body"><p>Toutes les victoires comptent, y compris en partie privée.</p>
+          <table><thead><tr><th scope="col">Rang</th><th scope="col">Pseudo</th><th scope="col">Victoires</th></tr></thead><tbody>{leaders.map((l, i) =>
+            <tr key={i}><td>{leaders.findIndex(x => x.wins === l.wins) + 1}</td><td>{l.pseudo}</td><td>{l.wins}</td></tr>)}</tbody></table>
+        </div>
+      </section>}
+      {tab === "Profil" && <section className="e-window account-window account-profile" aria-label="Profil">
+        <WindowTitle title="Profil" icon="profil" close={() => setTab("Jouer")} />
+        <div className="utility-body">
+        <div className="profile-summary"><ProfileAvatar url={profile.avatar_url} hero={avatar} />
+          <div><strong>{profile.pseudo}</strong><p>{profile.coins} épées · {profile.wins} victoire(s)</p></div>
+        </div>
         <label>Changer la photo de profil<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingAvatar} onChange={e => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
@@ -1171,9 +1184,11 @@ export default function Home() {
         {uploadingAvatar && <p role="status">Envoi de la photo…</p>}
         <h3>Historique</h3>{history.length ? <ul>{history.map(h => <li key={h.id}>{h.result} · {h.mode === "private" ? "Privé" : "Combat"} · {h.reason}</li>)}</ul> : <p>Pas encore de résultat.</p>}
         <div className="toolbar">
-          <button disabled={issuingCode} onClick={() => void generateCode(session)}>Générer un nouveau code de récupération</button>
-          <button className="subtle" onClick={() => void db?.auth.signOut()}>Déconnexion</button>
-        </div></section>}
+          <button className="e-btn-gold" disabled={issuingCode} onClick={() => void generateCode(session)}>Générer un nouveau code de récupération</button>
+          <button className="e-btn-secondary" onClick={() => void db?.auth.signOut()}>Déconnexion</button>
+        </div>
+        </div>
+      </section>}
     </>}
   </main>
     {view && <CombatWindow key={view.id} view={view} error={error} audioHost={setCombatAudioHost} call={call} update={update}

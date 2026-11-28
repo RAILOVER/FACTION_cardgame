@@ -76,8 +76,9 @@ export function CardCreator({ db, author }: { db: SupabaseClient; author: string
   }
 
   return <>
-    <section className="panel proposal-creator" aria-labelledby="creator-title">
-      <h2 id="creator-title">Créateur de cartes</h2>
+    <section className="e-window account-window proposal-creator" aria-labelledby="creator-title">
+      <header className="e-window-title"><img src="/ui/decks.webp" alt="" /><h2 id="creator-title">Créateur de cartes</h2></header>
+      <div className="utility-body">
       <p>Imaginez une carte et envoyez-la pour avis. Les propositions ne sont pas ajoutées au jeu automatiquement.</p>
       <div className="proposal-workspace">
         <form className="proposal-form" onSubmit={submit}>
@@ -111,16 +112,18 @@ export function CardCreator({ db, author }: { db: SupabaseClient; author: string
                 e.target.value = ""; setImage(undefined); setError("Illustration : choisissez un PNG, JPEG ou WebP de 2 Mo maximum.");
               } else { setImage(file); setError(""); }
             }} /></label>
-            <button type="submit" className="primary">Envoyer la proposition</button>
+            <button type="submit" className="e-btn-gold">Envoyer la proposition</button>
           </fieldset>
           {error && <p role="alert" className="error">{error}</p>}
           {message && <p role="status">{message}</p>}
         </form>
         <aside className="proposal-preview" aria-label="Aperçu de la carte"><h3>Aperçu</h3><CardFace proposal={draft} imageUrl={imageUrl} expanded /></aside>
       </div>
+      </div>
     </section>
-    <section className="panel proposal-list" aria-labelledby="owner-proposals-title">
-      <h2 id="owner-proposals-title">Mes propositions</h2>
+    <section className="e-window account-window proposal-list" aria-labelledby="owner-proposals-title">
+      <header className="e-window-title"><img src="/ui/decks.webp" alt="" /><h2 id="owner-proposals-title">Mes propositions</h2></header>
+      <div className="utility-body">
       {loading ? <p>Chargement…</p> : listError ? <p role="alert">Impossible de charger vos propositions.</p> :
         !proposals.length ? <p>Aucune proposition pour le moment.</p> : proposals.map(p => <article key={p.id}>
           <h3>{p.name}</h3>
@@ -128,6 +131,7 @@ export function CardCreator({ db, author }: { db: SupabaseClient; author: string
           {p.admin_comment && <p className="proposal-note">Commentaire : {p.admin_comment}</p>}
         </article>)}
       <ProposalPages offset={offset} count={count} change={setOffset} />
+      </div>
     </section>
   </>;
 }

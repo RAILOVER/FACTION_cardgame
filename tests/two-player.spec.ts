@@ -67,6 +67,7 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
   await page.getByRole("button", { name: "J’ai noté ce code" }).click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: "Inviter un ami" }).click();
+  await expect(page.getByRole("region", { name: "Salon privé" }).locator(".e-window-title")).toHaveText(/Partie privée/);
   await expect(page.getByLabel("Code du salon")).toBeVisible();
   await page.getByRole("button", { name: "Collection", exact: true }).click();
   const tiles = page.locator(".collection-grid .card-tile");
@@ -84,7 +85,13 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
   await tiles.first().focus();
   await expect(page.getByRole("complementary", { name: "Aperçu de la carte" })).toContainText("Jarly Kyrk");
   await page.getByRole("button", { name: "Boutique · Épées" }).click();
-  await expect(page.getByRole("region", { name: /^Ouvrir un booster/ })).toBeVisible();
+  const shop = page.getByRole("region", { name: /^Ouvrir un booster/ });
+  await expect(shop.getByRole("heading", { name: "Boutique" })).toBeVisible();
+  await expect(shop.getByRole("button", { name: "Acheter et ouvrir · 20 épées" })).toBeDisabled();
+  await page.getByRole("button", { name: "Profil", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Profil", exact: true }).locator(".profile-summary .avatar")).toBeVisible();
+  await page.getByRole("button", { name: "Classement", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Classement", exact: true }).getByRole("table")).toBeVisible();
   expect(warnings).toEqual([]);
   const state = await page.context().storageState();
   const sizes = [
