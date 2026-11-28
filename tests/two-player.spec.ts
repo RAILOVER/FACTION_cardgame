@@ -309,10 +309,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await expect(heroPreview.locator(".stat-gem")).toHaveCount(4);
   expect(await heroPreview.locator(".stat-gem").evaluateAll(gems => gems.map(gem => gem.getAttribute("data-stat"))))
-    .toEqual(["attack", "hp", "defense", "spirit"]);
+    .toEqual(["spirit", "attack", "defense", "hp"]);
   await expect(heroPreview.locator('[data-stat="hp"] b')).toHaveText(/^\d+\/\d+$/);
-  await expect(heroPreview.locator(".hero-marks > img")).toBeVisible();
+  await expect(heroPreview.locator(".hero-faction-mark > img")).toBeVisible();
   await expect(heroPreview.locator(".hero-race-mark").first()).toBeVisible();
+  await expect(heroPreview.getByRole("img", { name: /^Classe : / })).toBeVisible();
+  const artBounds = (await heroPreview.locator(".card-art-window").boundingBox())!;
+  expect(artBounds.width).toBeCloseTo(previewSize.width, 0);
+  await expect(heroPreview.locator(".card-art-window .art")).toHaveCSS("object-fit", "cover");
   await expect(heroPreview.locator(".card-kind")).toHaveCount(0);
   await expect(heroPreview.locator(".card-body")).toContainText("Passif");
   await expect(heroPreview.locator(".card-body")).toContainText("Ordre");
@@ -679,10 +683,17 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   await expect(history).toContainText("Yrsa : éliminé");
 });
 
-test("le plateau distingue les cibles légales d’un soin hors du duel", async ({ page }) => {
+test("le plateau distingue les cibles légales d’un soin hors du duel et de Dénouer", async ({ page }) => {
   const now = Date.now(), rng = () => 0;
   const initial = start([starterDecks[2], starterDecks[1]], now, rng);
-  initial.players[0].hand = ["V16"];
+  initial.players[0].hand = ["V16", "N05"];
+  initial.players[1].line[0].attached = {
+    Arme: { id: "R29", serial: 1, active: true },
+    Armure: { id: "R02", serial: 2, active: true },
+    Bijou: { id: "R06", serial: 3, active: true },
+    Familier: { id: "V02", serial: 4, active: true },
+  };
+  initial.players[1].line[1].attached.Armure = { id: "N19", serial: 5, active: true };
   const paired = perform(initial, 0, { kind: "pair", own: 1, enemy: 0 }, now, rng);
   const id = "arena-targets";
   await page.route("**/api/game", route => {
@@ -707,6 +718,17 @@ test("le plateau distingue les cibles légales d’un soin hors du duel", async 
   await legal.first().getByRole("button").press("Enter");
   await expect(page.getByText(/Rappel des noms → Balam/)).toBeVisible();
   await expect(legal).toHaveCount(0);
+  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await page.getByRole("button", { name: "Dénouer", exact: true }).click();
+  const stack = page.getByRole("button", { name: /^Voir les 4 attaches de / });
+  await expect(stack).toHaveAttribute("data-target", "legal");
+  await expect(page.getByTitle("Cape de route")).toHaveAttribute("data-target", "illegal");
+  await stack.click();
+  const panel = page.getByRole("group", { name: /^Liste des attaches de / });
+  await expect(panel.locator('[data-target="legal"]')).toHaveCount(4);
+  await panel.getByRole("button", { name: "Cibler Broigne" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByText(/Dénouer → Broigne/)).toBeVisible();
 });
 
 test("la pioche ciblée de Chudus alimente la réserve de Chadus sans exposer la carte", async ({ page }) => {
@@ -848,7 +870,12 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1 };
   arena.players[0].line[1].lastingSpirit = 1;
   arena.players[0].line[1].regeneration = 2;
-  arena.players[1].line[1].attached.Arme = { id: "R29", active: true, serial: 2, forgeLevel: 2 };
+  arena.players[1].line[1].attached = {
+    Arme: { id: "R29", active: true, serial: 2, forgeLevel: 2 },
+    Armure: { id: "R02", active: true, serial: 3 },
+    Bijou: { id: "R06", active: true, serial: 4 },
+    Familier: { id: "V02", active: true, serial: 5 },
+  };
   let inMatch = false;
   await page.route("**/api/game", async route => {
     switch (route.request().postDataJSON().op) {
@@ -920,11 +947,12 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await expect(lens).toBeVisible();
   await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B32.webp");
   await expect(lens.locator("b")).toHaveCount(0);
-  await expect(page.getByTitle("Hache de revers · Forge +2").locator("b")).toHaveText("+2");
   await expect(page.getByTitle("Esprit permanent · 1")).toContainText("1");
   await expect(page.getByTitle("Régénération : +1 PV à la fin de chaque duel restant · 2")).toContainText("2");
   const boosted = heroes[arena.players[0].line[1].id];
-  await expect(lens.locator("..").locator("..").getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
+  const owningFighter = page.locator(`[data-fighter="0-${arena.players[0].line[1].id}"]`);
+  await expect(owningFighter.getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
+  expect((await lens.boundingBox())!.y).toBeGreaterThanOrEqual((await owningFighter.boundingBox())!.y + (await owningFighter.boundingBox())!.height);
   if (evidence) await page.screenshot({ path: `${evidence}-equipment-tombstone.png` });
   for (const [id, card] of signatures) {
     const overlay = page.getByRole("button", { name: `${card.name} · Passer l’animation`, exact: true });
@@ -972,5 +1000,24 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
     }
     await overlay.click();
   }
+  const stack = page.getByRole("button", { name: /^Voir les 4 attaches de / });
+  await expect(stack).toHaveAttribute("aria-expanded", "false");
+  await expect(stack.locator("b")).toHaveText("+");
+  await expect(page.getByTitle("Hache de revers · Forge +2")).toHaveCount(0);
+  await lens.hover();
+  await expect(owningFighter.locator(".attachment-preview")).toBeVisible();
+  if (evidence) await page.screenshot({ path: `${evidence}-attachment-preview.png` });
+  await stack.click();
+  const panel = page.getByRole("group", { name: /^Liste des attaches de / });
+  await expect(panel.locator(".attachment-mini")).toHaveCount(4);
+  const axe = panel.getByTitle("Hache de revers · Forge +2");
+  await expect(axe.locator("b")).toHaveText("+2");
+  if (evidence) await page.screenshot({ path: `${evidence}-attachment-stack.png` });
+  await axe.hover();
+  await expect(panel.locator(".attachment-preview").filter({ hasText: "Hache de revers" })).toBeVisible();
+  if (evidence) await page.screenshot({ path: `${evidence}-attachment-stack-preview.png` });
+  await stack.press("Escape");
+  await expect(panel).toHaveCount(0);
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
+  await expect(page.locator(".rail-cards .rail-card:not(.rail-back)")).toHaveCount(2);
 });

@@ -338,6 +338,7 @@ function DuelHistory({ game, includeCurrent }: { game: View; includeCurrent: boo
 function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & { replay: ReturnType<typeof useDuelReplay> }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
   const [targetCard, setTargetCard] = useState<number>(), [detail, setDetail] = useState<{ id: string; hp?: number; lastingSpirit?: number; stats?: DuelStats }>();
+  const [attachmentPanel, setAttachmentPanel] = useState<string>();
   const [hoveredCard, setHoveredCard] = useState<number>(), [focusedCard, setFocusedCard] = useState<number>();
   const [engaged, setEngaged] = useState<{ id: string; x: number; y: number; width: number }[]>([]);
   const arena = useRef<HTMLElement>(null);
@@ -384,22 +385,34 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     const status = dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
     const target = targetKind !== "attachment" && s === (targetKind === "enemy" ? vs : side) ? targets.find(p => p.target === i) : undefined;
     const canChoose = !busy && (target || g.phase === "pair" && active && !f.dead && !f.tilted);
-    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={`${s}-${f.id}`} data-target={targets.length && targetKind !== "attachment" ? target ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined} onPointerEnter={() => !dead && !targets.length && setDetail(f)} onPointerLeave={() => setDetail(undefined)} onFocus={() => !dead && !targets.length && setDetail(f)} onBlur={() => setDetail(undefined)}>
+    const fighterKey = `${s}-${f.id}`, panelId = `attachments-${fighterKey}`;
+    const attached = dead ? [] : Object.values(f.attached);
+    const attachmentTarget = (serial: number) => targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === serial) : undefined;
+    const panelOpen = attached.length > 3 && attachmentPanel === fighterKey;
+    const attachmentCards = () => attached.map(a => {
+      const pick = attachmentTarget(a.serial);
+      const title = `${nameOf(a.id)}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`;
+      return <div className="attachment-item" key={a.serial}>
+        <button type="button" className="attachment-mini" data-target={targets.length && targetKind === "attachment" ? pick ? "legal" : "illegal" : undefined}
+          title={title} aria-label={pick ? `Cibler ${nameOf(a.id)}` : title} disabled={!!pick && busy}
+          onClick={pick ? () => { setAttachmentPanel(undefined); chooseTarget(pick); } : undefined}>
+          <CardArt id={a.id} eager />{!!a.forgeLevel && <b>+{a.forgeLevel}</b>}
+        </button>
+        <span className="attachment-preview"><CardFace id={a.id} eager expanded /></span>
+      </div>;
+    });
+    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={fighterKey} data-target={targets.length && targetKind !== "attachment" ? target ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       <button type="button" className={`fighter f${heroes[f.id].faction} ${dead ? "dead" : f.tilted ? "tilted" : ""}`}
       aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
       aria-disabled={!canChoose} tabIndex={dead ? -1 : undefined}
+      onPointerEnter={() => !dead && !targets.length && setDetail(f)} onPointerLeave={() => setDetail(undefined)}
+      onFocus={() => !dead && !targets.length && setDetail(f)} onBlur={() => setDetail(undefined)}
       onClick={() => { if (canChoose) target ? chooseTarget(target) : s === side ? setOwn(i) : setEnemy(i); }}>
       {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
-      {!dead && Object.values(f.attached).map(a => {
-        const target = targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === a.serial) : undefined;
-        return <span key={a.serial} data-target={targets.length && targetKind === "attachment" ? target ? "legal" : "illegal" : undefined} title={`${nameOf(a.id)}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
-        <CardArt id={a.id} />{!!a.forgeLevel && <b>+{a.forgeLevel}</b>}
-        {target && <button className="hand-pick" aria-label={`Cibler ${nameOf(a.id)}`} disabled={busy} onClick={() => chooseTarget(target)} />}
-      </span>; })}
       {!f.dead && ([
         ["✦", spiritBonus, "Esprit permanent"],
         ["✚", f.regeneration, "Régénération : +1 PV à la fin de chaque duel restant"],
@@ -411,7 +424,26 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         ["✧", f.hypergamyUntil === undefined || f.hypergamyUntil < g.turn ? undefined : f.hypergamyUntil - g.turn + 1, "Hypergamy : tours restants, tour actuel inclus"],
         ["◇", f.chudusDrawSpirit, "Il prend tout : Esprit réservé pour le prochain duel de Chadus"],
       ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
-    </div>{i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={effects} />}</div>;
+    </div>
+    {!!attached.length && <div className="fighter-attachments" data-open={panelOpen || undefined}
+      aria-label={`Attaches de ${nameOf(f.id)}`} role="group" onKeyDown={e => {
+        if (e.key !== "Escape" || !panelOpen) return;
+        e.currentTarget.querySelector<HTMLButtonElement>(".attachment-stack")?.focus();
+        setAttachmentPanel(undefined);
+      }}>
+      {attached.length <= 3 ? attachmentCards() : <>
+        <button type="button" className="attachment-stack" aria-expanded={panelOpen} aria-controls={panelOpen ? panelId : undefined}
+          aria-label={`Voir les ${attached.length} attaches de ${nameOf(f.id)}`}
+          data-target={targets.length && targetKind === "attachment" ? attached.some(a => attachmentTarget(a.serial)) ? "legal" : "illegal" : undefined}
+          onClick={() => setAttachmentPanel(panelOpen ? undefined : fighterKey)}>
+          <CardArt id={attached[0].id} eager /><b aria-hidden="true">+</b>
+        </button>
+        {panelOpen && <div className="attachment-panel" id={panelId} role="group" aria-label={`Liste des attaches de ${nameOf(f.id)}`}>
+          <strong>{nameOf(f.id)}</strong><div className="attachment-panel-cards">{attachmentCards()}</div>
+        </div>}
+      </>}
+    </div>}
+    {i !== g.pair?.[s] && <DuelEffects key={replay.index} effects={effects} />}</div>;
   })}</div>;
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
   const preview = hoveredCard ?? focusedCard ?? pickedCard;
@@ -465,7 +497,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       <h2>Tour {g.turn}</h2><b className="initiative">{active ? "Votre initiative" : "Initiative adverse"}</b>
       <div className="rail-cards">{[vs, side].map(owner => {
         const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
-        return <div className="rail-row" key={owner}>{committed.length ? steps.map(({ step, i }) => i < replay.revealed ?
+        const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
+        return <div className="rail-row" key={owner}>{committed.length ? steps.slice(first, first + 2).map(({ step, i }) => i < replay.revealed ?
           <span className="rail-card" key={i} data-rail-index={i} title={step.label}><CardFace id={step.card!} eager /></span> :
           <span className="rail-card rail-back is-committed" key={i} data-rail-index={i} aria-hidden="true">◇</span>) :
           owner === vs ? <span className={`rail-card rail-back ${g.commitments[vs] ? "is-committed" : ""}`} aria-label="Engagement adverse">◇</span> :

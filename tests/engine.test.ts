@@ -827,6 +827,26 @@ test("un nouveau Familier remplace l’ancien et reste jusqu’à son retrait pa
   assert.equal(end.players[0].discard.filter(id => id === "V15").length, 1);
 });
 
+test("une Arme, une Armure et un Bijou remplacent seulement l’équipement du même emplacement", () => {
+  for (const [slot, replacement] of [["Arme", "R29"], ["Armure", "N19"], ["Bijou", "R21"]] as const) {
+    const s = start([starterDecks[1], starterDecks[0]], 0, min);
+    s.serial = 3;
+    const equipped = {
+      Arme: { id: "R01", serial: 1, active: true, forgeLevel: 2 },
+      Armure: { id: "R02", serial: 2, active: true },
+      Bijou: { id: "R06", serial: 3, active: true },
+    };
+    s.players[0].line[0].attached = equipped;
+    s.players[0].hand = [replacement];
+    const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+    const pick = options(pair, 0).find(p => p.index === 0 && (p.target === undefined || p.target === 0))!;
+    const played = perform(pair, 0, { kind: "play", picks: [pick] }, 2, min);
+    const end = perform(played, 1, { kind: "play", picks: [] }, 3, min);
+    assert.deepEqual(end.players[0].line[0].attached, { ...equipped, [slot]: { id: replacement, serial: 4, active: true } });
+    assert.deepEqual(end.players[0].discard, [equipped[slot].id]);
+  }
+});
+
 test("Nothing ever happens annule la carte adverse, pas celle de Chudus", () => {
   const s = oneCardDuel("BP7", "B24", "RP1", "R01");
   assert.equal(s.duel?.steps.find(step => step.card === "R01")?.cancelled, true);

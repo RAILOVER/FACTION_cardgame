@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { boosterTactic, cards, factions, heroes, isActiveHero, type Hero, type Race } from "../lib/catalog";
+import { boosterTactic, cards, factions, heroes, isActiveHero, type Class, type Hero, type Race } from "../lib/catalog";
 import type { DuelStats } from "../lib/engine";
 
 const rarities = { base: "Base", common: "Courante", rare: "Rare", ultra: "Ultra rare", signature: "Signature" };
@@ -18,6 +18,9 @@ const artCrops: Record<string, { inset?: string; position?: string; fit?: "conta
 const raceMarks: Record<Race, string> = {
   Humain: "♟", Sylvain: "❧", Esprit: "✧", Jaguar: "✦", Serpentin: "∿",
 };
+const classMarks: Record<Class, string> = {
+  Mage: "☄", Combattant: "⚔︎", Maraudeur: "➶", Prêtre: "☼",
+};
 
 export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
@@ -31,9 +34,10 @@ export type Gem = "defense" | "attack" | "spirit" | "hp";
 
 export function HeroStats({ hero, hp, large, values = hero, pulse }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[] }) {
   const stats = [
+    ["spirit", "Esprit", values.spi],
     ["attack", "Attaque", `${values.amin}/${values.amax}`],
+    ["defense", "Défense", values.def],
     ["hp", "Points de vie", `${Math.max(0, hp ?? hero.hp)}/${hero.hp}`],
-    ["defense", "Défense", values.def], ["spirit", "Esprit", values.spi],
   ] as const;
   return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
     {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-stat={key} data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
@@ -104,8 +108,9 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
         {artOverlay}
       </span>
       {hero ? <span className="hero-marks">
-        <img className="faction-badge" src={`/ui/emblem-${emblems[hero.faction]}-mono.webp`} alt={faction} title={faction} />
-        {hero.races.map(race => <span className="hero-race-mark" key={race} role="img" aria-label={race} title={race}>{raceMarks[race]}</span>)}
+        <span className="hero-faction-mark"><img className="faction-badge" src={`/ui/emblem-${emblems[hero.faction]}-mono.webp`} alt={faction} title={faction} /></span>
+        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}>{raceMarks[hero.races[0]]}</span>
+        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}>{classMarks[hero.classes[0]]}</span>
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
