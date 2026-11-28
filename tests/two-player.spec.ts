@@ -200,7 +200,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(collectionHero).toHaveAttribute("src", "/cards/BP1.webp");
   await expect.poll(() => art.evaluateAll(images => images.slice(0, 12).map(img => (img as HTMLImageElement).naturalWidth))).toEqual(Array(12).fill(640));
   await expect(first.locator(".catalog .hero-card").first().locator(".stat-gem img")).toHaveCount(4);
-  await expect(first.locator(".catalog .hero-card").first().locator(".faction-badge")).toHaveAttribute("src", "/ui/emblem-ophir-mono.webp");
+  await expect(first.locator(".catalog .hero-card").first().locator(".hero-faction-mark use")).toHaveAttribute("href", "/ui/hero-insignia.svg#ophir");
   const heroCard = first.locator(".catalog .hero-card").first();
   await expectHeroCorner(heroCard);
   if (evidence) {
@@ -345,7 +345,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(await heroPreview.locator(".stat-gem").evaluateAll(gems => gems.map(gem => gem.getAttribute("data-stat"))))
     .toEqual(["spirit", "attack", "defense", "hp"]);
   await expect(heroPreview.locator('[data-stat="hp"] b')).toHaveText(/^\d+\/\d+$/);
-  await expect(heroPreview.locator(".hero-faction-mark > img")).toBeVisible();
+  await expect(heroPreview.locator(".hero-faction-mark svg")).toBeVisible();
   await expect(heroPreview.locator(".hero-race-mark").first()).toBeVisible();
   await expect(heroPreview.getByRole("img", { name: /^Classe : / })).toBeVisible();
   await expectHeroCorner(heroPreview.locator(".hero-card"));
@@ -462,9 +462,11 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await expect(engaged).toBeVisible();
       await expect(engaged.locator(".card-name strong")).not.toBeEmpty();
       await expect(engaged.locator(".card-body")).toBeVisible();
+      await expect(engaged.locator(".rail-surface")).toHaveCSS("opacity", "1");
+      await engaged.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
       const engagedBox = (await engaged.locator(".card").boundingBox())!;
       expect(engagedBox.width).toBeGreaterThan(64);
-      expect(engagedBox.width / engagedBox.height).toBeCloseTo(5 / 7, 1);
+      expect(engagedBox.width).toBeGreaterThan(engagedBox.height);
       await expect(second.locator(".rail-own img")).toHaveCount(0);
       await expect(second.locator(".duel-replay-card")).toHaveCount(0);
       if (evidence) await first.screenshot({ path: `${evidence}-engagement.png`, animations: "disabled" });
@@ -1049,10 +1051,12 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await expect(axe.locator("b")).toHaveText("+2");
   if (evidence) await page.screenshot({ path: `${evidence}-attachment-stack.png` });
   await axe.hover();
-  await expect(panel.locator(".attachment-preview").filter({ hasText: "Hache de revers" })).toBeVisible();
+  const axePreview = panel.locator(".attachment-preview").filter({ hasText: "Hache de revers" });
+  await expect(axePreview).toBeVisible();
+  await expect(axePreview.locator(".card")).toHaveCSS("background-color", "rgb(51, 35, 27)");
   if (evidence) await page.screenshot({ path: `${evidence}-attachment-stack-preview.png` });
   await stack.press("Escape");
   await expect(panel).toHaveCount(0);
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
-  await expect(page.locator(".rail-cards .rail-card:not(.rail-back)")).toHaveCount(2);
+  await expect(page.locator(".rail-cards .rail-surface:not(.rail-back)")).toHaveCount(2);
 });

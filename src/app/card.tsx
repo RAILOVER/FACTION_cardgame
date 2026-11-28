@@ -16,11 +16,15 @@ const artCrops: Record<string, { inset?: string; position?: string; fit?: "conta
   V39: { position: "center 36%" },
 };
 const raceMarks: Record<Race, string> = {
-  Humain: "♟", Sylvain: "❧", Esprit: "✧", Jaguar: "✦", Serpentin: "∿",
+  Humain: "humain", Sylvain: "sylvain", Esprit: "esprit", Jaguar: "jaguar", Serpentin: "serpentin",
 };
 const classMarks: Record<Class, string> = {
-  Mage: "☄", Combattant: "⚔︎", Maraudeur: "➶", Prêtre: "☼",
+  Mage: "mage", Combattant: "combattant", Maraudeur: "maraudeur", Prêtre: "pretre",
 };
+
+function Insignia({ id }: { id: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 32 32"><use href={`/ui/hero-insignia.svg#${id}`} /></svg>;
+}
 
 export function CardArt({ id, eager, arena, position, fit }: { id: string; eager?: boolean; arena?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
@@ -108,9 +112,9 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
         {artOverlay}
       </span>
       {hero ? <span className="hero-marks">
-        <span className="hero-faction-mark"><img className="faction-badge" src={`/ui/emblem-${emblems[hero.faction]}-mono.webp`} alt={faction} title={faction} /></span>
-        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}>{raceMarks[hero.races[0]]}</span>
-        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}>{classMarks[hero.classes[0]]}</span>
+        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} /></span>
+        <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} /></span>
+        <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} /></span>
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}

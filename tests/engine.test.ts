@@ -198,6 +198,18 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.throws(() => perform(next, 1, { kind: "pair", own: 0, enemy: 0 }, 6, min));
 });
 
+test("deux Sortilèges qui enchaînent ne permettent pas d’engager un troisième Sortilège", () => {
+  const s = state();
+  s.players[0].hand = ["B01", "B03", "B17"];
+  const paired = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
+  assert.ok(options(paired, 0, { index: 0 }).some(pick => pick.index === 1));
+  assert.ok(options(paired, 0, { index: 1 }).some(pick => pick.index === 2));
+  assert.throws(() => perform(paired, 0, { kind: "play", picks: [0, 1, 2].map(index => ({ index })) }, 2, min), /Action ou cible non autorisée/);
+  const half = perform(paired, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
+  const end = perform(half, 1, { kind: "play", picks: [] }, 3, min);
+  assert.deepEqual(end.duel?.steps.flatMap(step => step.card ? [step.card] : []), ["B01", "B03"]);
+});
+
 test("une élimination sans héros perdu reste une victoire Perfect", () => {
   const s = state();
   s.players[0].hand = ["B01"];

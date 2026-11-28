@@ -356,6 +356,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
       const { x, y, width } = slot.getBoundingClientRect();
       slot.animate([{ transform: `translate(${engaged[i].x - x}px,${engaged[i].y - y}px) scale(${engaged[i].width / width})` }, { transform: "none" }],
         { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
+      slot.querySelector(".rail-surface")?.animate({ transform: ["perspective(220px) rotateX(0deg)", "perspective(220px) rotateX(58deg)"] },
+        { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
     });
   }, [engaged]);
   if (g.phase === "done" && !replay.step) return <><MatchResult game={g} busy={busy} exit={rematch => {
@@ -499,11 +501,11 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
         const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
         const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
         return <div className="rail-row" key={owner}>{committed.length ? steps.slice(first, first + 2).map(({ step, i }) => i < replay.revealed ?
-          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><CardFace id={step.card!} eager /></span> :
-          <span className="rail-card rail-back is-committed" key={i} data-rail-index={i} aria-hidden="true">◇</span>) :
-          owner === vs ? <span className={`rail-card rail-back ${g.commitments[vs] ? "is-committed" : ""}`} aria-label="Engagement adverse">◇</span> :
-            [0, 1].map(i => <span className={`rail-card rail-own${engaged[i] ? " is-committed" : " rail-back"}`} key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
-              {engaged[i] ? <CardFace id={engaged[i].id} eager /> : i + 1}
+          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager /></span></span> :
+          <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
+          owner === vs ? <span className="rail-card" aria-label="Engagement adverse"><span className={g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>◇</span></span> :
+            [0, 1].map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
+              {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
             </span>)}</div>;
       })}</div>
       {g.phase === "discard" && !g.locked && <button className="next-turn" title="Tour suivant" aria-label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })}>❯</button>}
