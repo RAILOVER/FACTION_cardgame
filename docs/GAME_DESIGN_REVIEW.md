@@ -2,6 +2,43 @@
 
 Cette revue est une analyse de conception et de simulations, pas un avis de testeur humain externe.
 
+## Attaches persistantes
+
+Les treize attaches ne perdent plus de charge par duel. Le remplaçant prend le même emplacement et l’ancienne carte va en défausse, y compris pour le Familier unique par porteur. Aucune des treize ne proposait une dépense choisie par le joueur : aucun compteur n’est conservé dans ce catalogue.
+
+| Carte | Décision de conception |
+| --- | --- |
+| B18 · Coupe-papier | +1 Esprit dès la pose, durable ; la chaîne Sortilège en fait le Bijou de tempo. |
+| B32 · Lentille à facettes | +1 Esprit dès la pose, durable ; le trait Artisan le distingue du Coupe-papier. |
+| B36 · Lampe d’inventaire | +1 Esprit en défense uniquement ; son ciblage allié en fait un outil de placement défensif. |
+| R21 · Bannière du rempart | +1 Défense aux autres alliés tant que le porteur la garde ; la réponse passe par le placement ou le retrait de l’attache. |
+| R25 · Le corbeau d’abord | +1 Attaque aux autres alliés tant que le porteur la garde ; Yrsa conserve son Enchaînement offensif. |
+| R29 · Hache de revers | +1 Attaque immédiat et durable ; une base modeste pour la Forge. |
+| R30 · Lame de forge | +1 Attaque durable ; +1 Attaque et +1 Défense supplémentaires à la pose seulement, pour conserver son pic. |
+| R38 · Cuirasse de la houle | +1 Défense au porteur au lieu de +2 ; l’aura défensive de +1 reste intacte. |
+| N19 · Cape de route | +1 Défense immédiat et durable ; Styr garde sa chaîne Artisan. |
+| V11 · Serpent-plume | +2 Défense à la pose en défense, puis +1 en défense tant qu’il est porté ; le pic ne se répète pas. |
+| V15 · Jaguar d’argile | +1 Défense à la pose, puis seulement à l’initiative, doublé pour Balam à l’initiative : un soutien de chasse plutôt qu’une garde systématique. |
+| V32 · Phalène du seuil | Soin d’1 PV au début des duels à l’initiative ; Balam conserve son lien défensif avec Sak. |
+| V37 · Caïman de rive | +1 Défense durable au lieu de +2 ; le Renvoi ne se déclenche qu’à la pose. |
+| RP5 · Runa | +1 Défense au duelliste déjà en Armure aux tours 1 et 4, pour elle-même ou depuis la réserve ; l’Ordre protège sans recharger. |
+| R27 · Rune de la porte | +2 Défense en Armure, +1 Attaque avec une Arme ; la signature récompense la préparation des deux emplacements. |
+| R15 · …du prix du serment | +1 Défense, ou +2 en Armure, et +1 Attaque en diptyque ; le second volet protège même joué seul. |
+
+Avant correction, Skald marquait 33,9 % en tempo et 29,4 % en endurance contre Xibalba (2 000 paires). **Ricochet de forge (R34)** reçoit +2 dégâts directs si l’adversaire porte un Familier : Skald garde sa frappe et sa Défense, mais peut mettre la pression sur le porteur. Ce seul changement portait le score à 37,2 % et 34,0 %. Le Jaguar d’argile a ensuite recentré sa Défense durable sur l’initiative. Aucun soin ni liste de départ n’a changé.
+
+### Matrice des starters après la suppression de l’usure
+
+Graine 1729, 2 000 paires par confrontation et politique, à initiative inversée. Score de la première faction, un demi-point par nul. Commande : `tsx scripts/simulate-balance.ts --starters-only --pairs=2000 --policy=tempo --match=0-1 --seed=1729` (répéter pour les trois paires de factions et les deux politiques).
+
+| Confrontation | Tempo : score [IC 95 %] · tours | Endurance : score [IC 95 %] · tours |
+| --- | ---: | ---: |
+| Ophir – Skald | 54,1 % [52,5–55,8] · 10,2 | 56,6 % [54,9–58,3] · 10,3 |
+| Ophir – Xibalba | 44,8 % [43,1–46,4] · 14,4 | 43,7 % [42,0–45,3] · 14,7 |
+| Skald – Xibalba | 45,0 % [43,4–46,6] · 21,8 | 40,8 % [39,2–42,3] · 26,3 |
+
+Les six scores restent dans la bande indicative 40–60 %. Les 24 000 parties se terminent par élimination, dont 2 444 doubles éliminations départagées au score. Aucune n’atteint les 120 tours d’observation du simulateur ; ce plafond n’existe pas dans le jeu.
+
 ## Catalogue validé et parties sans plafond de tours
 
 L’élimination détermine l’issue du combat ; le score ne départage que les éliminations mutuelles. La fatigue de pioche reste inchangée. Il n’y a pas de durée cible : les contres de deck et les parties longues sont acceptés.

@@ -2,7 +2,7 @@ import { boosterTactic, canUse, cards, cardTarget, heroes, maxForgeLevel, type C
 
 export type Side = 0 | 1;
 type Phase = "pair" | "play" | "discard" | "done";
-type Attachment = { id: string; serial: number; active: boolean; charges?: number; forgeLevel?: number };
+type Attachment = { id: string; serial: number; active: boolean; forgeLevel?: number };
 type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTurn?: number; lastingSpirit?: number; hypergamyUntil?: number;
   hypergamyCaptured?: string[]; chudusDrawSpirit?: number;
   regeneration?: number; poison?: number; delayedDamage?: number; wither?: number; familiarAmbush?: number; attached: Partial<Record<Slot, Attachment>> };
@@ -258,12 +258,6 @@ function resolve(s: State, rng: Random) {
     const ally = alive(s.players[i], id);
     return ally && ally !== f[i] && boosterTactic(id) && heroes[id].orderTurns.includes(s.turn) ? ally : undefined;
   };
-  const reinforceArmor = (fighter: Fighter) => {
-    const armor = fighter.attached.Armure;
-    if (armor?.charges === undefined || armor.charges >= cards[armor.id].charges! + 1) return false;
-    armor.charges++;
-    return true;
-  };
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
   function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card") {
     let dmg = Math.max(0, power);
@@ -317,10 +311,7 @@ function resolve(s: State, rng: Random) {
       case "RP2": if (inOrder(i)) x.def++; break;
       case "RP3": if (h[j].classes.includes("Mage")) attack(i, 1); if (inOrder(i)) x.spi++; break;
       case "RP4": if (inOrder(i)) x.def += 2; break;
-      case "RP5": {
-        if (inOrder(i)) reinforceArmor(f[i]);
-        break;
-      }
+      case "RP5": if (inOrder(i) && f[i].attached.Armure) x.def++; break;
       case "RP6": if (h[j].classes.includes("Prêtre")) attack(i, 1); if (inOrder(i)) x.def++; break;
       case "VP1": if (inOrder(i)) x.def++; break;
       case "VP2": if (inOrder(i)) x.spi++; break;
@@ -332,10 +323,13 @@ function resolve(s: State, rng: Random) {
       x.def++;
       announce(s, "Chadus protège Chudus : +1 Défense ce duel.");
     }
-    if (reserveOrder(i, "RP5") && reinforceArmor(f[i])) announce(s, `Runa recharge l’Armure de ${h[i].name}.`);
+    if (reserveOrder(i, "RP5") && f[i].attached.Armure) {
+      x.def++;
+      announce(s, `Runa protège ${h[i].name} : +1 Défense ce duel.`);
+    }
     for (const item of Object.values(f[i].attached)) if (item.active) {
       const card = cards[item.id];
-      const amount = (card.openingHeal ?? 0) + (card.gearWhen?.[active(i) ? "initiative" : "defense"]?.heal ?? 0);
+      const amount = card.gearWhen?.[active(i) ? "initiative" : "defense"]?.heal;
       if (amount) heal(i, f[i], amount);
     }
     const zouza = alive(s.players[i], "VP8");
@@ -356,7 +350,7 @@ function resolve(s: State, rng: Random) {
       if (gear) buff(gear.attack ?? 0, gear.defense ?? 0, gear.spirit ?? 0);
       if (item.forgeLevel) buff(item.forgeLevel, 0, 0);
       if (item.id === "V32" && f[i].id === "VP1" && livingAlly(i, "VP2")) buff(0, 1, 0);
-      if (item.id === "V01" && f[i].id === "VP2" || item.id === "V15" && f[i].id === "VP1") buff(0, 1, 0);
+      if (item.id === "V01" && f[i].id === "VP2" || item.id === "V15" && f[i].id === "VP1" && active(i)) buff(0, 1, 0);
       const conditional = cards[item.id].gearWhen;
       const initiative = conditional?.[active(i) ? "initiative" : "defense"];
       if (initiative) buff(initiative.attack ?? 0, initiative.defense ?? 0, initiative.spirit ?? 0);
@@ -441,12 +435,6 @@ function resolve(s: State, rng: Random) {
       case "bloodAttack": attack(i, Math.min(amount, h[i].hp - me.hp)); break;
       case "bloodDamage": hurt(i, foe, Math.min(amount, h[i].hp - me.hp)); break;
       case "rally": attack(i, amount * s.players[i].line.filter(q => q !== me && !q.dead && q.hp > 0 && Object.keys(q.attached).length).length); break;
-      case "reinforce": {
-        for (const item of [me.attached.Arme, me.attached.Armure]) if (item?.charges !== undefined) {
-          item.charges = Math.min(item.charges + amount, (cards[item.id].charges ?? 1) + 1);
-        }
-        break;
-      }
       case "regenerate": pendingRegen[i] = Math.max(pendingRegen[i], amount); break;
       case "linkedRegen":
         for (const ally of p.line) if (ally !== me && !ally.dead && ally.hp > 0 && ally.attached.Familier) {
@@ -467,7 +455,7 @@ function resolve(s: State, rng: Random) {
         if (index < 0) return;
         const [id] = p.deck.splice(index, 1);
         if (me.attached.Familier) p.discard.push(me.attached.Familier.id);
-        me.attached.Familier = { id, serial: ++s.serial, active: false, charges: cards[id].charges };
+        me.attached.Familier = { id, serial: ++s.serial, active: false };
         announce(s, `${h[i].name} attache ${cards[id].name} depuis sa pioche.`);
       }); break;
       case "reflect": reflections[i] += amount; break;
@@ -586,8 +574,8 @@ function resolve(s: State, rng: Random) {
     if (s.totals) s.totals[i].cardsPlayed++;
     if (slot) {
       if (bearer.attached[slot]) s.players[i].discard.push(bearer.attached[slot].id);
-      const immediate = card.charges !== undefined || !!card.immediateGear;
-      const item = { id, serial: ++s.serial, active: immediate, ...(card.charges === undefined ? {} : { charges: card.charges }) };
+      const immediate = !!card.immediateGear;
+      const item = { id, serial: ++s.serial, active: immediate };
       bearer.attached[slot] = item;
       if (!immediate) later[i].push(() => { if (bearer.attached[slot] === item) item.active = true; });
     } else s.players[i].discard.push(id);
@@ -705,18 +693,13 @@ function resolve(s: State, rng: Random) {
       hurt(other(i), f[i], fatigue, "combat");
     }
   }
-  stage = step("Usure des équipements");
-  const beforeWear = snapshot();
+  stage = step("Activation des attaches");
+  const beforeActivation = snapshot();
   for (const i of order) for (const slot of slots) {
     const gear = f[i].attached[slot];
-    if (!gear) continue;
-    if (!gear.active) { gear.active = true; continue; }
-    if (gear.charges === undefined || --gear.charges > 0) continue;
-    s.players[i].discard.push(gear.id);
-    delete f[i].attached[slot];
-    announce(s, `${cards[gear.id].name} de ${h[i].name} est épuisé.`);
+    if (gear && !gear.active) gear.active = true;
   }
-  recordChanges(beforeWear);
+  recordChanges(beforeActivation);
   if (!stage.statChanges) steps.pop();
   const defeated: DuelTarget[] = [];
   sides.forEach(i => s.players[i].line.forEach(q => {

@@ -396,8 +396,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay }: ArenaProps & {
     </button><div className="fighter-markers">
       {!dead && Object.values(f.attached).map(a => {
         const target = targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === a.serial) : undefined;
-        return <span key={a.serial} data-target={targets.length && targetKind === "attachment" ? target ? "legal" : "illegal" : undefined} title={`${nameOf(a.id)}${a.charges === undefined ? "" : ` · ${a.charges} charge(s)`}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
-        <CardArt id={a.id} />{(a.charges !== undefined || a.forgeLevel) && <b>{[a.charges, a.forgeLevel ? `+${a.forgeLevel}` : undefined].filter(n => n !== undefined).join(" · ")}</b>}
+        return <span key={a.serial} data-target={targets.length && targetKind === "attachment" ? target ? "legal" : "illegal" : undefined} title={`${nameOf(a.id)}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`}>
+        <CardArt id={a.id} />{!!a.forgeLevel && <b>+{a.forgeLevel}</b>}
         {target && <button className="hand-pick" aria-label={`Cibler ${nameOf(a.id)}`} disabled={busy} onClick={() => chooseTarget(target)} />}
       </span>; })}
       {!f.dead && ([

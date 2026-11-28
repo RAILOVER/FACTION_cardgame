@@ -845,10 +845,10 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   });
   const arena = playerView(resolutions[0].resolved, 0);
   Object.assign(arena.players[0].line[2], { hp: 0, dead: true });
-  arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1, charges: 1 };
+  arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1 };
   arena.players[0].line[1].lastingSpirit = 1;
   arena.players[0].line[1].regeneration = 2;
-  arena.players[1].line[1].attached.Arme = { id: "R29", active: true, serial: 2, charges: 1, forgeLevel: 2 };
+  arena.players[1].line[1].attached.Arme = { id: "R29", active: true, serial: 2, forgeLevel: 2 };
   let inMatch = false;
   await page.route("**/api/game", async route => {
     switch (route.request().postDataJSON().op) {
@@ -916,10 +916,11 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await play.click();
   await page.getByRole("button", { name: "Combat", exact: true }).click();
   await expect(page.getByRole("group", { name: "Votre ligne" }).locator(".tombstone")).toBeVisible();
-  const lens = page.getByTitle("Lentille à facettes · 1 charge(s)");
+  const lens = page.getByTitle("Lentille à facettes", { exact: true });
   await expect(lens).toBeVisible();
   await expect(lens.locator("img")).toHaveAttribute("src", "/cards/B32.webp");
-  await expect(page.getByTitle("Hache de revers · 1 charge(s) · Forge +2")).toContainText("1 · +2");
+  await expect(lens.locator("b")).toHaveCount(0);
+  await expect(page.getByTitle("Hache de revers · Forge +2").locator("b")).toHaveText("+2");
   await expect(page.getByTitle("Esprit permanent · 1")).toContainText("1");
   await expect(page.getByTitle("Régénération : +1 PV à la fin de chaque duel restant · 2")).toContainText("2");
   const boosted = heroes[arena.players[0].line[1].id];

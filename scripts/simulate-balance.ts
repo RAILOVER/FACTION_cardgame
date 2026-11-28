@@ -121,7 +121,7 @@ function evaluate(before: State, after: State, side: Side, picks: Pick[], policy
       if (f.dead) return n;
       const life = Math.min(f.hp / 7, 1.4);
       const gear = Object.values(f.attached).reduce((value, a) => value +
-        Math.min(a.charges ?? 3, 3) * (cards[a.id].type === "Familier" && heroes[f.id].faction === "V" ? .5 : .35) +
+        (cards[a.id].type === "Familier" && heroes[f.id].faction === "V" ? 1.5 : 1.05) +
         .5 * (a.forgeLevel ?? 0), 0);
       const spirit = (f.lastingSpirit ?? 0) * (heroes[f.id].faction === "B" ? 1.05 : .6);
       const familiarAllies = f.id === "VP8" ? player.line.filter(a => a !== f && !a.dead && a.attached.Familier && a.hp < heroes[a.id].hp).length : 0;

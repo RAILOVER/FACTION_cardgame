@@ -67,7 +67,6 @@ export function CardFace({ id, count, hp, spiritBonus = 0, stats, eager, artOver
     "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
     card.effects?.some(({ kind }) => kind === "immunity") && "L’Immunité ne protège pas des frappes.",
-    card.charges && "L’équipement perd une charge après chaque duel de son porteur ; à zéro, il est défaussé.",
     card.chainTo && (card.chainWhen ? "La condition d’Enchaînement se vérifie avant le duel." : "Après cette carte, vous pouvez jouer une deuxième carte du type indiqué, même sans pouvoir d’Enchaînement du héros."),
     card.artisan && "Aster et Styr peuvent jouer une Action après un Objet Artisan.",
   ].filter(Boolean).join(" ");
