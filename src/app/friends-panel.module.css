@@ -1,0 +1,45 @@
+.panel {
+  max-height: min(57dvh, 35rem);
+  overflow-y: auto;
+  padding: 0 .15rem .3rem;
+  scrollbar-width: thin;
+}
+
+.panel form, .panel label {
+  display: grid;
+  gap: .25rem;
+  margin: 0 0 .25rem;
+}
+
+.panel input {
+  width: 100%;
+  min-width: 0;
+  font-size: .78rem;
+  padding: .3rem;
+}
+
+.panel li.row {
+  display: grid;
+  gap: .25rem;
+  font-size: .78rem;
+}
+
+.identity, .actions {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.row strong, .actions button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.presence {
+  color: #f3d9ba;
+}
+
+.presence[data-online="true"] {
+  color: #bdedaa;
+}

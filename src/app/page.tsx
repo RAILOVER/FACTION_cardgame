@@ -9,6 +9,7 @@ import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelImpact, DuelReplay, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
 import { GameAudio, soundCue } from "./game-audio";
+import { FriendsPanel, useFriendsPresence } from "./friends-panel";
 import { decodeDeckCode, encodeDeckCode } from "../lib/deck-code";
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
@@ -761,6 +762,7 @@ export default function Home() {
   const [recoveryCode, setRecoveryCode] = useState<{ owner: string; value: string }>(), [issuingCode, setIssuingCode] = useState(false);
   const token = session?.access_token;
   const accountId = profile?.id;
+  useFriendsPresence(accountId ? token : undefined);
   const showSocial = tab === "Jouer" && !view;
   async function generateCode(account: Session) {
     setIssuingCode(true); report("");
@@ -898,7 +900,9 @@ export default function Home() {
         <h2>Les factions</h2><div>{featured.map(id => <figure key={id}><CardArt id={id} eager /><figcaption>{nameOf(id)}</figcaption></figure>)}</div>
       </section>}
       {landing && <aside className="account-rail account-social" aria-label="Social">
-        <h2>Social</h2><h3>Adversaires récents</h3>
+        <h2>Social</h2>
+        {token && !view && <FriendsPanel key={profile.id} token={token} deckId={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onLobby={setLobby} />}
+        <h3>Adversaires récents</h3>
         {opponents?.length ? <ul>{opponents.map(opponent => <li key={opponent.id}>
           <ProfileAvatar url={opponent.avatar_url} hero={starterDecks[0].heroes[0]} /><span>{opponent.pseudo}</span>
         </li>)}</ul> : <p>Aucun adversaire récent.</p>}
