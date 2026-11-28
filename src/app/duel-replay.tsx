@@ -68,11 +68,68 @@ export function useDuelReplay(duel: GameView["duel"]) {
     }
     return { hp, stats: next };
   });
-  return { index, step, phase, move, values, effects: showingEffect ? stepEffects(step) : [],
+  return { index, step, phase, move, values, applied, completed: steps.slice(0, index), effects: showingEffect ? stepEffects(step) : [],
     pendingDefeats: steps.slice(index).flatMap(entry => entry.defeated ?? []),
     pendingAbsorptions: steps.slice(applied.length).flatMap(entry => entry.absorption ? [entry.absorption] : []),
     revealed: steps.slice(0, index).filter(entry => entry.card).length,
     skip: () => setFrame(current => current.index === index ? { index: index + 1, phase: "reveal" } : current) };
+}
+
+export function replayBoard<T extends GameView>(game: T, opening: GameView | undefined, replay: ReturnType<typeof useDuelReplay>): T {
+  if (!replay.step) return game;
+  const remaining = (game.duel?.steps ?? []).filter(step => !replay.completed.includes(step));
+  const pendingDraws = (side: number) => remaining.reduce((total, step) => total + (step.side === side ? step.draws ?? 0 : 0), 0);
+  const hand = game.hand.slice(0, Math.max(0, game.hand.length - pendingDraws(game.side)));
+  const players = game.players.map((player, side) => {
+    const before = opening?.players[side];
+    const draws = pendingDraws(side);
+    let discardCount = before?.discardCount ?? Math.max(0, player.discardCount - remaining.filter(step => step.side === side && step.card).length);
+    const line = player.line.map((final, index) => {
+      const original = before?.line[index];
+      const belongs = (target: { side: number; hero: string }) => target.side === side && target.hero === final.id;
+      const hp = replay.values?.[side]?.hp !== undefined && game.pair?.[side] === index ? replay.values[side].hp :
+        (original?.hp ?? final.hp - (game.duel?.steps ?? []).flatMap(step => step.impacts).filter(belongs).reduce((total, hit) => total + hit.delta, 0)) +
+        replay.applied.flatMap(step => step.impacts).filter(belongs).reduce((total, hit) => total + hit.delta, 0);
+      const attached = { ...(original?.attached ?? final.attached) };
+      if (!original) {
+        for (const step of remaining) {
+          const slot = step.card && cards[step.card].slot;
+          if (slot && step.target && belongs(step.target) && attached[slot]?.id === step.card) delete attached[slot];
+        }
+      }
+      for (const [stepIndex, step] of replay.applied.entries()) {
+        if (step.target && belongs(step.target) && step.card && !step.cancelled) {
+          for (const item of Object.keys(attached) as (keyof typeof attached)[]) {
+            if (attached[item]?.id === step.target.attachment) {
+              delete attached[item];
+              discardCount++;
+            }
+          }
+          const slot = cards[step.card].slot;
+          if (slot) {
+            if (original && attached[slot]) discardCount++;
+            attached[slot] = final.attached[slot]?.id === step.card ? final.attached[slot] :
+              { id: step.card, serial: -stepIndex - 1, active: !!cards[step.card].immediateGear };
+          }
+        }
+        if (step.defeated?.some(belongs)) {
+          discardCount += Object.keys(attached).length;
+          for (const slot of Object.keys(attached) as (keyof typeof attached)[]) delete attached[slot];
+        }
+      }
+      const pendingSpirit = replay.pendingAbsorptions.filter(belongs).length;
+      const dead = final.dead && !replay.pendingDefeats.some(belongs);
+      const conditions = replay.applied.flatMap(step => step.conditions ?? []).filter(belongs).map(condition => condition.label);
+      return { ...original ?? final, hp: Math.max(0, hp), attached, dead, lastingSpirit: (final.lastingSpirit ?? 0) - pendingSpirit,
+        poison: conditions.includes("Poison") ? final.poison : original?.poison,
+        regeneration: conditions.includes("Régénération") ? final.regeneration : original?.regeneration,
+        chudusDrawSpirit: draws ? original?.chudusDrawSpirit : final.chudusDrawSpirit };
+    });
+    if (before) discardCount += replay.applied.filter(step => step.side === side && step.card && (step.cancelled || !cards[step.card].slot)).length;
+    return { ...player, line, deckCount: player.deckCount + draws, handCount: Math.max(0, player.handCount - draws),
+      discardCount: Math.min(player.discardCount, discardCount) };
+  });
+  return { ...game, players, hand };
 }
 
 export function DuelEffects({ effects }: { effects: Effect[] }) {
@@ -116,7 +173,7 @@ function AbsorptionLink({ side, hero }: { side: Side; hero: string }) {
 }
 
 export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuelReplay>; side: Side }) {
-  const { step, phase, move, revealed, skip } = replay;
+  const { step, phase, move, revealed } = replay;
   const card = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = card.current;
@@ -134,8 +191,6 @@ export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuel
   const id = step.card;
   const signature = move && phase === "effect";
   return <>
-    <button className="duel-skip" type="button" onClick={skip}
-      aria-label={`${id ? cards[id].name : step.label} · Passer l’animation`} />
     {id && <div ref={card} key={replay.index} className={`duel-replay-card${signature ? ` signature-${move[2]}` : ""}`} data-absorbed={step.absorbed || undefined}
       data-phase={phase} data-origin={step.side === side ? "own" : "enemy"} data-card={id}
       style={{ "--accent": move?.[1] } as CSSProperties}>

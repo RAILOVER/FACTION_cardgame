@@ -725,7 +725,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await card.evaluate(element => element.getAnimations().forEach(animation => { animation.pause(); animation.currentTime = 270; }));
       await page.screenshot({ path: `${evidence}-played-card.png` });
     }
-    await page.getByRole("button", { name: /Passer l’animation$/ }).click({ position: { x: 16, y: 16 } });
+    await page.getByRole("button", { name: /Passer l’animation$/ }).click();
     await expect(card).toHaveAttribute("data-origin", origin === "own" ? "enemy" : "own");
     await expect(card.locator(".card-body")).toBeVisible();
     const secondCard = await card.getAttribute("data-card");
@@ -740,36 +740,31 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       }));
       await page.screenshot({ path: `${evidence}-damage.png` });
     }
-    await expect(page.locator(".duel-skip")).toBeHidden();
+    await expect(page.getByRole("button", { name: /Passer l’animation/ })).toBeHidden();
     return { origin, cards: [firstCard, secondCard] };
   }));
   expect(replaySides[0].origin).not.toBe(replaySides[1].origin);
   expect(replaySides[0].cards).toEqual(replaySides[1].cards);
   for (const page of [first, second]) {
-    const logTab = page.getByText("Journal du combat", { exact: true });
+    const logTab = page.getByRole("button", { name: "Journal", exact: true });
     await logTab.click();
-    const events = page.getByRole("region", { name: "Événements du combat" });
+    const events = page.getByRole("region", { name: "Historique du duel" });
     await expect(events).toBeVisible();
     await expect(events.getByRole("listitem").first()).toBeVisible();
     expect(await events.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+    const played = await events.locator("summary[data-card]").evaluateAll(items => items.map(item => item.getAttribute("data-card")));
+    expect(played).toEqual(replaySides[0].cards);
+    for (const row of await events.locator("details").filter({ hasText: /PV/ }).all()) {
+      await row.locator("summary").click();
+    }
+    await expect(events.getByText(/Résultat : .*PV/).first()).toBeVisible();
+    await expect(page.locator(".arena")).toBeHidden();
     if (evidence && page === first) await page.screenshot({ path: `${evidence}-combat-log.png` });
-    await logTab.click();
-    await page.getByText("Résolution en N", { exact: true }).filter({ visible: true }).click();
-    await expect(page.getByRole("heading", { name: "Résolution en N" })).toBeVisible();
-    await expect(page.locator(".duel-timeline .card-flip")).toHaveCount(2);
-    await expect.poll(() => page.locator(".duel-timeline .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalWidth))).toEqual([744, 744]);
-    await expect(page.locator(".duel-timeline .impact").filter({ hasText: /PV/ }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Combat", exact: true }).click();
     await expect(page.locator(".fighter.tilted")).toHaveCount(2);
     await expect(page.locator(".duel-champions [data-duelist]")).toHaveCount(0);
   }
   if (evidence) {
-    await first.locator(".duel-timeline li").last().evaluate(e => Promise.allSettled(e.getAnimations().map(a => a.finished)));
-    await first.locator(".duel-timeline .art").evaluateAll(async images => {
-      await Promise.all(images.map(img => (img as HTMLImageElement).decode()));
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    });
-    await first.screenshot({ path: `${evidence}-resolution.png` });
-    await first.locator(".compact-resolution summary").click();
     await first.mouse.move(0, 0);
     await first.screenshot({ path: `${evidence}-duel.png` });
     const desktop = first.viewportSize()!;
@@ -778,10 +773,6 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(844);
     await first.screenshot({ path: `${evidence}-landscape.png`, fullPage: true });
     await first.setViewportSize(desktop);
-  }
-  for (const page of [first, second]) {
-    const resolution = page.locator(".compact-resolution[open] summary");
-    if (await resolution.count()) await resolution.click();
   }
   await first.getByRole("button", { name: "Garder la main" }).click();
   await expect(waiting(first).locator("svg")).toBeVisible();
@@ -943,6 +934,12 @@ test("le second emplacement apparaît seulement pour un enchaînement, dans la r
   await pick("N08").click();
   await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
   await expect(page.locator('.duel-replay-card[data-card="N07"]')).toBeVisible();
+  await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Garder la main" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Historique du duel" })).not.toContainText(cards.N08.name);
+  await expect(page.locator(".arena")).toBeHidden();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
   expect(state.duel?.steps.filter(step => step.card).map(step => [step.side, step.card]))
     .toEqual([[0, "N07"], [1, "N07"], [0, "N08"], [1, "N08"]]);
   for (const [card, camp, ownSlots, enemySlots] of [
@@ -1048,14 +1045,15 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   await expect(page.locator('[data-fighter="1-RP3"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-duelist="0-BP7"]')).toHaveCount(0);
   if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
   const history = page.getByRole("region", { name: "Historique du duel" });
   await expect(history).toBeVisible();
-  await history.getByLabel(/Plume de corbeau/).click();
+  await history.getByText(/Tour 14 · Plume de corbeau/).click();
   await expect(history).toContainText("Source : Yrsa");
   await expect(history).toContainText("Cible : Chadus");
   await expect(history).toContainText("Résultat : Absorbée · +1 Esprit permanent");
   if (evidence) await page.screenshot({ path: `${evidence}-historique.png` });
-  await history.getByLabel(/Éliminations/).click();
+  await history.getByText(/Tour 14 · Éliminations/).click();
   await expect(history).toContainText("Chudus : éliminé");
   await expect(history).toContainText("Yrsa : éliminé");
 });
@@ -1131,9 +1129,10 @@ test("la pioche ciblée de Chudus alimente la réserve de Chadus sans exposer la
   await page.getByLabel("Identifiant").fill(`Reserve${now.toString(36)}`);
   await page.getByLabel("Mot de passe").fill("local-test-password-123");
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
-  await expect(page.locator(".duel-skip")).toBeHidden({ timeout: 8000 });
-  await page.getByText("Résolution en N", { exact: true }).filter({ visible: true }).click();
-  await expect(page.getByRole("region", { name: "Résolution en N" }).getByText("Chudus · Marque-page", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Garder la main" })).toBeVisible({ timeout: 8000 });
+  await page.getByRole("button", { name: "Journal", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Historique du duel" }).getByText(/Chudus · Marque-page/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
   await expect(page.locator('[data-fighter="0-BP8"] [title*="Il prend tout"]')).toBeVisible();
   await expect(page.getByText("Compas d’or", { exact: true })).toHaveCount(0);
   if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-reserve-pioche.png` });
@@ -1235,7 +1234,7 @@ for (const fixture of [
       await page.getByRole("button", { name: "Trempe de guerre · Passer l’animation" }).click();
       await page.clock.resume();
       await expect(card).toHaveCount(0);
-      await expect(page.locator(".duel-skip")).toBeHidden();
+      await expect(page.getByRole("button", { name: /Passer l’animation/ })).toBeHidden();
       const lineup = page.getByRole("group", { name: "Votre ligne" });
       const inclined = lineup.locator(".fighter.tilted");
       await expect(inclined).toHaveCount(1);
