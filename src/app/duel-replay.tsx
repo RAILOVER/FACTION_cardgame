@@ -72,7 +72,7 @@ export function useDuelReplay(duel: GameView["duel"]) {
     pendingDefeats: steps.slice(index).flatMap(entry => entry.defeated ?? []),
     pendingAbsorptions: steps.slice(applied.length).flatMap(entry => entry.absorption ? [entry.absorption] : []),
     revealed: steps.slice(0, index).filter(entry => entry.card).length,
-    skip: () => setFrame(current => current.index === index ? { index: index + 1, phase: "reveal" } : current) };
+    skip: () => setFrame({ index: steps.length, phase: "reveal" }) };
 }
 
 export function replayBoard<T extends GameView>(game: T, opening: GameView | undefined, replay: ReturnType<typeof useDuelReplay>): T {
@@ -132,11 +132,13 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
         if (item && item.serial === final.attached[slot]?.serial) attached[slot] = final.attached[slot];
       }
       const base = original ?? final;
+      const unchangedReserve = !original && game.pair?.[side] !== index &&
+        !remaining.some(step => step.conditions?.some(belongs));
       return { ...base, hp: Math.max(0, hp), attached, dead, lastingSpirit: (final.lastingSpirit ?? 0) - pendingSpirit,
-        poison: closed ? final.poison : original?.poison,
-        regeneration: closed ? final.regeneration : original?.regeneration,
-        delayedDamage: closed ? final.delayedDamage : original?.delayedDamage,
-        wither: closed ? final.wither : original?.wither,
+        poison: closed || unchangedReserve ? final.poison : original?.poison,
+        regeneration: closed || unchangedReserve ? final.regeneration : original?.regeneration,
+        delayedDamage: closed || unchangedReserve ? final.delayedDamage : original?.delayedDamage,
+        wither: closed || unchangedReserve ? final.wither : original?.wither,
         sleepTurn: conditions.includes("Sommeil") ? final.sleepTurn : base.sleepTurn,
         chudusDrawSpirit: draws ? original?.chudusDrawSpirit : final.chudusDrawSpirit };
     });
