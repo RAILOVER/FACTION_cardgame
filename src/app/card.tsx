@@ -78,13 +78,13 @@ export type Gem = "defense" | "attack" | "spirit" | "hp";
 
 export function HeroStats({ hero, hp, large, values = hero, pulse, identityAt }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[]; identityAt?: "spirit" | "hp" }) {
   const stats = [
-    ["spirit", "Esprit", values.spi],
-    ["attack", "Attaque", `${values.amin}/${values.amax}`],
-    ["defense", "Défense", values.def],
-    ["hp", "Points de vie", `${Math.max(0, hp ?? hero.hp)}/${hero.hp}`],
+    ["spirit", "Esprit", values.spi, values.spi > hero.spi ? "boost" : undefined],
+    ["attack", "Attaque", `${values.amin}/${values.amax}`, values.amin > hero.amin || values.amax > hero.amax ? "boost" : undefined],
+    ["defense", "Défense", values.def, values.def > hero.def ? "boost" : undefined],
+    ["hp", "Points de vie", `${Math.max(0, hp ?? hero.hp)}/${hero.hp}`, (hp ?? hero.hp) < hero.hp ? "wounded" : undefined],
   ] as const;
   return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
-    {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-stat={key} data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
+    {stats.map(([key, label, value, state]) => <span key={key} className="stat-gem" data-stat={key} data-value-state={state} data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
       <img src={`/ui/gem-${key}.webp`} alt={label} /><b>{value}</b>
       {key === identityAt && <HeroIdentity hero={hero} />}
     </span>)}

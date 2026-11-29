@@ -145,7 +145,7 @@ test("un Mage–Prêtre peut enchaîner les deux familles et conserve sa frappe 
   assert.ok(playerView(end, 0).duel?.steps.some(step => step.label === "Ek · Frappe"));
 });
 
-test("la résolution en N applique la protection après le premier sort et le Mage ne frappe pas", () => {
+test("la résolution en N applique la protection après le premier sort puis le Mage frappe", () => {
   const s = state();
   s.turn = 2;
   s.players[0].hand = ["B01", "B03", "B07"];
@@ -164,7 +164,7 @@ test("la résolution en N applique la protection après le premier sort et le Ma
   assert.deepEqual(duel, playerView(end, 1).duel);
   assert.deepEqual(duel?.steps.flatMap(step => step.card ? [step.card] : []), ["B01", "N03", "B03"]);
   const firstSpellDamage = 4 + heroes.BP1.spi - heroes.RP1.spi;
-  assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -firstSpellDamage }]);
+  assert.deepEqual(duel?.steps[0].impacts, [{ side: 1, hero: "RP1", delta: -firstSpellDamage, damage: "magic" }]);
   assert.equal(duel?.opening?.[1].hp, heroes.RP1.hp);
   assert.deepEqual(duel?.steps[1].statChanges, [
     { side: 1, hero: "RP1", stat: "amin", delta: -1 },
@@ -176,14 +176,17 @@ test("la résolution en N applique la protection après le premier sort et le Ma
     { side: 1, hero: "RP1", stat: "amax", delta: -1 },
   ]);
   assert.equal(end.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin - 2 - heroes.BP1.def));
-  assert.equal(end.players[1].line[0].hp, heroes.RP1.hp - firstSpellDamage);
+  const strikeDamage = heroes.BP1.amin - heroes.RP1.def;
+  assert.deepEqual(duel?.steps.find(step => step.label === "Ilyr · Frappe")?.impacts,
+    [{ side: 1, hero: "RP1", delta: -strikeDamage, damage: "strike" }]);
+  assert.equal(end.players[1].line[0].hp, heroes.RP1.hp - firstSpellDamage - strikeDamage);
   assert.deepEqual(end.log.slice(2, 6), ["Ilyr joue Sceau vif.", `Hald subit ${firstSpellDamage} dégât(s).`, "Hald joue Sang-froid.", "Ilyr joue Encre froide."]);
   assert.equal(end.phase, "discard");
   const summary = playerView(perform(end, 1, { kind: "resign" }, 4, min), 0).summary;
   const returnedDamage = heroes.RP1.amin - 2 - heroes.BP1.def;
   assert.deepEqual(summary, { perfect: false, turns: 2, players: [
-    { damageDealt: firstSpellDamage, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 5 },
-    { damageDealt: returnedDamage, damageTaken: firstSpellDamage, cardsPlayed: 1, remaining: 3, swords: 0 },
+    { damageDealt: firstSpellDamage + strikeDamage, damageTaken: returnedDamage, cardsPlayed: 2, remaining: 3, swords: 5 },
+    { damageDealt: returnedDamage, damageTaken: firstSpellDamage + strikeDamage, cardsPlayed: 1, remaining: 3, swords: 0 },
   ] });
   const wounded = structuredClone(end);
   Object.assign(wounded.players[0].line[1], { hp: 0, dead: true });
@@ -575,7 +578,7 @@ test("Peau de kapok donne une Défense de duel et conserve son soin", () => {
 
 test("les dégâts directs ignorent Défense et Esprit", () => {
   const end = oneCardDuel("BP1", "B31", "RP1", "R10");
-  assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1 }]);
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1, damage: "magic" }]);
 });
 
 test("Ricochet de forge cumule son bonus d’Arme et sa pression contre un Familier", () => {

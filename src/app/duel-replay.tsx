@@ -1,50 +1,64 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cards } from "../lib/catalog";
-import type { DuelStep, GameView, Side } from "../lib/engine";
+import type { DamageKind, DuelStep, GameView, Side } from "../lib/engine";
 import { CardFace, type Gem } from "./card";
 import { SignatureSound, signatureMoves } from "./signature";
 import { soundCue } from "./game-audio";
 
 type Phase = "reveal" | "effect" | "land";
-type Effect = { hero: string; side: Side; gem?: Gem; label: string; negative: boolean; kind: "heal" | "damage" | "debuff" | "death" | "boost" | "absorption" };
+type Effect = { hero: string; side: Side; gem?: Gem; label: string; negative: boolean; kind: "heal" | "damage" | "debuff" | "death" | "boost" | "absorption";
+  damage?: DamageKind; part: Partial<DuelStep> };
 const labels = { hp: "PV", attack: "Attaque", defense: "Défense", spirit: "Esprit" };
 const signed = (delta: number) => `${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
 
 export function stepEffects(step?: DuelStep): Effect[] {
   if (!step) return [];
-  const effects: Effect[] = step.impacts.filter(({ delta }) => delta !== 0).map(({ hero, side, delta }) =>
-    ({ hero, side, gem: "hp", label: `PV ${signed(delta)}`, negative: delta < 0, kind: delta < 0 ? "damage" : "heal" }));
+  const effects: Effect[] = step.impacts.filter(({ delta }) => delta !== 0).map(impact =>
+    ({ hero: impact.hero, side: impact.side, gem: "hp", label: `PV ${signed(impact.delta)}`, negative: impact.delta < 0,
+      kind: impact.delta < 0 ? "damage" : "heal", damage: impact.damage ?? (step.label.endsWith(" · Frappe") ? "strike" : "direct"),
+      part: { impacts: [impact] } }));
   const changes = step.statChanges ?? [];
-  for (const { hero, side, stat, delta } of changes) {
+  for (const change of changes) {
+    const { hero, side, stat, delta } = change;
     if (stat === "spi" && delta === 1 && step.absorption?.side === side && step.absorption.hero === hero) continue;
     const gem = stat === "def" ? "defense" : stat === "spi" ? "spirit" : "attack";
     const max = stat === "amin" ? changes.find(change => change.side === side && change.hero === hero && change.stat === "amax") : undefined;
     if (stat === "amax" && changes.some(change => change.side === side && change.hero === hero && change.stat === "amin")) continue;
     const amount = max && max.delta !== delta ? `${signed(delta)}/${signed(max.delta)}` : signed(delta);
-    effects.push({ hero, side, gem, label: `${labels[gem]} ${amount}`, negative: delta < 0, kind: delta < 0 ? "debuff" : "boost" });
+    effects.push({ hero, side, gem, label: `${labels[gem]} ${amount}`, negative: delta < 0, kind: delta < 0 ? "debuff" : "boost",
+      part: { statChanges: max ? [change, max] : [change] } });
   }
-  for (const target of step.conditions ?? []) effects.push({ ...target, negative: true, kind: "debuff" });
-  for (const target of step.defeated ?? []) effects.push({ ...target, label: "Éliminé", negative: true, kind: "death" });
-  if (step.absorption) effects.push({ ...step.absorption, gem: "spirit", label: "+1 Esprit permanent", negative: false, kind: "absorption" });
+  for (const target of step.conditions ?? []) effects.push({ ...target, negative: true, kind: "debuff", part: { conditions: [target] } });
+  for (const target of step.defeated ?? []) effects.push({ ...target, label: "Éliminé", negative: true, kind: "death", part: { defeated: [target] } });
+  if (step.absorption) effects.push({ ...step.absorption, gem: "spirit", label: "+1 Esprit permanent", negative: false, kind: "absorption",
+    part: { absorption: step.absorption, statChanges: changes.filter(change => change.stat === "spi" && change.delta === 1 &&
+      change.side === step.absorption?.side && change.hero === step.absorption.hero) } });
   return effects;
 }
 
 export function useDuelReplay(duel: GameView["duel"]) {
   const steps = (duel?.steps ?? []).filter(step => step.card || step.draws || stepEffects(step).length);
-  const [{ index, phase }, setFrame] = useState<{ index: number; phase: Phase }>({ index: 0, phase: "reveal" });
+  const [{ index, phase, segment }, setFrame] = useState<{ index: number; phase: Phase; segment: number }>({ index: 0, phase: "reveal", segment: 0 });
   const step = steps[index], id = step?.card;
   const move = id && !step.cancelled ? signatureMoves[id] : undefined;
-  const duration = !step ? 0 : !id ? step.defeated?.length ? 900 : 680 : phase === "reveal" ? 1500 : phase === "land" ? 300 : move ? 3100 : step.absorption ? 1000 : 650;
+  const effects = stepEffects(step);
+  const showingEffect = !!step && (!id || phase === "effect");
+  const signature = !!move && showingEffect && segment === 0;
+  const effect = showingEffect ? effects[segment - Number(!!move)] : undefined;
+  const draw = showingEffect && segment === effects.length + Number(!!move) ? step.draws : undefined;
+  const segments = Math.max(1, effects.length + Number(!!move) + Number(!!step?.draws));
+  const duration = !step ? 0 : id && phase === "reveal" ? 1500 : phase === "land" ? 300 : signature ? 3100 :
+    effect?.kind === "death" ? 900 : effect?.kind === "absorption" ? 1000 : 680;
   useEffect(() => {
     if (!duration) return;
     const timer = setTimeout(() => setFrame(current => {
-      if (current.index !== index || current.phase !== phase) return current;
-      if (!id || phase === "land") return { index: index + 1, phase: "reveal" };
-      return { index, phase: phase === "reveal" ? "effect" : "land" };
+      if (current.index !== index || current.phase !== phase || current.segment !== segment) return current;
+      if (showingEffect && segment + 1 < segments) return { index, phase, segment: segment + 1 };
+      if (!id || phase === "land") return { index: index + 1, phase: "reveal", segment: 0 };
+      return { index, phase: phase === "reveal" ? "effect" : "land", segment: 0 };
     }), duration);
     return () => clearTimeout(timer);
-  }, [duration, id, index, phase]);
-  const showingEffect = !!step && (!id || phase === "effect");
+  }, [duration, id, index, phase, segment, segments, showingEffect]);
   const playFrame = useEffectEvent(() => {
     if (!step) return;
     if (id && phase === "reveal") soundCue("play");
@@ -56,13 +70,20 @@ export function useDuelReplay(duel: GameView["duel"]) {
       }
     }
     if (!showingEffect) return;
-    if (step.draws) soundCue("draw");
-    const kinds = new Set(stepEffects(step).map(effect => effect.kind));
-    for (const cue of ["heal", "damage", "debuff", "death"] as const) if (kinds.has(cue)) soundCue(cue);
-    if (kinds.has("boost") || kinds.has("absorption")) soundCue("boost");
+    if (draw) soundCue("draw");
+    if (effect) soundCue(effect.kind === "absorption" ? "boost" : effect.kind);
   });
-  useEffect(() => playFrame(), [duration, index, phase]);
-  const applied = steps.slice(0, index + (showingEffect || phase === "land" ? 1 : 0));
+  useEffect(() => playFrame(), [duration, index, phase, segment]);
+  const completed = steps.slice(0, index), applied = [...completed];
+  const visibleEffects = showingEffect ? effects.slice(0, Math.max(0, segment + 1 - Number(!!move))) : [];
+  if (phase === "land" && step) applied.push(step);
+  else if (showingEffect) applied.push({ ...step,
+    impacts: visibleEffects.flatMap(item => item.part.impacts ?? []),
+    statChanges: visibleEffects.flatMap(item => item.part.statChanges ?? []),
+    conditions: visibleEffects.flatMap(item => item.part.conditions ?? []),
+    defeated: visibleEffects.flatMap(item => item.part.defeated ?? []),
+    absorption: visibleEffects.find(item => item.part.absorption)?.part.absorption,
+  });
   const values = duel?.opening?.map(({ hero, hp, stats }, side) => {
     const next = { ...stats };
     for (const entry of applied) {
@@ -75,9 +96,12 @@ export function useDuelReplay(duel: GameView["duel"]) {
     }
     return { hp, stats: next };
   });
-  return { index, step, phase, move, values, applied, completed: steps.slice(0, index), effects: showingEffect ? stepEffects(step) : [],
-    pendingDefeats: steps.slice(index).flatMap(entry => entry.defeated ?? []),
-    pendingAbsorptions: steps.slice(applied.length).flatMap(entry => entry.absorption ? [entry.absorption] : []),
+  const remaining = steps.slice(index + Number(!!step));
+  return { index, segment, step, phase, move, signature, draw, values, applied, completed, effects: effect ? [effect] : [],
+    pendingDefeats: [...(phase === "land" ? [] : effects.slice(visibleEffects.length).flatMap(item => item.part.defeated ?? [])),
+      ...remaining.flatMap(entry => entry.defeated ?? [])],
+    pendingAbsorptions: [...(step?.absorption && phase !== "land" && !visibleEffects.some(item => item.part.absorption) ? [step.absorption] : []),
+      ...remaining.flatMap(entry => entry.absorption ? [entry.absorption] : [])],
     revealed: steps.slice(0, index).filter(entry => entry.card).length };
 }
 
@@ -177,12 +201,17 @@ export function DuelEffects({ effects }: { effects: Effect[] }) {
   </>;
 }
 
-export function DuelImpact() {
-  return <svg className="duel-impact" viewBox="0 0 140 100" aria-hidden="true">
+export function DuelImpact({ damage }: { damage: DamageKind }) {
+  const label = { strike: "Attaque − Défense", physical: "Dégâts physiques", magic: "Dégâts magiques", direct: "Dégâts directs" }[damage];
+  return <svg className="duel-impact" data-damage={damage} viewBox="0 0 140 100" aria-label={label} role="img">
+    {damage === "magic" ? <><circle cx="70" cy="49" r="35" /><path d="M74 10 46 54h20l-5 35 32-49H73Z" /></> :
+      damage === "direct" ? <path d="m70 12 12 27 28-8-18 24 22 21-31-3-13 18-13-18-31 3 22-21-18-24 28 8Z" /> : <>
     <ellipse className="duel-impact-ring" cx="70" cy="49" rx="46" ry="30" transform="rotate(-24 70 49)" />
     <path d="M17 79 115 13 83 45 28 79 9 88Z" />
     <path d="M37 86 131 35 103 59 52 81 24 94Z" />
     <path d="M12 55 82 8 67 28 24 53 3 67Z" />
+    </>}
+    <text x="70" y="96" textAnchor="middle">{label}</text>
   </svg>;
 }
 
@@ -236,7 +265,7 @@ export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuel
   }, [phase, revealed, replay.index]);
   if (!step) return null;
   const id = step.card;
-  const signature = move && phase === "effect";
+  const signature = move && replay.signature;
   return <>
     {id && <div ref={card} key={replay.index} className={`duel-replay-card${signature ? ` signature-${move[2]}` : ""}`} data-absorbed={step.absorbed || undefined}
       data-phase={phase} data-origin={step.side === side ? "own" : "enemy"} data-card={id}
@@ -246,6 +275,6 @@ export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuel
       {phase === "effect" && step.cancelled && !step.absorbed && <span className="duel-cancelled">Annulée</span>}
       {signature && <SignatureSound id={id} />}
     </div>}
-    {phase === "effect" && step.absorption && <AbsorptionLink {...step.absorption} />}
+    {replay.effects.some(effect => effect.kind === "absorption") && step.absorption && <AbsorptionLink {...step.absorption} />}
   </>;
 }

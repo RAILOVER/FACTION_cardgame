@@ -9,7 +9,8 @@ type Fighter = { id: string; hp: number; tilted: boolean; dead: boolean; sleepTu
 export type Pick = { index: number; target?: number };
 type Player = { line: Fighter[]; hand: string[]; deck: string[]; discard: string[]; score: number; fatigue?: number; missed: number; bonusDraws?: number };
 type DuelTarget = { side: Side; hero: string };
-type Impact = DuelTarget & { delta: number };
+export type DamageKind = "strike" | "physical" | "magic" | "direct";
+type Impact = DuelTarget & { delta: number; damage?: DamageKind };
 export type DuelStats = { amin: number; amax: number; def: number; spi: number };
 export type StatChange = { side: Side; hero: string; stat: keyof DuelStats; delta: number };
 export type DuelStep = { label: string; side?: Side; card?: string; cancelled?: boolean; absorbed?: boolean; impacts: Impact[]; statChanges?: StatChange[]; draws?: number;
@@ -259,7 +260,7 @@ function resolve(s: State, rng: Random) {
     return ally && ally !== f[i] && boosterTactic(id) && heroes[id].orderTurns.includes(s.turn) ? ally : undefined;
   };
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
-  function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card") {
+  function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card", damage: DamageKind = "direct") {
     let dmg = Math.max(0, power);
     if (dmg && source === "card" && immune.has(target)) {
       announce(s, `${heroes[target.id].name} bloque les dégâts de la carte adverse grâce à son Immunité.`);
@@ -272,7 +273,7 @@ function resolve(s: State, rng: Random) {
       announce(s, `${heroes[target.id].name} absorbe ${Math.min(power, shield)} dégât(s) de carte grâce à sa protection.`);
     }
     target.hp -= dmg;
-    stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg });
+    stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg, ...(damage === "direct" ? {} : { damage }) });
     if (s.totals) {
       s.totals[i].damageDealt += dmg;
       s.totals[other(i)].damageTaken += dmg;
@@ -368,7 +369,7 @@ function resolve(s: State, rng: Random) {
       const fighting = defender === f[j];
       const spirit = fighting ? values(j).spi : heroes[defender.id].spi + (defender.lastingSpirit ?? 0) +
         Object.values(defender.attached).filter(o => o.active).reduce((a, o) => a + (cards[o.id].gear?.spirit ?? 0), 0);
-      hurt(i, defender, amount + (spell && fighting && first && f[i].id === "BP4" && inOrder(i) ? 1 : 0) - spirit);
+      hurt(i, defender, amount + (spell && fighting && first && f[i].id === "BP4" && inOrder(i) ? 1 : 0) - spirit, "card", "magic");
     }
   }
   function queueHeal(i: Side, target: Fighter, amount: number, theurgy: boolean) {
@@ -593,9 +594,9 @@ function resolve(s: State, rng: Random) {
   }
   for (const i of order) {
     const x = values(i), j = other(i);
-    stage = step(`${h[i].name} · ${sleeping[i] ? "Endormi" : x.spell ? "Pas de frappe" : "Frappe"}`, i);
-    if (!x.spell && !sleeping[i]) {
-      stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def, "combat");
+    stage = step(`${h[i].name} · ${sleeping[i] ? "Endormi" : "Frappe"}`, i);
+    if (!sleeping[i]) {
+      stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def, "combat", "strike");
       if (f[i].id === "VP4" && inOrder(i) && stats[i].dealt) hurt(i, f[j], 1, "combat");
     }
   }

@@ -559,8 +559,22 @@ type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (des
 function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: string; audioHost: (host: HTMLDivElement | null) => void }) {
   const { view } = props;
   const [journal, setJournal] = useState(false);
+  const [quitting, setQuitting] = useState(false);
   const windowRef = useRef<HTMLDialogElement>(null);
   useEffect(() => { windowRef.current?.showModal(); }, []);
+  async function quit() {
+    if (view.phase !== "done" && !window.confirm("Quitter le combat ? La partie sera perdue.")) return;
+    setQuitting(true);
+    try {
+      if (view.phase !== "done") {
+        const result = await props.call<View>({ op: "act", id: view.id, phase: view.phase, turn: view.turn, action: { kind: "resign" } });
+        props.update(result);
+      }
+      await props.exit("menu");
+    } catch {
+      setQuitting(false);
+    }
+  }
   return <dialog ref={windowRef} className="combat-screen" aria-labelledby="combat-title"
     onCancel={event => { event.preventDefault(); }}>
     <header className="combat-titlebar">
@@ -570,6 +584,7 @@ function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: stri
         <button type="button" aria-pressed={journal} onClick={() => setJournal(true)}>Journal</button>
       </div>
       <div className="combat-audio-host" ref={audioHost} />
+      <button type="button" className="combat-close" aria-label="Quitter le combat" disabled={quitting} onClick={() => void quit()}>×</button>
     </header>
     <div className="combat-board">
       {error && <p role="alert" className="error">{error}</p>}
@@ -821,7 +836,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
       onBlur: () => setFocused(undefined),
     };
   };
-  const drawn = replay.step?.side === side ? replay.step.draws ?? 0 : 0;
+  const drawn = replay.step?.side === side ? replay.draw ?? 0 : 0;
   useEffect(() => { if (g.phase === "done") onFinish(); }, [g.phase, onFinish]);
   useLayoutEffect(() => {
     if (!selecting) return;
@@ -991,8 +1006,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
       ] as const).map(([icon, value, label]) => !!value && <span className="fighter-condition" key={label} title={`${label} · ${value}`} aria-label={`${label} · ${value}`} tabIndex={0}>{icon}<b>{value}</b></span>)}
     </div>
     {!dead && attachments(s, i)}
-    {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
-    <DuelEffects key={replay.index} effects={effects} />
+    {effects[0]?.kind === "damage" && <DuelImpact key={`hit-${replay.index}-${replay.segment}`} damage={effects[0].damage!} />}
+    <DuelEffects key={`${replay.index}-${replay.segment}`} effects={effects} />
     </div>;
   })}</div>;
   const candidate = (p: Pick) => {
@@ -1028,8 +1043,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
         onClick={() => chooseTarget(target)}>Cibler {stats.name}</button>}
       {!dead && fighting && attachments(s, selected)}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large identityAt={s === side ? "hp" : "spirit"} />}
-      {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
-      <DuelEffects key={`effects-${replay.index}`} effects={effects} />
+      {effects[0]?.kind === "damage" && <DuelImpact key={`hit-${replay.index}-${replay.segment}`} damage={effects[0].damage!} />}
+      <DuelEffects key={`effects-${replay.index}-${replay.segment}`} effects={effects} />
       {showDuelistRules && !dead && <DuelistRules hero={stats} />}
     </div>;
   };
@@ -1049,7 +1064,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
   const canChain = g.phase === "play" && !g.locked && picks.length > 0 && (g.second[picks[0].index]?.length ?? 0) > 0;
   const rail = (owner: 0 | 1) => {
-    if (!fighting && !(g.phase === "discard" && committed.length > 0)) return null;
+    if (!fighting) return null;
     const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
     const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
     return <div className="rail-row" data-camp={owner === side ? "own" : "enemy"} role="group"
@@ -1060,10 +1075,15 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
       owner === vs ? <span className="rail-card" aria-label="Engagement adverse">
         <span className={g.phase === "play" && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>1</span>
       </span> :
-        (canChain || engaged.length > 1 ? [0, 1] : [0]).map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}
-          {...(engaged[i] ? { tabIndex: 0, ...inspect({ card: engaged[i].id }) } : {})}>
-          {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager compact combat /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
-        </span>)}</div>;
+        Array.from({ length: canChain || picks.length > 1 || engaged.length > 1 ? 2 : 1 }, (_, i) => {
+          const id = engaged[i]?.id ?? g.hand[picks[i]?.index];
+          return <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${id ? ` · ${nameOf(id)}` : ""}`}
+            {...(id ? { tabIndex: engaged[i] ? 0 : undefined, ...inspect({ card: id }) } : {})}>
+            {id ? <span className="rail-surface"><CardFace id={id} eager compact combat /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
+            {id && !engaged[i] && canAct && <button type="button" className="hand-pick" aria-label={`Retirer ${nameOf(id)}`}
+              onClick={() => { setPicks(picks.slice(0, i)); setTargetCard(undefined); setHovered(undefined); setFocused(undefined); }} />}
+          </span>;
+        })}</div>;
   };
   const waiting = selecting ? !active : g.locked;
   const status = replay.step ? "Résolution du duel" : expired ? "Temps écoulé" : waiting ? "En attente de l’adversaire…" :
@@ -1101,7 +1121,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
         {g.phase === "play" && !g.locked && <>
           {targets.length > 0 && <div className="toolbar"><b>Choisissez une cible</b>{targets.map(p => <button key={`${p.index}-${p.target}`} disabled={busy} onClick={() => chooseTarget(p)}>{candidate(p)}</button>)}<button onClick={() => setTargetCard(undefined)}>Annuler le ciblage</button></div>}
           {picks.length > 0 && <p>{picks.map(candidate).join(" puis ")}</p>}
-          {picks.length > 0 && <div className="toolbar"><button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button></div>}
         </>}
       </div>
     </>}
@@ -1133,8 +1152,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
       </div>}
     {g.phase === "pair" && ([side, vs] as const).map(s => refill[s] > 0 &&
       <DuelDraw key={`refill-${g.turn}-${s}`} count={refill[s]} own={s === side} sound={s === side || !refill[side]} />)}
-    {!!replay.step?.draws && replay.step.side !== undefined &&
-      <DuelDraw key={`draw-${replay.index}`} count={replay.step.draws} own={replay.step.side === side} />}
+    {!!replay.draw && replay.step?.side !== undefined &&
+      <DuelDraw key={`draw-${replay.index}`} count={replay.draw} own={replay.step.side === side} />}
     <DuelReplay replay={replay} side={side} />
   </section>;
 }

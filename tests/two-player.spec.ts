@@ -910,6 +910,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(active.locator(".duel-status")).toContainText("Choisissez vos héros");
   await expect(passive.locator(".duel-status")).toContainText("En attente de l’adversaire…");
   await expect(active.getByRole("button", { name: /Abandonner|Fermer le combat/ })).toHaveCount(0);
+  await expect(active.getByRole("button", { name: "Quitter le combat" })).toBeVisible();
   await expect(active.getByRole("group", { name: "Votre main" }).getByRole("progressbar", { name: "Temps restant" })).toHaveAttribute("data-color", "green");
   await expect(active.locator(".arena-rail time")).toHaveCount(0);
   const initialFighters = await Promise.all([".enemy-roster", ".own-roster"].map(async roster => {
@@ -1107,7 +1108,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(left!.y).toBe(center!.y);
         expect(right!.y).toBe(center!.y);
         expect((await miniCards.nth(1).boundingBox())!.x).toBeGreaterThan(left!.x + left!.width);
-        expect(center!.width / (await page.locator(".arena").boundingBox())!.width).toBeCloseTo(.041, 2);
+        expect(center!.width / (await page.locator(".arena").boundingBox())!.width).toBeCloseTo(.057, 2);
         expect(left!.y + left!.height).toBeLessThan(size.height);
         expect(right!.y + right!.height).toBeLessThan(size.height);
         if (evidence) {
@@ -1206,7 +1207,20 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       }
       await page.setViewportSize(viewport);
     }
-    await page.locator(selectableHandCard).first().click();
+    const playable = page.locator(selectableHandCard).first();
+    const selectedName = (await playable.getAttribute("aria-label"))!;
+    await playable.hover();
+    await expect(playable).toBeVisible();
+    await expect(page.locator(".arena-detail .card-name")).toHaveText(selectedName);
+    await expect(page.locator(".arena-detail")).toHaveCSS("pointer-events", "none");
+    if (controlsEvidence && page === first) await first.screenshot({ path: `${controlsEvidence}-hover-slot-1280.png` });
+    await playable.click();
+    const selection = page.getByRole("button", { name: `Retirer ${selectedName}` });
+    await expect(selection.locator("..").locator(".rail-surface .card-name")).toHaveText(selectedName);
+    if (controlsEvidence && page === first) await first.screenshot({ path: `${controlsEvidence}-selected-slot-1280.png` });
+    await selection.click();
+    await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(0);
+    await playable.click();
     await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(1);
     await expect(page.locator(".arena-detail .card-name"))
       .toHaveText(await page.locator('.hand-slot[data-selected="true"] .card-name').innerText());
@@ -1251,7 +1265,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     const damage = page.locator('.duel-float[data-effect="damage"][data-gem=hp][data-negative]').first();
     await expect(damage).toBeVisible();
     await expect(damage).toContainText(/PV −\d+/);
-    await expect(page.locator(".duel-impact").first()).toHaveCSS("animation-name", "duel-hit");
+    await expect(page.locator(".duel-impact")).toHaveCount(1);
+    await expect(page.locator(".duel-impact")).toHaveAttribute("data-damage", /magic|direct|strike|physical/);
+    await expect(page.locator(".duel-float")).toHaveCount(1);
+    if (controlsEvidence && page === first) await first.screenshot({ path: `${controlsEvidence}-damage-stats-1280.png` });
     if (page === first && evidence) {
       await page.locator(".duel-impact").first().evaluate(el => el.getAnimations().forEach(animation => {
         animation.pause();
@@ -1263,6 +1280,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(page.locator(".duel-status")).toHaveText("Défaussez ou gardez votre main");
     await expect(page.getByRole("button", { name: "Passer l’animation" })).toHaveCount(0);
     await expect(discardReady).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("group", { name: /cartes .*engagées/ })).toHaveCount(0);
     await expect(page.locator(".duel-replay-card, .duel-impact, .duel-draw")).toHaveCount(0);
     return { origin, cards: [firstCard, secondCard] };
   }));
@@ -1624,7 +1642,7 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
   }
   await pick("N04").click();
   await expect(own).toHaveCount(1);
-  await page.getByRole("button", { name: "Effacer" }).click();
+  await page.getByRole("button", { name: `Retirer ${cards.N04.name}` }).click();
   const first = await own.first().boundingBox();
   await pick("N07").click();
   await expect(own).toHaveCount(2);
@@ -1990,7 +2008,7 @@ test("le plateau distingue les cibles légales d’un soin hors du duel et de D�
   await legal.first().getByRole("button").press("Enter");
   await expect(page.getByText(/Rappel des noms → Balam/)).toBeVisible();
   await expect(legal).toHaveCount(0);
-  await page.getByRole("button", { name: "Effacer", exact: true }).click();
+  await page.getByRole("button", { name: `Retirer ${cards.V16.name}`, exact: true }).click();
   await page.getByRole("button", { name: "Dénouer", exact: true }).click();
   const stack = page.getByRole("button", { name: /^Voir les 4 attaches de / });
   await expect(page.locator(".duel-champions").getByRole("button", { name: /^Voir les 4 attaches de / })).toBeVisible();
