@@ -9,6 +9,7 @@ import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelImpact, DuelReplay, replayBoard, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
 import { GameAudio, soundCue } from "./game-audio";
+import { FriendsPanel, useFriendsPresence } from "./friends-panel";
 import { decodeDeckCode, encodeDeckCode } from "../lib/deck-code";
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
@@ -984,6 +985,7 @@ export default function Home() {
   const [recoveryCode, setRecoveryCode] = useState<{ owner: string; value: string }>(), [issuingCode, setIssuingCode] = useState(false);
   const token = session?.access_token;
   const accountId = profile?.id;
+  useFriendsPresence(accountId ? token : undefined);
   const showRails = !!profile && tab !== "Créateur de cartes" && !(tab === "Boosters" && draw);
   async function generateCode(account: Session) {
     setIssuingCode(true); report("");
@@ -1137,6 +1139,7 @@ export default function Home() {
         </div>
       </section>}
       {showRails && <SocialRail onInvite={() => setTab("Partie privée")}>
+        {token && !view && <FriendsPanel key={profile.id} token={token} deckId={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onLobby={setLobby} />}
         <h3>Adversaires récents</h3>
         {opponents?.length ? <ul>{opponents.map(opponent => <li key={opponent.id} className="social-row">
           <span className="social-avatar"><ProfileAvatar url={opponent.avatar_url} hero={starterDecks[0].heroes[0]} /></span><span>{opponent.pseudo}</span>
