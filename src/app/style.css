@@ -495,10 +495,26 @@ body:has(.hub-screen) { background: #291b2d; }
 .rail-toggle { position: absolute; top: 27px; width: 14px; height: 44px; min-height: 0; padding: 0; background: var(--e-garnet); border-color: var(--e-line); }
 .account-rail--left .rail-toggle { left: 100%; }
 .account-rail--right .rail-toggle { right: 100%; }
-.progress-row, .social-row { display: flex; align-items: center; gap: 6px; height: 48px; padding: 3px; background: var(--e-rail-row);
+.mission-list { list-style: none; margin: 0; padding: 0; }
+.mission-row { display: grid; grid-template-columns: 40px minmax(0,1fr) 16px; gap: 3px; align-items: center; height: 52px;
+  padding: 3px; border: 1px solid #5e5034; background: #3f2200; color: var(--e-white); }
+.mission-row[data-rewarded="true"] { background: #1a1a1a; border-color: #545454; color: #c5c5c5; }
+.mission-row[data-newly-rewarded] { background: #dc0901; }
+.mission-silhouette { width: 40px; height: 40px; object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #c3a664); }
+.mission-detail { display: grid; gap: 2px; font: 700 11px/1 var(--e-font); }
+.mission-status { display: flex; flex-wrap: wrap; gap: 0 3px; font: 600 9px/1 var(--e-font); }
+.mission-detail progress { display: block; appearance: none; width: 100%; height: 5px; border: 0; background: #83775b; }
+.mission-detail progress::-webkit-progress-bar { background: #83775b; }
+.mission-detail progress::-webkit-progress-value { background: #8f1606; }
+.mission-detail progress::-moz-progress-bar { background: #8f1606; }
+.mission-row[data-rewarded="true"] :is(progress, .mission-reward) { filter: grayscale(1); }
+.mission-reward img { display: block; width: 16px; height: 18px; object-fit: contain; }
+.mission-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding: 6px;
+  background: var(--e-masthead); color: var(--e-white); font: 600 10px/1.1 var(--e-font); }
+.social-row { display: flex; align-items: center; gap: 6px; height: 48px; padding: 3px; background: var(--e-rail-row);
   border-bottom: 1px solid var(--e-line); color: var(--e-white); font-size: 12px; }
-.progress-row:first-of-type, .social-row[data-active] { background: var(--e-active); }
-.progress-row img, .social-row .avatar { display: block; width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--e-void); }
+.social-row[data-active] { background: var(--e-active); }
+.social-row .avatar { display: block; width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--e-void); }
 .social-slot h3, .social-slot p { margin: 6px; font: 600 11px/1.2 var(--e-font); }
 .social-slot ul { margin: 0; padding: 0; list-style: none; }
 .social-avatar { position: relative; flex: none; }

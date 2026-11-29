@@ -12,7 +12,8 @@ import { GameAudio, soundCue } from "./game-audio";
 import { FriendsPanel, useFriendsPresence } from "./friends-panel";
 import { decodeDeckCode, encodeDeckCode } from "../lib/deck-code";
 
-type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number };
+type Mission = { id: "play" | "win"; title: string; goal: number; progress: number; reward_coins: number; reward_boosters: number; rewarded_at: string | null };
+type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; missions: Mission[] };
 type View = GameView & { id: string; version: number; mode: string; names?: string[]; avatars?: (string | null)[]; wins?: number[]; clockOffset?: number };
 type Lobby = { code?: string; queued?: boolean; match?: string };
 type Leader = { pseudo: string; wins: number };
@@ -365,7 +366,7 @@ function WindowTitle({ title, icon, close }: { title: string; icon: string; clos
   </header>;
 }
 
-function AccountRail({ title, side, children }: { title: string; side: "left" | "right"; children: ReactNode }) {
+function AccountRail({ title, heading = title, side, children }: { title: string; heading?: string; side: "left" | "right"; children: ReactNode }) {
   const contentId = useId();
   const [override, setOverride] = useState<boolean>();
   const [small, setSmall] = useState(false);
@@ -383,9 +384,48 @@ function AccountRail({ title, side, children }: { title: string; side: "left" | 
       {(side === "left") === expanded ? "‹" : "›"}
     </button>
     <div className="e-window rail-content" id={contentId} hidden={!expanded}>
-      <h2>{title}</h2>{children}
+      <h2>{heading}</h2>{children}
     </div>
   </aside>;
+}
+
+function AccountMissions({ profile, inCombat }: { profile: Profile; inCombat: boolean }) {
+  const previous = useRef<Mission[]>(undefined);
+  const [newlyRewarded, setNewlyRewarded] = useState<Mission["id"][]>([]);
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = profile.missions;
+    if (!last) return;
+    const completed = profile.missions.filter(mission => mission.rewarded_at &&
+      last.some(prior => prior.id === mission.id && !prior.rewarded_at)).map(mission => mission.id);
+    if (completed.length) setNewlyRewarded(current => [...current, ...completed]);
+  }, [profile.missions]);
+  useEffect(() => {
+    if (inCombat || !newlyRewarded.length) return;
+    const timer = window.setTimeout(() => setNewlyRewarded([]), 1500);
+    return () => window.clearTimeout(timer);
+  }, [inCombat, newlyRewarded]);
+  return <AccountRail title="Progression" heading="Missions" side="left">
+    <ul className="mission-list" aria-label="Missions">
+      {profile.missions.map(({ id, title, goal, progress, reward_boosters, reward_coins, rewarded_at }) => <li className="mission-row"
+        key={id} data-rewarded={!!rewarded_at} data-newly-rewarded={!inCombat && newlyRewarded.includes(id) || undefined}>
+        <img className="mission-silhouette" src={id === "play" ? "/ui/combat.webp" : "/ui/classement.webp"} alt="" />
+        <div className="mission-detail">
+          <strong>{title}</strong>
+          <div className="mission-status"><span>{progress}/{goal}</span>{rewarded_at && <span>Récompense reçue</span>}</div>
+          <progress aria-label={title} value={progress} max={goal} />
+        </div>
+        <span className="mission-reward">
+          {reward_boosters > 0 && <img src="/ui/booster.webp" alt={`+${reward_boosters} booster`} />}
+          {reward_coins > 0 && <img src="/ui/sword.webp" alt={`+${reward_coins} épées`} />}
+        </span>
+      </li>)}
+    </ul>
+    <footer className="mission-footer">
+      <span>{profile.wins} {profile.wins === 1 ? "victoire" : "victoires"}</span>
+      <span>{Object.values(profile.collection).filter(Boolean).length} cartes différentes</span>
+    </footer>
+  </AccountRail>;
 }
 
 function SocialRail({ children, onInvite }: { children: ReactNode; onInvite: () => void }) {
@@ -1157,10 +1197,7 @@ export default function Home() {
         <button aria-pressed={tab === "Jouer" || tab === "Partie privée"} onClick={() => setTab("Jouer")}><img src="/ui/combat.webp" alt="" /><span>Jouer</span></button>
         {(Object.entries(menuIcons) as [keyof typeof menuIcons, string][]).map(([t, icon]) => <button key={t} aria-pressed={tab === t} aria-label={t === "Créateur de cartes" ? t : undefined} onClick={() => setTab(t)}><img src={`/ui/${icon}.webp`} alt="" /><span>{t === "Boosters" ? "Boutique" : t === "Créateur de cartes" ? "Créateur" : t}</span></button>)}
       </nav>}
-      {showRails && <AccountRail title="Progression" side="left">
-        <div className="progress-row"><img src="/ui/combat.webp" alt="" /><span><strong>{profile.wins}</strong> {profile.wins === 1 ? "victoire" : "victoires"}</span></div>
-        <div className="progress-row"><img src="/ui/collection.webp" alt="" /><span><strong>{Object.values(profile.collection).filter(Boolean).length}</strong> cartes différentes</span></div>
-      </AccountRail>}
+      {showRails && <AccountMissions key={profile.id} profile={profile} inCombat={!!view} />}
       {landing && <div className="account-home">
         <section className="e-window lobby-panel">
           <div className="account-banner"><h2>Arène</h2></div>

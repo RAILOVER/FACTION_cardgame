@@ -6,9 +6,12 @@ import { advanceExpired, perform, playerView, start, type State, type Side } fro
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
 type Match = { id: string; p0: string; p1: string; mode: string; state: State | null; deck0: Deck; deck1: Deck; version: number; ended_at: string | null };
+type MissionDefinition = { id: "play" | "win"; title: string; goal: number; reward_coins: number; reward_boosters: number };
+type PlayerMission = { player_id: string; mission_id: MissionDefinition["id"]; progress: number; completed_at: string | null; rewarded_at: string | null };
 type Table<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 type Schema = { public: {
-  Tables: { profiles: Table<Profile>; matches: Table<Match> }; Views: Record<never, never>;
+  Tables: { profiles: Table<Profile>; matches: Table<Match>; mission_definitions: Table<MissionDefinition>; player_missions: Table<PlayerMission> };
+  Views: Record<never, never>;
   Functions: {
     faction_lobby: { Args: { actor: string; action: string; payload: object }; Returns: { error?: string } };
     faction_match: { Args: { actor: string; match_id: string; expected: number; next_state: State }; Returns: boolean };
@@ -33,6 +36,19 @@ async function getProfile(db: Db, id: string): Promise<Profile | null> {
   const collection = withBaseCollection(profile.collection);
   const decks = Object.fromEntries(Object.entries(profile.decks).map(([key, deck]) => [key, withDeckSignature(deck, collection)]));
   return { ...profile, collection, decks: { ...decks, ...defaultDecks } };
+}
+
+async function getMissions(db: Db, id: string) {
+  const [definitions, progress] = await Promise.all([
+    db.from("mission_definitions").select("id,title,goal,reward_coins,reward_boosters").order("id"),
+    db.from("player_missions").select("mission_id,progress,completed_at,rewarded_at").eq("player_id", id),
+  ]);
+  const states = checked(progress) ?? [];
+  return (checked(definitions) ?? []).map(definition => {
+    const state = states.find(row => row.mission_id === definition.id);
+    return { ...definition, progress: state?.progress ?? 0, completed_at: state?.completed_at ?? null,
+      rewarded_at: state?.rewarded_at ?? null };
+  });
 }
 
 async function lobby(db: Db, id: string, action: string, payload = {}) {
@@ -102,7 +118,7 @@ export async function POST(req: Request) {
       if (!profile) throw Error("Impossible de créer le profil.");
     }
     switch (data.op) {
-      case "profile": return ok({ profile });
+      case "profile": return ok({ profile: { ...profile, missions: await getMissions(db, id) } });
       case "avatar": {
         const bucket = db.storage.from("avatars"), path = `${id}/avatar.webp`;
         const { data: uploaded, error } = await bucket.info(path);
