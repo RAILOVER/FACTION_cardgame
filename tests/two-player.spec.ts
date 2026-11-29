@@ -1430,12 +1430,25 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
     const panel = page.getByRole("region", { name: "Bilan du combat" });
     await expect(page.getByRole("button", { name: "Passer l’animation" })).toBeVisible();
     await expect(panel).toHaveCount(0);
+    const hand = page.getByRole("group", { name: "Votre main" });
+    await expect(hand.locator(".hand-slot:visible")).toHaveCount(5);
+    await expect(hand.locator(selectableHandCard)).toHaveCount(0);
+    await expect(hand.locator(".hand-slot").first()).toHaveCSS("filter", dimmedFilter);
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("heading", { name: draw ? "Égalité" : side === 0 ? "Victoire !" : "Défaite", exact: true })).toBeVisible();
     await expect(panel.locator(".match-reason")).toHaveText("Forfait : délais expirés.");
     await expect(panel.locator(".match-reward")).toHaveText(`Tu gagnes +${perfect ? 10 : draw || side === 1 ? 0 : 5} épées`);
     await expect(panel.getByText("PARFAIT", { exact: true })).toHaveCount(perfect ? 1 : 0);
     await expect(panel).toHaveAttribute("data-counting", "false");
+    expect(Math.abs((await panel.boundingBox())!.y - 126)).toBeLessThanOrEqual(720 * .03);
+    const titleSize = await panel.getByRole("heading").evaluate(title => parseFloat(getComputedStyle(title).fontSize));
+    expect(titleSize).toBeGreaterThanOrEqual(34);
+    expect(titleSize).toBeLessThanOrEqual(40);
+    if (perfect) {
+      const reward = (await panel.locator(".match-reward").boundingBox())!;
+      const stamp = (await panel.locator(".match-perfect").boundingBox())!;
+      expect(stamp.y).toBeGreaterThanOrEqual(reward.y + reward.height);
+    }
     const band = await panel.evaluate(frame => {
       const outer = frame.getBoundingClientRect(), inner = frame.querySelector(".match-score-band")!.getBoundingClientRect();
       const verdict = [...frame.querySelectorAll(".match-verdict > *")].map(item => item.getBoundingClientRect());

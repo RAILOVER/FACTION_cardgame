@@ -526,9 +526,9 @@ function MatchResult({ game, busy, exit, openJournal }: { game: View; busy: bool
         <MatchChain side="own" /><MatchChain side="enemy" />
         {score(sides[0])}
         <div className="match-verdict">
-          <div className="match-title"><h2>{draw ? "Égalité" : won ? "Victoire !" : "Défaite"}</h2>
-            {won && summary?.perfect && <strong className="match-perfect">PARFAIT</strong>}</div>
+          <h2>{draw ? "Égalité" : won ? "Victoire !" : "Défaite"}</h2>
           <p className="match-reward"><img src="/ui/sword.webp" alt="" />Tu gagnes +{swords} épée{swords === 1 ? "" : "s"}</p>
+          {won && summary?.perfect && <strong className="match-perfect">PARFAIT</strong>}
           {reason && <p className="match-reason">{reason}.</p>}
         </div>
         {score(sides[1])}
@@ -1039,6 +1039,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
           {picks.length > 0 && <div className="toolbar"><button onClick={() => { setPicks([]); setTargetCard(undefined); }}>Effacer</button></div>}
         </>}
       </div>
+    </>}
+    {(g.phase !== "done" || replay.step) &&
       <div className="hand" role="group" aria-label="Votre main">
       {!replay.step && <DuelTimer remaining={remaining} duration={g.phaseDuration} />}
       {g.hand.map((id, i) => {
@@ -1046,7 +1048,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         const available = canAct && (g.phase === "discard" || g.phase === "play" && eligible);
         const selected = picks.some(p => p.index === i) || drops.includes(i);
         const committed = g.phase === "play" && selected && engaged.length > 0;
-        const expanded = preview === i && (!detail || targets.length > 0) && !committed;
+        const expanded = g.phase !== "done" && preview === i && (!detail || targets.length > 0) && !committed;
         return <div key={i} className="hand-slot" style={{ "--slot": i } as CSSProperties} title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={committed || undefined} data-selected={selected} data-unselectable={!available || undefined}
           onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
@@ -1064,10 +1066,9 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       })}
       {Array.from({ length: drawn }, (_, i) => <span key={`draw-space-${i}`} className="hand-draw-space" data-draw-space aria-hidden="true" />)}
       {Array.from({ length: Math.max(0, 5 - g.hand.length - drawn) }, (_, i) => <span key={`empty-${i}`} className="hand-empty" aria-hidden="true" />)}
-      </div>
-      <div className="toolbar arena-resign">{confirm ? <><button disabled={busy} onClick={() => act({ kind: "resign" })}>Confirmer l’abandon</button><button onClick={() => setConfirm(false)}>Continuer</button></> :
-        <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>
-    </>}
+      </div>}
+    {g.phase !== "done" && <div className="toolbar arena-resign">{confirm ? <><button disabled={busy} onClick={() => act({ kind: "resign" })}>Confirmer l’abandon</button><button onClick={() => setConfirm(false)}>Continuer</button></> :
+      <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>}
     {g.phase === "pair" && ([side, vs] as const).map(s => refill[s] > 0 &&
       <DuelDraw key={`refill-${g.turn}-${s}`} count={refill[s]} own={s === side} sound={s === side || !refill[side]} />)}
     {!!replay.step?.draws && replay.step.side !== undefined &&
