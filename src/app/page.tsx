@@ -533,23 +533,21 @@ function MatchResult({ game, busy, exit, openJournal }: { game: View; busy: bool
         </div>
         {score(sides[1])}
       </div>
-      <div className="match-lineups">
-        {sides.map((side, index) => <ul key={side} className="match-heroes" aria-label={index === 0 ? "Vos héros" : "Héros adverses"}>
-          {game.players[side].line.map(hero => {
-            const { hp: max, faction, name } = heroes[hero.id];
-            return <li key={hero.id}>
-              <strong>{name}</strong>
-              <div className="match-hp" data-dead={hero.dead || undefined}>
-                <span className={`card-back match-pennant f${faction}`} aria-hidden="true"><img src={`/ui/emblem-${emblems[faction]}-mono.webp`} alt="" /></span>
-                <span className="match-hp-fill" aria-hidden="true" style={{ width: `${hero.dead ? 0 : 100 * hero.hp / max}%` }} />
-                <span className="match-hp-label">{hero.dead ? "Éliminé · 0 PV" : `${hero.hp}/${max}`}</span>
-              </div>
-              <div className="match-hero-art">{hero.dead ? <Tombstone id={hero.id} /> :
-                <img src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />}</div>
-            </li>;
-          })}
-        </ul>)}
-      </div>
+      <ul className="match-heroes" aria-label="Vos héros">
+        {game.players[game.side].line.map(hero => {
+          const { hp: max, faction, name } = heroes[hero.id];
+          return <li key={hero.id}>
+            <strong>{name}</strong>
+            <div className="match-hp" data-dead={hero.dead || undefined}>
+              <span className={`card-back match-pennant f${faction}`} aria-hidden="true"><img src={`/ui/emblem-${emblems[faction]}-mono.webp`} alt="" /></span>
+              <span className="match-hp-fill" aria-hidden="true" style={{ width: `${hero.dead ? 0 : 100 * hero.hp / max}%` }} />
+              <span className="match-hp-label">{hero.dead ? "Éliminé · 0 PV" : `${hero.hp}/${max}`}</span>
+            </div>
+            <div className="match-hero-art">{hero.dead ? <Tombstone id={hero.id} /> :
+              <img src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />}</div>
+          </li>;
+        })}
+      </ul>
       <footer><button className="e-btn-gold" disabled={busy} onClick={() => exit("rematch")}>Rejouer</button>
         <button className="e-btn-secondary" disabled={busy} onClick={() => exit("menu")}>Menu</button></footer>
     </section>
@@ -1020,9 +1018,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       </div>
       {selecting && <p className="duel-selection-hint">Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</p>}
       {(g.phase !== "done" || replay.step) && <div className="duel-phase-control">
-        {replay.step ? <div className="duel-resolution-control"><strong role="status">Résolution</strong>
-          <button className="e-btn-gold" type="button" onClick={replay.skip}>Passer l’animation</button>
-        </div> : expired ? <span className="duel-expired" role="status">Temps écoulé</span> :
+        {replay.step ? <strong className="duel-resolution-control" role="status">Résolution</strong> :
+          expired ? <span className="duel-expired" role="status">Temps écoulé</span> :
           (g.phase === "pair" ? !active : g.locked) ?
           <span className="duel-control" data-control="wait" role="status" aria-label="En attente de l’adversaire" title="En attente de l’adversaire"><DuelControlIcon kind="wait" /></span> :
           g.phase === "pair" ? <DuelControl kind="play" label="Confirmer le duel" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })} /> :

@@ -71,8 +71,7 @@ export function useDuelReplay(duel: GameView["duel"]) {
   return { index, step, phase, move, values, applied, completed: steps.slice(0, index), effects: showingEffect ? stepEffects(step) : [],
     pendingDefeats: steps.slice(index).flatMap(entry => entry.defeated ?? []),
     pendingAbsorptions: steps.slice(applied.length).flatMap(entry => entry.absorption ? [entry.absorption] : []),
-    revealed: steps.slice(0, index).filter(entry => entry.card).length,
-    skip: () => setFrame({ index: steps.length, phase: "reveal" }) };
+    revealed: steps.slice(0, index).filter(entry => entry.card).length };
 }
 
 export function replayBoard<T extends GameView>(game: T, opening: GameView | undefined, replay: ReturnType<typeof useDuelReplay>): T {

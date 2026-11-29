@@ -1210,12 +1210,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       }));
       await page.screenshot({ path: `${evidence}-damage.png` });
     }
-    const skip = page.getByRole("button", { name: "Passer l’animation" });
     const discardReady = page.getByRole("button", { name: "Garder la main" });
-    await skip.or(discardReady).first().evaluate(el => {
-      if (el.textContent === "Passer l’animation") (el as HTMLButtonElement).click();
-    });
-    await expect(skip).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Passer l’animation" })).toHaveCount(0);
+    await expect(discardReady).toBeVisible({ timeout: 15_000 });
     await expect(page.locator(".duel-replay-card, .duel-impact, .duel-draw")).toHaveCount(0);
     return { origin, cards: [firstCard, secondCard] };
   }));
@@ -1296,13 +1293,12 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await expect(opponent(first).locator(".match-player-name")).toHaveText(`B${tag}`);
       await expect(local(first).locator(".avatar")).toHaveAttribute("src", uploadedAvatar);
       await expect(opponent(first).locator(".avatar")).toHaveAttribute("src", "/cards/RP1.webp");
-      for (const [panel, own, other] of [[result, "B", "R"], [defeat, "R", "B"]] as const) {
-        for (const [label, faction] of [["Vos héros", own], ["Héros adverses", other]] as const) {
-          const line = panel.getByRole("list", { name: label }).getByRole("listitem");
-          const team = starterDecks.find(deck => deck.heroes[0].startsWith(faction))!;
-          await expect(line.locator("strong")).toHaveText(team.heroes.map(id => heroes[id].name));
-          for (const member of await line.all()) await expect(member.locator(".match-hp-label")).toHaveText(/^\d+\/\d+$|^Éliminé · 0 PV$/);
-        }
+      for (const [panel, faction] of [[result, "B"], [defeat, "R"]] as const) {
+        await expect(panel.getByRole("list")).toHaveCount(1);
+        const line = panel.getByRole("list", { name: "Vos héros" }).getByRole("listitem");
+        const team = starterDecks.find(deck => deck.heroes[0].startsWith(faction))!;
+        await expect(line.locator("strong")).toHaveText(team.heroes.map(id => heroes[id].name));
+        for (const member of await line.all()) await expect(member.locator(".match-hp-label")).toHaveText(/^\d+\/\d+$|^Éliminé · 0 PV$/);
       }
       expect((await local(first).boundingBox())!.x).toBeLessThan((await opponent(first).boundingBox())!.x);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon.png` });
@@ -1428,7 +1424,8 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
     await page.getByLabel("Mot de passe").fill("local-test-password-123");
     await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
     const panel = page.getByRole("region", { name: "Bilan du combat" });
-    await expect(page.getByRole("button", { name: "Passer l’animation" })).toBeVisible();
+    await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Passer l’animation" })).toHaveCount(0);
     await expect(panel).toHaveCount(0);
     const hand = page.getByRole("group", { name: "Votre main" });
     await expect(hand.locator(".hand-slot:visible")).toHaveCount(5);
@@ -1458,15 +1455,16 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
     expect(band[0]).toBeCloseTo(.22, 2);
     expect(band[1]).toBeLessThanOrEqual(.325);
     expect(band[2]).toBe(true);
+    await expect(panel.getByRole("list")).toHaveCount(1);
+    const list = panel.getByRole("list", { name: "Vos héros" });
+    await expect(list.locator(".match-hp-label")).toHaveText(state.players[side].line.map((hero, j) => {
+      const hp = finalHp[side][j];
+      return hp === 0 ? "Éliminé · 0 PV" : `${hp}/${heroes[hero.id].hp}`;
+    }));
+    const fill = await list.locator(".match-hp-fill").evaluateAll(fills => fills.map(fill => parseFloat((fill as HTMLElement).style.width)));
+    fill.forEach((width, j) => expect(width).toBeCloseTo(100 * finalHp[side][j] / heroes[state.players[side].line[j].id].hp, 2));
+    await expect(list.locator(".tombstone")).toHaveCount(perfect && side === 0 ? 0 : 1);
     for (const [i, team] of [side, 1 - side].entries()) {
-      const list = panel.getByRole("list", { name: i === 0 ? "Vos héros" : "Héros adverses" });
-      await expect(list.locator(".match-hp-label")).toHaveText(state.players[team].line.map((hero, j) => {
-        const hp = finalHp[team][j];
-        return hp === 0 ? "Éliminé · 0 PV" : `${hp}/${heroes[hero.id].hp}`;
-      }));
-      const fill = await list.locator(".match-hp-fill").evaluateAll(fills => fills.map(fill => parseFloat((fill as HTMLElement).style.width)));
-      fill.forEach((width, j) => expect(width).toBeCloseTo(100 * finalHp[team][j] / heroes[state.players[team].line[j].id].hp, 2));
-      await expect(list.locator(".tombstone")).toHaveCount(perfect && team === 0 ? 0 : 1);
       const points = panel.locator(".match-points").nth(i);
       await expect(points).toHaveCSS("background-color", draw ? "rgb(77, 77, 77)" : team === 0 ? "rgb(73, 94, 62)" : "rgb(113, 63, 63)");
       await expect(points.locator(".match-digit b:first-child")).toHaveText(team === 0 ? ["1", "0", "4", "8"] : ["0", "2", "6"]);
@@ -1491,7 +1489,7 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
             parseFloat(getComputedStyle(label).fontSize) >= 10 && label.getBoundingClientRect().right <= right + .1) && art.height > 45 };
         });
       });
-      expect(layout).toHaveLength(6);
+      expect(layout).toHaveLength(3);
       expect(await panel.evaluate(frame => {
         const band = frame.querySelector(".match-score-band")!.getBoundingClientRect();
         return [...frame.querySelectorAll(".match-verdict > *")].every(item => item.getBoundingClientRect().bottom <= band.bottom + 1);
@@ -1828,7 +1826,9 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   await page.clock.runFor(1500);
   await expect(cancelled.getByText("Annulée", { exact: true })).toBeVisible();
   await expect(cancelled.locator(".signature-effect")).toHaveCount(0);
-  await page.getByRole("button", { name: "Passer l’animation" }).click();
+  await page.clock.runFor(650);
+  await expect(cancelled).toHaveAttribute("data-phase", "land");
+  await page.clock.runFor(300);
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
   await journal.click();
   await expect(played).toHaveCount(2);
@@ -2085,11 +2085,10 @@ for (const fixture of [
       await page.locator('.duel-hero[data-camp="own"] .duelist-portrait').focus();
       await expect(page.locator(".arena-detail .card-body")).toContainText("Passif");
       await expect(page.locator(".arena-detail .card-body")).toContainText("Ordre");
-      await page.getByRole("button", { name: "Passer l’animation" }).click();
+      await page.clock.resume();
       await expect(card).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Passer l’animation/ })).toBeHidden();
       await expect(page.locator(".duel-impact, .duel-draw")).toHaveCount(0);
-      await page.clock.resume();
       const lineup = page.getByRole("group", { name: "Votre ligne" });
       const inclined = lineup.locator(".fighter.tilted");
       await expect(inclined).toHaveCount(1);
@@ -2258,8 +2257,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   expect((await lens.boundingBox())!.y).toBeGreaterThanOrEqual((await owningFighter.boundingBox())!.y + (await owningFighter.boundingBox())!.height);
   if (evidence) await page.screenshot({ path: `${evidence}-equipment-tombstone.png` });
   for (const [id] of signatures) {
-    const overlay = page.getByRole("button", { name: "Passer l’animation", exact: true });
-    await expect(overlay).toBeVisible();
+    await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
     const scene = page.locator(`.duel-replay-card[data-card="${id}"]`);
     const art = scene.locator(".signature-picture .art");
     await expect(art).toHaveAttribute("src", `/cards/${id}.webp`);
