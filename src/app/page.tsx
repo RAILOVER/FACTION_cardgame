@@ -241,10 +241,12 @@ function DeckEditor({ profile, call, refresh, play }: { profile: Profile; call: 
       <aside className="deck-selector" aria-label="Decks enregistrés">
       <ul>{Object.entries(profile.decks).map(([k, entry]) => {
         const group = heroes[entry.heroes[0]]?.faction;
+        const ready = validDeck(entry, profile.collection);
         return <li key={k}>
-          <button onClick={() => { setSelected(k); setShowcasePreview(undefined); }} aria-pressed={k === savedId}>
+          <button onClick={() => { setSelected(k); setShowcasePreview(undefined); }} aria-pressed={k === savedId} title={entry.name}>
             {group && <img src={`/ui/emblem-${emblems[group]}.webp`} alt={factions[group].name} />}
-            <strong>{entry.name}</strong><small>{validDeck(entry, profile.collection) ? "Prêt à jouer" : "À compléter"}</small>
+            <strong>{entry.name}</strong>
+            <small className="deck-readiness" data-ready={ready}><span className="sr-only">{ready ? "Prêt à jouer" : "À compléter"}</span></small>
           </button>
         </li>;
       })}</ul></aside>

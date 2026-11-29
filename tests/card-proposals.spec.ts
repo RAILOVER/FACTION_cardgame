@@ -36,7 +36,8 @@ test("les joueurs envoient des propositions privées et seul le mot de passe ouv
     await first.getByLabel("Illustration (facultative)").setInputFiles("public/ui/decks.webp");
     const preview = first.getByLabel("Aperçu de la carte");
     await expect(preview.locator(".card-name")).toHaveText(hero);
-    await expect(preview.locator(".art")).toHaveJSProperty("complete", true);
+    await expect.poll(() => preview.locator(".art").evaluate((img: HTMLImageElement) =>
+      img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(preview.getByRole("img", { name: "Race : Esprit · Jaguar" })).toBeVisible();
     if (evidence) await first.screenshot({ path: `${evidence}-creator.png`, fullPage: true });
     await first.getByRole("button", { name: "Envoyer la proposition" }).click();
@@ -94,8 +95,8 @@ test("les joueurs envoient des propositions privées et seul le mot de passe ouv
     const otherReview = admin.getByRole("article", { name: gear, exact: true });
     await expect(review).toContainText(author);
     await expect(otherReview).toContainText(other);
-    await expect(review.locator(".art")).toHaveJSProperty("complete", true);
-    expect(await review.locator(".art").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => review.locator(".art").evaluate((img: HTMLImageElement) =>
+      img.complete && img.naturalWidth > 0)).toBe(true);
     if (evidence) await admin.screenshot({ path: `${evidence}-admin.png` });
     await admin.getByRole("combobox", { name: "Faction", exact: true }).selectOption("V");
     await expect(otherReview).toHaveCount(0);

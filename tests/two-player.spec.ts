@@ -1,6 +1,28 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { cards, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
+
+const desktopSizes = [[1280, 720], [1366, 768], [1920, 1080]];
+const qaSizes = [
+  ...[1, 1.25, 1.5].flatMap(dpr => desktopSizes.map(([width, height]) => ({ width, height, dpr }))),
+  { width: 853, height: 480, dpr: 1.5 }, { width: 911, height: 512, dpr: 1.5 },
+];
+
+async function checkLayoutMatrix(browser: Browser, page: Page, check: (screen: Page, size: typeof qaSizes[number]) => Promise<void>) {
+  const storageState = await page.context().storageState();
+  for (const size of qaSizes) {
+    const { width, height, dpr } = size;
+    await test.step(`${width}×${height} · DPR ${dpr}`, async () => {
+      const context = await browser.newContext({ storageState, viewport: { width, height }, deviceScaleFactor: dpr });
+      try {
+        const screen = await context.newPage();
+        await screen.goto(page.url());
+        expect(await screen.evaluate(() => devicePixelRatio)).toBe(dpr);
+        await check(screen, size);
+      } finally { await context.close(); }
+    });
+  }
+}
 
 async function expectVisibleHeroRules(body: Locator, text: string) {
   await expect(body).toContainText(text);
@@ -123,8 +145,15 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
       await expect(screen.getByRole("button", { name: /Progression/ })).toHaveAttribute("aria-expanded", String(!collapsed));
       const grid = screen.locator(".collection-grid");
       const mini = grid.locator(".card-flat").first();
+      const window = (await screen.locator(".collection-window").boundingBox())!;
+      if (!collapsed) expect(window.width / width).toBeCloseTo(.57, 2);
       await expect(mini.locator(".card-name")).toHaveCSS("font-size", "10px");
       await expect(mini.locator(".stat-gem b").first()).toHaveCSS("font-size", "11px");
+      await expectUnclippedTitles(grid);
+      expect(await grid.locator(".stat-gem b").evaluateAll(stats => stats.every(stat => {
+        const value = stat.getBoundingClientRect(), card = stat.closest(".card")!.getBoundingClientRect();
+        return stat.scrollWidth <= stat.clientWidth && value.left >= card.left && value.right <= card.right && value.bottom <= card.bottom;
+      }))).toBe(true);
       const positions = await grid.locator(".card-flat").evaluateAll(faces => faces.map(face => face.getBoundingClientRect().top));
       expect(new Set(positions).size).toBe(4);
       const filters = screen.getByRole("complementary", { name: "Filtres de collection" });
@@ -136,6 +165,8 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
       await grid.locator(".card-tile").first().focus();
       const zoom = screen.getByRole("complementary", { name: "Aperçu de la carte" });
       const bounds = (await zoom.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(230);
+      expect(bounds.width).toBeLessThanOrEqual(250);
       expect(bounds.y).toBeGreaterThanOrEqual(mast!.height);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(dock!.y);
       expect(await screen.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
@@ -187,7 +218,7 @@ async function expectHeroCorner(card: Locator, size = 192) {
   await expect(card.locator(".card-picture")).toHaveCSS("overflow", "visible");
 }
 
-test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic et au clavier", async ({ page, browserName }) => {
+test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic et au clavier", async ({ page, browser, browserName }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
   await page.getByLabel("Identifiant").fill(`Edit${Date.now().toString(36)}`);
@@ -203,23 +234,28 @@ test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic e
   const deck = page.getByRole("complementary", { name: "Contenu du deck" });
   const remove = deck.getByRole("button", { name: "Retirer Baume gris" });
   const save = page.getByRole("button", { name: "Enregistrer", exact: true });
-  const pages = page.locator(".grimoire-pages");
-  const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
-  for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080], [853, 480], [911, 512]]) {
-    await page.setViewportSize({ width, height });
+  await checkLayoutMatrix(browser, page, async (screen, { width, height, dpr }) => {
+    await screen.getByRole("button", { name: "Decks", exact: true }).click();
+    await screen.getByRole("button", { name: "Modifier ce deck" }).click();
+    await screen.getByRole("button", { name: "Neutres", exact: true }).click();
+    await screen.getByLabel("Rechercher une carte").fill("Baume gris");
+    const save = screen.getByRole("button", { name: "Enregistrer", exact: true });
+    const preview = screen.getByRole("complementary", { name: "Aperçu de la carte" });
+    const deck = screen.getByRole("complementary", { name: "Contenu du deck" });
     await expect(save).toBeInViewport({ ratio: 1 });
-    await expect(pages).toBeInViewport({ ratio: 1 });
-    await tile.hover();
+    await expect(screen.locator(".grimoire-pages")).toBeInViewport({ ratio: 1 });
+    await screen.locator(".grimoire-leaf .card-tile").hover();
     await expect(preview.locator(".card-name")).toHaveText("Baume gris");
     const [zoom, list, button] = await Promise.all([preview, deck, save].map(locator => locator.boundingBox()));
     expect(zoom!.x).toBeGreaterThanOrEqual(list!.x + list!.width);
     expect(button!.x + button!.width).toBeLessThanOrEqual(zoom!.x);
     expect(zoom!.x + zoom!.width).toBeLessThanOrEqual(width);
     expect(zoom!.y + zoom!.height).toBeLessThanOrEqual(height);
-    if (process.env.FACTION_EVIDENCE && [853, 1280].includes(width)) {
-      await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-grimoire-${browserName}-${width}.png` });
+    if (process.env.FACTION_LAYOUT_EVIDENCE) {
+      console.log(JSON.stringify({ screen: "Grimoire", browserName, width, height, dpr, zoom, list, button }));
+      await screen.screenshot({ path: `${process.env.FACTION_LAYOUT_EVIDENCE}-grimoire-${browserName}-${width}x${height}-${dpr}.png` });
     }
-  }
+  });
   await remove.click();
   await expect(deck.getByRole("heading", { name: "19/20 cartes" })).toBeVisible();
   await add.click({ position: { x: 8, y: 8 } });
@@ -231,7 +267,7 @@ test("le Grimoire garde l’enregistrement visible et ajoute ou retire au clic e
   await expect(deck.getByRole("heading", { name: "20/20 cartes" })).toBeVisible();
 });
 
-test("Mes decks réserve le zoom et garde les actions du deck ouvert visibles", async ({ page, browserName }) => {
+test("Mes decks réserve le zoom et garde les actions du deck ouvert visibles", async ({ page, browser, browserName }) => {
   await page.route("**/api/game", async route => {
     if (route.request().postDataJSON().op !== "profile") return route.continue();
     const response = await route.fetch();
@@ -249,7 +285,6 @@ test("Mes decks réserve le zoom et garde les actions du deck ouvert visibles", 
   const queue = page.getByRole("complementary", { name: "Decks enregistrés" });
   const deck = page.getByRole("region", { name: "Aperçu du deck" });
   const play = deck.getByRole("button", { name: "Jouer avec ce deck" });
-  const edit = deck.getByRole("button", { name: "Modifier ce deck" });
   await queue.getByRole("button", { name: /Brouillon/ }).click();
   await expect(deck.getByText("3/3 héros · 19/20 cartes")).toBeVisible();
   await expect(deck.getByText("Le deck doit contenir 20 cartes.")).toBeVisible();
@@ -259,22 +294,29 @@ test("Mes decks réserve le zoom et garde les actions du deck ouvert visibles", 
   await expect(deck.locator(".deck-showcase-heroes .card-flat")).toHaveCount(3);
   const grid = deck.locator(".deck-showcase-cards");
   await expect(grid.locator(".flat-count").first()).toHaveCSS("font-size", "13px");
-  const preview = page.getByRole("complementary", { name: "Aperçu de la carte" });
-  for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080], [853, 480], [911, 512]]) {
-    await page.setViewportSize({ width, height });
+  await checkLayoutMatrix(browser, page, async (screen, { width, height, dpr }) => {
+    await screen.getByRole("button", { name: "Decks", exact: true }).click();
+    const queue = screen.getByRole("complementary", { name: "Decks enregistrés" });
+    await queue.getByRole("button", { name: new RegExp(starterDecks[1].name) }).click();
+    for (const row of await queue.getByRole("button").all()) await expect(row).toHaveCSS("height", "34px");
+    const deck = screen.getByRole("region", { name: "Aperçu du deck" });
+    const play = deck.getByRole("button", { name: "Jouer avec ce deck" });
+    const edit = deck.getByRole("button", { name: "Modifier ce deck" });
+    const preview = screen.getByRole("complementary", { name: "Aperçu de la carte" });
     await deck.locator(".deck-showcase-heroes .card-tile").first().hover();
     await expect(preview.locator(".card-name")).toHaveText("Hald");
-    await expect(grid).toHaveCSS("grid-template-columns", "62px 62px 62px 62px");
+    await expect(deck.locator(".deck-showcase-cards")).toHaveCSS("grid-template-columns", "62px 62px 62px 62px");
     const zoom = (await preview.boundingBox())!;
     const opened = (await deck.boundingBox())!;
     expect(zoom.x).toBeGreaterThanOrEqual(opened.x + opened.width);
     expect(zoom.y + zoom.height).toBeLessThanOrEqual(height);
     await expect(edit).toBeInViewport({ ratio: 1 });
     await expect(play).toBeInViewport({ ratio: 1 });
-    if (process.env.FACTION_EVIDENCE && [853, 1280].includes(width)) {
-      await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-decks-${browserName}-${width}.png` });
+    if (process.env.FACTION_LAYOUT_EVIDENCE) {
+      console.log(JSON.stringify({ screen: "Decks", browserName, width, height, dpr, zoom, opened, edit: await edit.boundingBox(), play: await play.boundingBox(), rowHeight: 34 }));
+      await screen.screenshot({ path: `${process.env.FACTION_LAYOUT_EVIDENCE}-decks-${browserName}-${width}x${height}-${dpr}.png` });
     }
-  }
+  });
   await play.click();
   await expect(page.getByText(`Deck : ${starterDecks[1].name}`, { exact: true })).toBeVisible();
   await page.getByText("Deck actif", { exact: true }).click();
@@ -715,24 +757,36 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         .toEqual(["Cartes en main", "Cartes en pioche", "Cartes défaussées"]);
       await expect(plate.locator(".duel-wins")).toBeVisible();
     }
+    const ownCounters = page.locator(".duel-plate-own .plate-counters > span");
+    for (const counter of await ownCounters.all()) {
+      const { width, height } = (await counter.boundingBox())!;
+      expect(width).toBeCloseTo(34, 0);
+      expect(height).toBeCloseTo(44, 0);
+    }
   }
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await expect(active.locator(".duel-champions .art")).toHaveCount(1);
   await expect(active.locator(".duelist-portrait")).toHaveCSS("animation-name", "duelist-enter");
   await expect(active.locator(".duelist-portrait")).toHaveCSS("animation-duration", "0.3s");
   await expect(active.locator(`[data-fighter="${initialFighters[1].id}"]`)).toHaveCount(0);
-  if (evidence) {
-    const portrait = active.locator(".duelist-portrait");
-    await portrait.locator("img").evaluate((img: HTMLImageElement) => img.decode());
-    for (const ms of [35, 145, 320]) {
-      await portrait.evaluate((el, time) => el.getAnimations().forEach(animation => {
-        animation.pause();
-        animation.currentTime = time;
-      }), ms);
-      await active.screenshot({ path: `${evidence}-slide-${ms}.png` });
-    }
-    await portrait.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+  const portrait = active.locator(".duelist-portrait");
+  await portrait.locator("img").evaluate((img: HTMLImageElement) => img.decode());
+  for (const ms of [0, 35, 145, 295, 320]) {
+    const frame = await portrait.evaluate((el, time) => {
+      const animation = el.getAnimations().find(animation => (animation as CSSAnimation).animationName === "duelist-enter")!;
+      animation.pause();
+      animation.currentTime = time;
+      const id = el.parentElement!.dataset.duelist;
+      return {
+        center: el.getBoundingClientRect().toJSON(),
+        copies: document.querySelectorAll(`[data-duelist="${id}"], [data-fighter="${id}"]`).length,
+      };
+    }, ms);
+    expect(frame.copies).toBe(1);
+    expect(frame.center.width).toBeGreaterThan(0);
+    if (evidence) await active.screenshot({ path: `${evidence}-slide-${ms}.png` });
   }
+  await portrait.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
   await expect(active.locator(".duel-champions .art")).toHaveCount(2);
   await expect((active === first ? second : first).locator(".duel-champions .art")).toHaveCount(0);
@@ -897,7 +951,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
           const enemy = (await enemyHeroes.nth(i).boundingBox())!;
           expect(own.width).toBeCloseTo(enemy.width, 2);
           expect(own.height).toBeCloseTo(enemy.height, 2);
-          expect(own.width).toBeGreaterThan(board.width * .13);
+          const rosterWidth = 112 * size.width / viewport.width;
+          expect(own.width).toBeCloseTo(rosterWidth, -1);
+          expect(own.height).toBeCloseTo(rosterWidth * 7 / 5, -1);
           expect(own.y + own.height).toBeLessThan(handBox!.y);
           for (const hero of [ownHeroes.nth(i), enemyHeroes.nth(i)]) {
             const banner = (await hero.locator(".card-name").boundingBox())!;
@@ -981,7 +1037,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await page.screenshot({ path: `${evidence}-damage.png` });
     }
     const skip = page.getByRole("button", { name: "Passer l’animation" });
-    await skip.click();
+    const discardReady = page.getByRole("button", { name: "Garder la main" });
+    await skip.or(discardReady).first().evaluate(el => {
+      if (el.textContent === "Passer l’animation") (el as HTMLButtonElement).click();
+    });
     await expect(skip).toHaveCount(0);
     await expect(page.locator(".duel-replay-card, .duel-impact, .duel-draw")).toHaveCount(0);
     return { origin, cards: [firstCard, secondCard] };
@@ -1286,6 +1345,14 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   await page.clock.pauseAt(Date.now() + 1000);
   await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
   await expect(page.locator('.duel-replay-card[data-card="B24"]')).toHaveAttribute("data-phase", "reveal");
+  const journal = page.getByRole("button", { name: "Journal", exact: true });
+  const combat = page.getByRole("button", { name: "Combat", exact: true });
+  const events = page.getByRole("region", { name: "Historique du duel" });
+  const played = events.locator("summary[data-card]");
+  await journal.click();
+  await expect(events).toContainText("Aucun événement rejoué.");
+  await expect(played).toHaveCount(0);
+  await combat.click();
   await page.clock.runFor(1500);
   const scene = page.locator('.duel-replay-card[data-card="B24"][data-phase="effect"]');
   await expect(scene).toHaveCount(1);
@@ -1305,11 +1372,18 @@ test("une signature résolue déclenche l’animation et le MP3, jamais la signa
   await page.clock.runFor(300);
   const cancelled = page.locator('.duel-replay-card[data-card="B23"]');
   await expect(cancelled).toHaveAttribute("data-phase", "reveal");
+  await journal.click();
+  await expect(played).toHaveCount(1);
+  await expect(played.first()).toHaveAttribute("data-card", "B24");
+  await combat.click();
   await page.clock.runFor(1500);
   await expect(cancelled.getByText("Annulée", { exact: true })).toBeVisible();
   await expect(cancelled.locator(".signature-effect")).toHaveCount(0);
   await page.getByRole("button", { name: "Passer l’animation" }).click();
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
+  await journal.click();
+  await expect(played).toHaveCount(2);
+  await expect(played.last()).toHaveAttribute("data-card", "B23");
   expect([...requested]).toEqual(["/sfx/B24.mp3"]);
 });
 
@@ -1702,6 +1776,11 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await expect(lens.locator("b")).toHaveCount(0);
   await expect(page.getByTitle("Esprit permanent · 1")).toContainText("1");
   await expect(page.getByTitle("Régénération : +1 PV à la fin de chaque duel restant · 2")).toContainText("2");
+  const defaultViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 853, height: 480 });
+  const markerValue = page.getByTitle("Régénération : +1 PV à la fin de chaque duel restant · 2").locator("b");
+  expect(await markerValue.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(10);
+  await page.setViewportSize(defaultViewport);
   const boosted = heroes[arena.players[0].line[1].id];
   const owningFighter = page.locator(`[data-fighter="0-${arena.players[0].line[1].id}"]`);
   await expect(owningFighter.getByTitle(`Esprit : ${boosted.spi + 1}`)).toBeVisible();
