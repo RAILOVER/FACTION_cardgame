@@ -38,6 +38,12 @@ test("les joueurs envoient des propositions privées et seul le mot de passe ouv
     await expect(preview.locator(".card-name")).toHaveText(hero);
     await expect.poll(() => preview.locator(".art").evaluate((img: HTMLImageElement) =>
       img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(preview.locator(".art")).toHaveAttribute("src", /^data:image\/webp;base64,/);
+    await first.getByLabel("Illustration (facultative)").setInputFiles([]);
+    await expect(preview.getByText("Sans illustration")).toBeVisible();
+    await first.getByLabel("Illustration (facultative)").setInputFiles("public/ui/decks.webp");
+    await expect.poll(() => preview.locator(".art").evaluate((img: HTMLImageElement) =>
+      img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(preview.getByRole("img", { name: "Race : Esprit · Jaguar" })).toBeVisible();
     if (evidence) await first.screenshot({ path: `${evidence}-creator.png`, fullPage: true });
     await first.getByRole("button", { name: "Envoyer la proposition" }).click();

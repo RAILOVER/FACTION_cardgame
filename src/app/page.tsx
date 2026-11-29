@@ -547,15 +547,21 @@ function DuelDraw({ count, own, sound }: { count: number; own: boolean; sound?: 
     const slots = own ? waitingSlots.length ? [...waitingSlots] : [...arena.querySelectorAll(".hand-slot")].slice(-count) : [];
     const bounds = node.getBoundingClientRect();
     if (!source || !target) return;
-    const animations = [...node.children].map((card, i) => {
+    const animations = [...node.children].flatMap((card, i) => {
       const end = slots[i]?.getBoundingClientRect() ?? target;
       const x = source.x + source.width / 2 - bounds.x, y = source.y + source.height / 2 - bounds.y;
       const dx = end.x + end.width / 2 - bounds.x, dy = end.y + end.height / 2 - bounds.y;
-      return card.animate([
+      const duration = 375, delay = i * Math.min(80, 220 / count);
+      const flight = card.animate([
         { transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.35) rotate(-12deg)`, opacity: 1 },
         { transform: `translate(${(x + dx) / 2}px,${Math.min(y, dy) - 30}px) translate(-50%,-50%) scale(.83) rotate(8deg)`, opacity: 1, offset: .55 },
         { transform: `translate(${dx}px,${dy}px) translate(-50%,-50%) scale(${own ? 1 : .27})`, opacity: 0 },
-      ], { duration: 375, delay: i * Math.min(80, 220 / count), easing: "ease-in-out", fill: "forwards" });
+      ], { duration, delay, easing: "ease-in-out", fill: "forwards" });
+      if (waitingSlots.length || !slots[i]) return [flight];
+      const arrival = slots[i].animate([{ visibility: "hidden" }, { visibility: "visible" }],
+        { duration: duration + delay, easing: "step-end", fill: "both" });
+      arrival.id = "hand-arrival";
+      return [flight, arrival];
     });
     return () => animations.forEach(animation => animation.cancel());
   }, [count, own, sound]);
@@ -893,6 +899,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
       <h2>Tour {g.turn}</h2>
+      {selecting && <p className="duel-selection-hint">Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</p>}
       {(fighting || g.phase === "discard" && committed.length > 0) && <div className="rail-cards">{[vs, side].map(owner => {
         const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
         const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
@@ -908,7 +915,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
             </span>)}</div>;
       })}</div>}
       {(g.phase !== "done" || replay.step) && <div className="duel-phase-control">
-        {selecting && <p className="duel-selection-hint">Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</p>}
         {replay.step ? <div className="duel-resolution-control"><strong role="status">Résolution</strong>
           <button className="e-btn-gold" type="button" onClick={replay.skip}>Passer l’animation</button>
         </div> : expired ? <span className="duel-expired" role="status">Temps écoulé</span> :
@@ -1148,12 +1154,12 @@ export default function Home() {
           <span><img src="/ui/sword.webp" alt="" />{profile.coins}</span>
         </div>}
         <div className={`pack-display${revealed && draw && heroes[draw.id]?.rarity === "ultra" ? " ultra-reveal" : ""}`} key={draw?.opening}>
-          {!draw ? <button className="open-pack" disabled={busy || (profile.boosters < 1 && profile.coins < 20)}
+          {!draw ? <div className="pack-offer"><span className="booster-pack" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></span>
+            <button className="e-btn-gold pack-price" disabled={busy || (profile.boosters < 1 && profile.coins < 20)}
             aria-label={profile.boosters > 0 ? "Ouvrir un booster gratuit" : "Acheter et ouvrir · 20 épées"}
             onClick={() => booster(profile.boosters < 1)}>
-            <span className="booster-pack" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></span>
-            <span className="pack-price" aria-hidden="true">{profile.boosters > 0 ? "Ouvrir · Gratuit" : <><img src="/ui/sword.webp" alt="" />20 épées</>}</span>
-          </button> : <>
+            {profile.boosters > 0 ? "Ouvrir · Gratuit" : <><img src="/ui/sword.webp" alt="" />20 épées</>}
+          </button></div> : <>
             <div className="booster-pack opened" aria-hidden="true"><span className="pack-half pack-top" /><span className="pack-half pack-bottom" /></div>
             <span className="pack-flash" aria-hidden="true" /><img className="pack-sword" src="/ui/sword.webp" alt="" />
             {revealed && heroes[draw.id]?.rarity === "ultra" && <span className="ultra-burst" aria-hidden="true" />}

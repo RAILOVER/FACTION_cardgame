@@ -148,14 +148,27 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
       const window = (await screen.locator(".collection-window").boundingBox())!;
       if (!collapsed) expect(window.width / width).toBeCloseTo(.57, 2);
       await expect(mini.locator(".card-name")).toHaveCSS("font-size", "10px");
+      const thumbnail = (await mini.boundingBox())!;
+      expect(thumbnail.width).toBeCloseTo(72, 0);
+      expect(thumbnail.height).toBeCloseTo(100.8, 0);
+      for (const balance of await screen.locator(".balance-item").all()) {
+        const { width } = (await balance.boundingBox())!;
+        expect(width).toBeGreaterThanOrEqual(90);
+        expect(width).toBeLessThanOrEqual(110);
+      }
       await expect(mini.locator(".stat-gem b").first()).toHaveCSS("font-size", "11px");
       await expectUnclippedTitles(grid);
       expect(await grid.locator(".stat-gem b").evaluateAll(stats => stats.every(stat => {
         const value = stat.getBoundingClientRect(), card = stat.closest(".card")!.getBoundingClientRect();
         return stat.scrollWidth <= stat.clientWidth && value.left >= card.left && value.right <= card.right && value.bottom <= card.bottom;
       }))).toBe(true);
-      const positions = await grid.locator(".card-flat").evaluateAll(faces => faces.map(face => face.getBoundingClientRect().top));
-      expect(new Set(positions).size).toBe(4);
+      const positions = await grid.locator(".card-flat").evaluateAll(faces => faces.map(face => {
+        const { left, top } = face.getBoundingClientRect();
+        return { left, top };
+      }));
+      const columns = new Set(positions.map(position => position.left)).size;
+      expect(columns).toBeGreaterThanOrEqual(4);
+      expect(new Set(positions.map(position => position.top)).size).toBe(Math.ceil(positions.length / columns));
       const filters = screen.getByRole("complementary", { name: "Filtres de collection" });
       const filterBounds = (await filters.boundingBox())!;
       const shopButton = (await filters.getByRole("button", { name: "Accéder à la Boutique" }).boundingBox())!;
@@ -169,6 +182,8 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
       expect(bounds.width).toBeLessThanOrEqual(250);
       expect(bounds.y).toBeGreaterThanOrEqual(mast!.height);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(dock!.y);
+      expect(await zoom.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expectUnclippedTitles(zoom);
       expect(await screen.evaluate(() => document.documentElement.scrollHeight)).toBe(height);
       if (process.env.FACTION_EVIDENCE && (width === 1280 && deviceScaleFactor === 1 || width === 853)) {
         await grid.locator(".art").evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
@@ -728,16 +743,21 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const openingDraw = first.locator('.duel-draw[data-camp="own"]');
   await expect(openingDraw.locator("span")).toHaveCount(5);
   expect(await openingDraw.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(5);
-  if (evidence) {
-    for (const ms of [55, 215, 375]) {
-      await openingDraw.evaluate((el, time) => el.getAnimations({ subtree: true }).forEach(animation => {
+  for (const ms of [55, 215, 375]) {
+    await openingDraw.evaluate((el, time) => {
+      const arrivals = el.closest(".arena")!.querySelector(".hand")!.getAnimations({ subtree: true }).filter(a => a.id === "hand-arrival");
+      [...el.getAnimations({ subtree: true }), ...arrivals].forEach(animation => {
         animation.pause();
         animation.currentTime = time;
-      }), ms);
-      await first.screenshot({ path: `${evidence}-draw-${ms}.png` });
-    }
-    await openingDraw.evaluate(el => el.getAnimations({ subtree: true }).forEach(animation => animation.finish()));
+      });
+    }, ms);
+    await expect(first.locator(".hand .hand-slot:visible")).toHaveCount(ms < 375 ? 0 : 1);
+    if (evidence) await first.screenshot({ path: `${evidence}-draw-${ms}.png` });
   }
+  await openingDraw.evaluate(el => {
+    const arrivals = el.closest(".arena")!.querySelector(".hand")!.getAnimations({ subtree: true }).filter(a => a.id === "hand-arrival");
+    [...el.getAnimations({ subtree: true }), ...arrivals].forEach(animation => animation.finish());
+  });
   const active = await first.getByText("Votre initiative", { exact: true }).isVisible() ? first : second;
   const passive = active === first ? second : first;
   await expect(active.locator(".arena-rail").getByRole("button", { name: "Confirmer le duel" })).toBeVisible();
@@ -763,6 +783,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       expect(width).toBeCloseTo(34, 0);
       expect(height).toBeCloseTo(44, 0);
     }
+  }
+  for (const screen of [{ width: 853, height: 480 }, active.viewportSize()!]) {
+    await active.setViewportSize(screen);
+    await active.getByLabel("Votre ligne").getByRole("button").first().hover();
+    const [hint, preview] = await Promise.all([
+      active.locator(".duel-selection-hint").boundingBox(), active.locator(".arena-detail").boundingBox(),
+    ]);
+    expect(hint!.x + hint!.width).toBeLessThanOrEqual(preview!.x);
   }
   await active.getByLabel("Votre ligne").getByRole("button").first().click();
   await expect(active.locator(".duel-champions .art")).toHaveCount(1);
@@ -1137,6 +1165,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       ]);
       expect(banner!.y + banner!.height).toBeLessThanOrEqual(lineup!.y);
       expect(menu!.y + menu!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
+      expect(await result.locator(".match-heroes li span, .match-points span").evaluateAll(labels =>
+        labels.every(label => parseFloat(getComputedStyle(label).fontSize) >= 10))).toBe(true);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon-853.png` });
       await first.setViewportSize(viewport);
       await expect(defeat).toHaveAttribute("data-counting", "false");

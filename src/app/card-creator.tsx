@@ -24,10 +24,17 @@ export function CardCreator({ db, author }: { db: SupabaseClient; author: string
   const set = <K extends keyof ProposalDraft>(key: K, value: ProposalDraft[K]) => setDraft(d => ({ ...d, [key]: value }));
 
   useEffect(() => {
-    if (!image) { setImageUrl(undefined); return; }
-    const url = URL.createObjectURL(image);
-    setImageUrl(url);
-    return () => URL.revokeObjectURL(url);
+    setImageUrl(undefined);
+    if (!image) return;
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === "string") setImageUrl(reader.result); };
+    reader.onerror = () => setError("Impossible de lire l’illustration.");
+    reader.readAsDataURL(image);
+    return () => {
+      reader.onload = null;
+      reader.onerror = null;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    };
   }, [image]);
   useEffect(() => {
     const controller = new AbortController();
