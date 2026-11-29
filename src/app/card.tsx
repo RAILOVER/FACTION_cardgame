@@ -33,15 +33,13 @@ function RaceMedallions({ races, compact }: { races: readonly Race[]; compact?: 
   return races.map(race => <span key={race} role="img" aria-label={`Race : ${race}`} title={`Race : ${race}`}><Insignia id={raceMarks[race]} compact={compact} /></span>);
 }
 
-export function HeroIdentity({ hero }: { hero: Hero }) {
+function HeroIdentity({ hero }: { hero: Hero }) {
   const faction = factions[hero.faction].name;
-  return <div className="duelist-identity">
-    <span className="duelist-medallions" aria-hidden="true">
-      <Insignia id={emblems[hero.faction]} compact />
-      <RaceMedallions races={hero.races} compact />
-    </span>
-    <span>{faction}{hero.races.length > 0 && ` · ${hero.races.join(" · ")}`}</span>
-  </div>;
+  return <span className="duelist-medallions" role="group" aria-label="Faction, races et classes">
+    <span role="img" aria-label={`Faction : ${faction}`} title={`Faction : ${faction}`}><Insignia id={emblems[hero.faction]} compact /></span>
+    <RaceMedallions races={hero.races} compact />
+    {hero.classes.map(kind => <span key={kind} role="img" aria-label={`Classe : ${kind}`} title={`Classe : ${kind}`}><Insignia id={classMarks[kind]} compact /></span>)}
+  </span>;
 }
 
 export function CardArt({ id, eager, position, fit }: { id: string; eager?: boolean; position?: string; fit?: "contain" | "cover" }) {
@@ -53,7 +51,7 @@ export function CardArt({ id, eager, position, fit }: { id: string; eager?: bool
 
 export type Gem = "defense" | "attack" | "spirit" | "hp";
 
-export function HeroStats({ hero, hp, large, values = hero, pulse }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[] }) {
+export function HeroStats({ hero, hp, large, values = hero, pulse, identityAt }: { hero: Hero; hp?: number; large?: boolean; values?: DuelStats; pulse?: Gem[]; identityAt?: "spirit" | "hp" }) {
   const stats = [
     ["spirit", "Esprit", values.spi],
     ["attack", "Attaque", `${values.amin}/${values.amax}`],
@@ -63,6 +61,7 @@ export function HeroStats({ hero, hp, large, values = hero, pulse }: { hero: Her
   return <span className={large ? "hero-stats duel-gems" : "hero-stats"} role="group" aria-label="Caractéristiques">
     {stats.map(([key, label, value]) => <span key={key} className="stat-gem" data-stat={key} data-pulse={pulse?.includes(key) || undefined} title={`${label} : ${value}`}>
       <img src={`/ui/gem-${key}.webp`} alt={label} /><b>{value}</b>
+      {key === identityAt && <HeroIdentity hero={hero} />}
     </span>)}
   </span>;
 }

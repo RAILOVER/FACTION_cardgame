@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { cards, factions, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
+import { forfeitMatch } from "./finish-match";
 
 const desktopSizes = [[1280, 720], [1366, 768], [1920, 1080]];
 const qaSizes = [
@@ -27,10 +28,10 @@ async function expectArenaLayout(page: Page) {
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
       Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     const hand = box(".hand"), ownPlate = box(".duel-plate-own"), enemyPlate = box(".duel-plate-enemy");
-    const midline = box(".arena-rail"), timer = box(".duel-timer"), resign = box(".arena-resign");
+    const midline = box(".arena-rail"), timer = box(".duel-timer"), banner = box(".duel-status");
     const ownRail = box('.rail-row[data-camp="own"]'), enemyRail = box('.rail-row[data-camp="enemy"]');
     const bubbles = [...arena.querySelectorAll(".duelist-order")].map(el => el.getBoundingClientRect());
-    const gems = [...arena.querySelectorAll(".duel-gems")].map(el => el.getBoundingClientRect());
+    const portraits = [...arena.querySelectorAll(".duelist-portrait")].map(el => el.getBoundingClientRect());
     return {
       enemyPlate: [enemyPlate.width / board.width, enemyPlate.height / board.height],
       ownPlate: [ownPlate.width / board.width, ownPlate.height / board.height],
@@ -45,7 +46,8 @@ async function expectArenaLayout(page: Page) {
       rails: [enemyRail.left - box(".enemy-roster").right, ownRail.left - box(".own-roster").right],
       split: enemyRail.bottom <= midline.top && ownRail.top >= midline.bottom,
       overlap: bubbles.length !== 2 || bubbles.some(b => [hand, ownRail, enemyRail].some(r => overlaps(b, r))) ||
-        gems.some(gem => overlaps(gem, resign)) || overlaps(hand, resign),
+        portraits.some(hero => [ownRail, enemyRail].some(rail => overlaps(hero, rail))) ||
+        overlaps(banner, box(".duel-phase-control")),
     };
   });
   for (const [actual, wanted] of [[layout.enemyPlate, [.56, .11]], [layout.ownPlate, [.255, .16]]])
@@ -55,8 +57,8 @@ async function expectArenaLayout(page: Page) {
   for (const ratio of layout.cardRatios) expect(ratio).toBeCloseTo(5 / 7, 2);
   expect(layout.midline).toBeCloseTo(.497, 3);
   expect(layout.gap).toBeCloseTo(0, 3);
-  expect(layout.timer).toEqual([4, 0, 0]);
-  for (const gap of layout.rails) expect(gap).toBeCloseTo(12, 1);
+  expect(layout.timer).toEqual([7, 0, 0]);
+  for (const gap of layout.rails) expect(gap).toBeGreaterThanOrEqual(20);
   expect(layout.split).toBe(true);
   expect(layout.overlap).toBe(false);
 }
@@ -901,6 +903,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   const passive = active === first ? second : first;
   await expect(active.locator(".arena-rail").getByRole("button", { name: "Confirmer le duel" })).toBeVisible();
   await expect(passive.locator(".arena-rail").getByRole("status", { name: "En attente de l’adversaire" })).toBeVisible();
+  await expect(active.locator(".duel-status")).toContainText("Choisissez vos héros");
+  await expect(passive.locator(".duel-status")).toContainText("En attente de l’adversaire…");
+  await expect(active.getByRole("button", { name: /Abandonner|Fermer le combat/ })).toHaveCount(0);
   await expect(active.getByRole("group", { name: "Votre main" }).getByRole("progressbar", { name: "Temps restant" })).toHaveAttribute("data-color", "green");
   await expect(active.locator(".arena-rail time")).toHaveCount(0);
   const initialFighters = await Promise.all([".enemy-roster", ".own-roster"].map(async roster => {
@@ -989,7 +994,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await expect(active.locator(".duelist-portrait .art").first()).toHaveCSS("transform", "none");
   await expect(active.locator(".duel-gems")).toHaveCount(2);
-  await expect(active.locator(".duel-gems").first().locator(".stat-gem img")).toHaveCount(4);
+  await expect(active.locator(".duel-gems").first().locator(".stat-gem > img")).toHaveCount(4);
   for (const page of [first, second]) {
     expect(await page.locator(".arena-canvas").evaluate(e => getComputedStyle(e).backgroundImage)).toContain("/ui/arena_bg.webp");
     await expect(page.getByLabel("Votre code de récupération")).toHaveCount(0);
@@ -1071,6 +1076,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   for (const page of [first, second]) {
     const pass = page.getByRole("button", { name: "Passer", exact: true });
     await expect(pass).toHaveAttribute("data-control", "play");
+    await expect(page.locator(".duel-status")).toHaveText("Choisissez vos cartes");
     const enemyRail = (await page.getByRole("group", { name: "Cartes adverses engagées" }).boundingBox())!;
     const ownRail = (await page.getByRole("group", { name: "Vos cartes engagées" }).boundingBox())!;
     expect(enemyRail.y + enemyRail.height).toBeLessThan(ownRail.y);
@@ -1153,9 +1159,20 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const plate = (await page.locator(".duel-plate-own").boundingBox())!;
         expect(left!.x).toBeGreaterThan(plate.x + plate.width);
         const order = (await page.locator(".duelist-order").last().boundingBox())!;
-        const duelist = page.locator('.duel-hero[data-camp="own"]');
-        const hero = heroes[(await duelist.getAttribute("data-duelist"))!.split("-")[1]];
-        await expect(duelist.locator(".duelist-identity")).toHaveText([factions[hero.faction].name, ...hero.races].join(" · "));
+        for (const [camp, stat] of [["enemy", "spirit"], ["own", "hp"]]) {
+          const duelist = page.locator(`.duel-hero[data-camp="${camp}"]`);
+          const hero = heroes[(await duelist.getAttribute("data-duelist"))!.split("-")[1]];
+          const gem = duelist.locator(`.stat-gem[data-stat="${stat}"]`);
+          const medals = gem.getByRole("group", { name: "Faction, races et classes" });
+          await expect(medals.getByRole("img")).toHaveCount(1 + hero.races.length + hero.classes.length);
+          await expect(medals.getByRole("img", { name: `Faction : ${factions[hero.faction].name}` })).toBeVisible();
+          for (const race of hero.races) await expect(medals.getByRole("img", { name: `Race : ${race}` })).toBeVisible();
+          for (const kind of hero.classes) await expect(medals.getByRole("img", { name: `Classe : ${kind}` })).toBeVisible();
+          await expect(duelist.locator(".duelist-order .duelist-medallions")).toHaveCount(0);
+          const gemBox = (await gem.boundingBox())!, medalBox = (await medals.boundingBox())!;
+          expect(gemBox.x - medalBox.x - medalBox.width).toBeCloseTo(4, 0);
+          expect(medalBox.y + medalBox.height / 2).toBeCloseTo(gemBox.y + gemBox.height / 2, 0);
+        }
         const reserve = ownHeroes.first();
         const reserveId = (await reserve.locator("xpath=ancestor::*[@data-fighter]").getAttribute("data-fighter"))!.split("-")[1];
         await expect(reserve.getByRole("img", { name: factions[heroes[reserveId].faction].name, exact: true })).toBeVisible();
@@ -1225,6 +1242,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       await page.screenshot({ path: `${evidence}-damage.png` });
     }
     const discardReady = page.getByRole("button", { name: "Garder la main" });
+    await expect(page.locator(".duel-status")).toHaveText("Défaussez ou gardez votre main");
     await expect(page.getByRole("button", { name: "Passer l’animation" })).toHaveCount(0);
     await expect(discardReady).toBeVisible({ timeout: 15_000 });
     await expect(page.locator(".duel-replay-card, .duel-impact, .duel-draw")).toHaveCount(0);
@@ -1279,8 +1297,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   if (process.env.FACTION_SCREENSHOT) await first.screenshot({ path: process.env.FACTION_SCREENSHOT, fullPage: true });
   async function finish() {
-    await second.getByRole("button", { name: "Abandonner", exact: true }).click();
-    await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
+    await forfeitMatch(second);
     const result = first.getByRole("region", { name: "Bilan du combat" });
     const defeat = second.getByRole("region", { name: "Bilan du combat" });
     const local = (page: Page) => page.locator('.match-profile[data-side="own"]');
@@ -1441,7 +1458,7 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
     await page.getByLabel("Mot de passe").fill("local-test-password-123");
     await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
     const panel = page.getByRole("region", { name: "Bilan du combat" });
-    await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+    await expect(page.getByText("Résolution du duel", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Passer l’animation" })).toHaveCount(0);
     await expect(panel).toHaveCount(0);
     const hand = page.getByRole("group", { name: "Votre main" });
@@ -1614,7 +1631,7 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
     showReplay();
   }
   await expect(page.locator('.duel-replay-card[data-card="N07"]')).toBeVisible();
-  await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+  await expect(page.getByText("Résolution du duel", { exact: true })).toBeVisible();
   await expectHandAvailability(page, "none");
   await expect(page.getByRole("button", { name: "Garder la main" })).toHaveCount(0);
   await page.getByRole("button", { name: "Journal", exact: true }).click();
@@ -1639,7 +1656,7 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
         return { gap: rail.left - last.right, ratio: slot.width / slot.height, transform: getComputedStyle(card).transform };
       }));
       for (const { gap, ratio, transform } of geometry) {
-        expect(gap).toBeCloseTo(12, 1);
+        expect(gap).toBeGreaterThanOrEqual(20);
         expect(ratio).toBeCloseTo(5 / 7, 2);
         expect(transform).toBe("none");
       }
@@ -2274,7 +2291,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   expect((await lens.boundingBox())!.y).toBeGreaterThanOrEqual((await owningFighter.boundingBox())!.y + (await owningFighter.boundingBox())!.height);
   if (evidence) await page.screenshot({ path: `${evidence}-equipment-tombstone.png` });
   for (const [id] of signatures) {
-    await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+    await expect(page.getByText("Résolution du duel", { exact: true })).toBeVisible();
     const scene = page.locator(`.duel-replay-card[data-card="${id}"]`);
     const art = scene.locator(".signature-picture .art");
     await expect(art).toHaveAttribute("src", `/cards/${id}.webp`);

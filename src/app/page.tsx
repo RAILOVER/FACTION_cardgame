@@ -4,7 +4,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
-import { CardArt, CardFace, CardFlip, CardTile, HeroIdentity, HeroStats, emblems } from "./card";
+import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
 import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelImpact, DuelReplay, replayBoard, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
@@ -559,16 +559,10 @@ type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (des
 function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: string; audioHost: (host: HTMLDivElement | null) => void }) {
   const { view } = props;
   const [journal, setJournal] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const windowRef = useRef<HTMLDialogElement>(null);
   useEffect(() => { windowRef.current?.showModal(); }, []);
-  const close = () => {
-    if (view.phase === "done") { void props.exit("menu").catch(() => {}); return; }
-    setJournal(false);
-    setConfirm(true);
-  };
   return <dialog ref={windowRef} className="combat-screen" aria-labelledby="combat-title"
-    onCancel={event => { event.preventDefault(); close(); }}>
+    onCancel={event => { event.preventDefault(); }}>
     <header className="combat-titlebar">
       <span id="combat-title" className="sr-only">Arène · {view.mode === "private" ? "Partie privée" : "Combat"}</span>
       <div className="combat-tabs" role="group" aria-label="Affichage du combat">
@@ -576,16 +570,15 @@ function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: stri
         <button type="button" aria-pressed={journal} onClick={() => setJournal(true)}>Journal</button>
       </div>
       <div className="combat-audio-host" ref={audioHost} />
-      <button type="button" className="combat-close" aria-label="Fermer le combat" onClick={close}>×</button>
     </header>
     <div className="combat-board">
       {error && <p role="alert" className="error">{error}</p>}
-      <MatchArena key={view.id} {...props} journal={journal} openJournal={() => setJournal(true)} confirm={confirm} setConfirm={setConfirm} />
+      <MatchArena key={view.id} {...props} journal={journal} openJournal={() => setJournal(true)} />
     </div>
   </dialog>;
 }
 
-type CombatPanelProps = ArenaProps & { journal: boolean; openJournal: () => void; confirm: boolean; setConfirm: (value: boolean) => void };
+type CombatPanelProps = ArenaProps & { journal: boolean; openJournal: () => void };
 
 function MatchArena(props: CombatPanelProps) {
   const { view } = props;
@@ -754,7 +747,7 @@ function DuelHistory({ game, replay, previousLog }: { game: View; replay: Return
   </section>;
 }
 
-function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm, setConfirm, heroOrigins, openJournal }: Omit<CombatPanelProps, "journal"> & {
+function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrigins, openJournal }: Omit<CombatPanelProps, "journal"> & {
   replay: ReturnType<typeof useDuelReplay>; refill: readonly [number, number]; heroOrigins: Map<string, DOMRect>;
 }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
@@ -814,7 +807,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     setBusy(true); void exit(destination).catch(() => {}).finally(() => setBusy(false));
   }} />;
   function act(action: unknown) {
-    if (Date.now() + clockOffset >= g.deadline && (action as { kind: string }).kind !== "resign") return;
+    if (Date.now() + clockOffset >= g.deadline) return;
     setBusy(true);
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => setEngaged([])).finally(() => setBusy(false));
   }
@@ -965,12 +958,11 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       {!dead && target && <button type="button" className="duelist-target" data-target={canAct ? "legal" : undefined} aria-disabled={!canAct} data-unselectable={!canAct || undefined}
         onClick={() => chooseTarget(target)}>Cibler {stats.name}</button>}
       {!dead && fighting && attachments(s, selected)}
-      {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
+      {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large identityAt={s === side ? "hp" : "spirit"} />}
       {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {showDuelistRules && !dead && <div className="duelist-order">
         <strong>{stats.name}</strong>
-        <HeroIdentity hero={stats} />
         {stats.ability && <span><b>Passif · </b>{stats.ability}</span>}
         <span><b>Ordre · </b>{stats.order}</span>
       </div>}
@@ -1006,6 +998,9 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
           {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager compact /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
         </span>)}</div>;
   };
+  const waiting = selecting ? !active : g.locked;
+  const status = replay.step ? "Résolution du duel" : expired ? "Temps écoulé" : waiting ? "En attente de l’adversaire…" :
+    selecting ? "Choisissez vos héros" : g.phase === "play" ? "Choisissez vos cartes" : "Défaussez ou gardez votre main";
   return <section className="arena arena-canvas" ref={arena}>
     {plate(vs)}{plate(side)}
     <div className="duel-roster enemy-roster">{line(vs)}{rail(vs)}</div>
@@ -1017,11 +1012,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         <span className="initiative"><b aria-hidden="true">{active ? 1 : 2}</b>
           <span className="sr-only">{active ? "Votre initiative" : "Initiative adverse"}</span></span>
       </div>
-      {selecting && <p className="duel-selection-hint">Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</p>}
+      <div className={`duel-status${selecting && !replay.step ? " duel-selection-hint" : ""}`}>
+        <strong role="status">{status}</strong>
+        {selecting && !replay.step && <span>Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</span>}
+      </div>
       {(g.phase !== "done" || replay.step) && <div className="duel-phase-control">
-        {replay.step ? <strong className="duel-resolution-control" role="status">Résolution</strong> :
-          expired ? <span className="duel-expired" role="status">Temps écoulé</span> :
-          (g.phase === "pair" ? !active : g.locked) ?
+        {replay.step || expired ? null :
+          waiting ?
           <span className="duel-control" data-control="wait" role="status" aria-label="En attente de l’adversaire" title="En attente de l’adversaire"><DuelControlIcon kind="wait" /></span> :
           g.phase === "pair" ? <DuelControl kind="play" label="Confirmer le duel" disabled={own === undefined || enemy === undefined || busy} onClick={() => act({ kind: "pair", own, enemy })} /> :
           g.phase === "play" ? <DuelControl kind="play" label={picks.length ? "Verrouiller les cartes" : "Passer"} disabled={busy || targets.length > 0} onClick={engage} /> :
@@ -1065,8 +1062,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       {Array.from({ length: drawn }, (_, i) => <span key={`draw-space-${i}`} className="hand-draw-space" data-draw-space aria-hidden="true" />)}
       {Array.from({ length: Math.max(0, 5 - g.hand.length - drawn) }, (_, i) => <span key={`empty-${i}`} className="hand-empty" aria-hidden="true" />)}
       </div>}
-    {g.phase !== "done" && <div className="toolbar arena-resign">{confirm ? <><button disabled={busy} onClick={() => act({ kind: "resign" })}>Confirmer l’abandon</button><button onClick={() => setConfirm(false)}>Continuer</button></> :
-      <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>}
     {g.phase === "pair" && ([side, vs] as const).map(s => refill[s] > 0 &&
       <DuelDraw key={`refill-${g.turn}-${s}`} count={refill[s]} own={s === side} sound={s === side || !refill[side]} />)}
     {!!replay.step?.draws && replay.step.side !== undefined &&

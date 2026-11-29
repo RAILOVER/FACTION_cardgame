@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { forfeitMatch } from "./finish-match";
 
 test("deux amis gèrent leurs demandes, se voient en ligne et se rejoignent en privé", async ({ browser, request }) => {
   const anonymous = await request.post("/api/friends", { data: { action: "list" } });
@@ -57,8 +58,7 @@ test("deux amis gèrent leurs demandes, se voient en ligne et se rejoignent en p
       await expect(page.getByRole("dialog", { name: /Partie privée/ })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Tour 1", exact: true })).toBeVisible();
     }
-    await second.getByRole("button", { name: "Abandonner", exact: true }).click();
-    await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
+    await forfeitMatch(second);
     await expect(first.getByRole("region", { name: "Bilan du combat" }).getByRole("heading", { name: "Victoire !" })).toBeVisible({ timeout: 15_000 });
     await first.getByRole("button", { name: "Menu", exact: true }).click();
     await second.getByRole("button", { name: "Menu", exact: true }).click();
