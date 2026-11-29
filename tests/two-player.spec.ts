@@ -10,6 +10,50 @@ const qaSizes = [
 const dimmedFilter = "brightness(0.45) saturate(0.75)";
 const selectableHandCard = '.hand-pick[aria-disabled="false"]';
 
+async function arenaShot(page: Page, name: string, browserName: string) {
+  const directory = process.env.FACTION_ARENA_EVIDENCE;
+  if (!directory) return;
+  expect(page.viewportSize()).toEqual({ width: 1280, height: 720 });
+  await page.locator(".arena .art, .arena .tombstone").evaluateAll(images =>
+    Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+  await page.screenshot({ path: `${directory}/arena-${name}-${browserName}.png`, animations: "disabled" });
+}
+
+async function expectArenaLayout(page: Page) {
+  const layout = await page.locator(".arena").evaluate(arena => {
+    const board = arena.getBoundingClientRect();
+    const box = (selector: string) => arena.querySelector(selector)!.getBoundingClientRect();
+    const overlaps = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const hand = box(".hand"), ownPlate = box(".duel-plate-own"), enemyPlate = box(".duel-plate-enemy");
+    const midline = box(".arena-rail"), timer = box(".duel-timer"), resign = box(".arena-resign");
+    const ownRail = box('.rail-row[data-camp="own"]'), enemyRail = box('.rail-row[data-camp="enemy"]');
+    const bubbles = [...arena.querySelectorAll(".duelist-order")].map(el => el.getBoundingClientRect());
+    const gems = [...arena.querySelectorAll(".duel-gems")].map(el => el.getBoundingClientRect());
+    return {
+      enemyPlate: [enemyPlate.width / board.width, enemyPlate.height / board.height],
+      ownPlate: [ownPlate.width / board.width, ownPlate.height / board.height],
+      hand: [(hand.left - board.left) / board.width, hand.width / board.width, hand.height / board.height],
+      midline: (midline.top - board.top) / board.height,
+      gap: (hand.left - ownPlate.right) / board.width,
+      timer: [timer.height, timer.top - hand.top, hand.width - timer.width],
+      rails: [enemyRail.left - box(".enemy-roster").right, ownRail.left - box(".own-roster").right],
+      split: enemyRail.bottom <= midline.top && ownRail.top >= midline.bottom,
+      overlap: bubbles.length !== 2 || bubbles.some(b => [hand, ownRail, enemyRail].some(r => overlaps(b, r))) ||
+        gems.some(gem => overlaps(gem, resign)) || overlaps(hand, resign),
+    };
+  });
+  for (const [actual, wanted] of [[layout.enemyPlate, [.56, .11]], [layout.ownPlate, [.255, .16]], [layout.hand, [.255, .46, .14]]])
+    actual.forEach((value, i) => expect(value).toBeCloseTo(wanted[i], 2));
+  expect(layout.midline).toBeCloseTo(.497, 3);
+  expect(layout.gap).toBeCloseTo(0, 3);
+  expect(layout.timer).toEqual([4, 0, 0]);
+  for (const gap of layout.rails) expect(gap).toBeCloseTo(12, 1);
+  expect(layout.split).toBe(true);
+  expect(layout.overlap).toBe(false);
+}
+
 async function expectCompactRules(cardsOnScreen: Locator) {
   await expect(cardsOnScreen.first()).toBeVisible();
   const thumbnails = await cardsOnScreen.evaluateAll(faces => faces.map(face => {
@@ -831,7 +875,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }));
   for (const page of [first, second]) {
     await expect(page.locator(".rail-card")).toHaveCount(0);
-    await expect(page.locator(".duel-plate .initiative")).toHaveCount(1);
+    await expect(page.locator(".arena-turn .initiative")).toHaveCount(1);
     await expect(page.locator(".duel-selection-hint")).toContainText("Le joueur à l’initiative choisit les deux héros");
     for (const plate of await page.locator(".duel-plate").all()) {
       expect(await plate.locator(".plate-counters > span").evaluateAll(counters => counters.map(counter => counter.getAttribute("title"))))
@@ -966,7 +1010,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   if (evidence) await first.screenshot({ path: `${evidence}-hero-preview.png` });
   const enemyPortrait = active.locator(".duelist-portrait").first();
   await enemyPortrait.focus();
-  await expect(active.locator(".arena-detail .card-name")).toHaveText((await enemyPortrait.getAttribute("aria-label"))!.replace("Examiner ", ""));
+  await expect(active.locator(".duelist-order").first()).toContainText((await enemyPortrait.getAttribute("aria-label"))!.replace("Examiner ", ""));
+  await expect(active.locator(".arena-detail")).toHaveCount(0);
   await active.getByRole("button", { name: /^Jarly Kyrk ·/ }).click();
   const jarlyPortrait = active.locator('.duel-champions .art[src="/cards/RP2-cutout.webp"]');
   await expect(jarlyPortrait).toBeVisible();
@@ -976,7 +1021,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await active.screenshot({ path: `${jarlyEvidence}-arena.png` });
   }
   await jarlyPortrait.hover();
-  await expect(active.locator(".arena-detail .card-name")).toHaveText("Jarly Kyrk");
+  await expect(active.locator(".duelist-order").filter({ hasText: "Jarly Kyrk" })).toBeVisible();
+  await expect(active.locator(".arena-detail")).toHaveCount(0);
   if (jarlyEvidence) await active.screenshot({ path: `${jarlyEvidence}-preview.png` });
   for (const fighter of initialFighters) {
     const original = active.locator(`[data-fighter="${fighter.id}"] .fighter`);
@@ -1014,14 +1060,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(await miniCards.locator(".compact-name strong").evaluateAll(names => names.map(name => ({
           full: name.textContent === name.closest(".hand-slot")?.getAttribute("title"),
           readable: parseFloat(getComputedStyle(name).fontSize) >= 10 &&
-            name.clientHeight <= 2 * parseFloat(getComputedStyle(name).lineHeight) + 1,
-          clamped: getComputedStyle(name).webkitLineClamp === "2" && getComputedStyle(name).overflow === "hidden",
+            name.clientHeight <= 3 * parseFloat(getComputedStyle(name).lineHeight) + 1,
+          clamped: getComputedStyle(name).webkitLineClamp === "3" && getComputedStyle(name).overflow === "hidden",
         })))).toEqual(Array.from({ length: await miniCards.count() }, () => ({ full: true, readable: true, clamped: true })));
         const [left, center, right] = await Promise.all([miniCards.first(), miniCards.nth(2), miniCards.last()].map(card => card.boundingBox()));
         expect(left!.y).toBe(center!.y);
         expect(right!.y).toBe(center!.y);
         expect((await miniCards.nth(1).boundingBox())!.x).toBeGreaterThan(left!.x + left!.width);
-        expect(center!.width).toBeLessThan(85);
+        expect(center!.width).toBeGreaterThanOrEqual(size.width * .06);
         expect(left!.y + left!.height).toBeLessThan(size.height);
         expect(right!.y + right!.height).toBeLessThan(size.height);
         if (evidence) {
@@ -1049,16 +1095,17 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
           const enemy = (await enemyHeroes.nth(i).boundingBox())!;
           expect(own.width).toBeCloseTo(enemy.width, 2);
           expect(own.height).toBeCloseTo(enemy.height, 2);
-          const rosterWidth = 112 * size.width / viewport.width;
-          expect(own.width).toBeCloseTo(rosterWidth, -1);
-          expect(own.height).toBeCloseTo(rosterWidth * 7 / 5, -1);
+          const rosterWidth = Math.min(.154 * board.width, .29 * board.height * 5 / 7);
+          const slot = (await page.locator(".own-roster .fighter-item").nth(i).boundingBox())!;
+          expect(slot.width).toBeCloseTo(rosterWidth, 0);
+          expect(slot.height).toBeCloseTo(rosterWidth * 7 / 5, 0);
           expect(own.y + own.height).toBeLessThan(handBox!.y);
           for (const hero of [ownHeroes.nth(i), enemyHeroes.nth(i)]) {
             const banner = (await hero.locator(".card-name").boundingBox())!;
             const art = (await hero.locator(".art").boundingBox())!;
             const gems = (await hero.locator(".hero-stats").boundingBox())!;
-            expect(gems.y).toBeGreaterThanOrEqual(Math.max(banner.y + banner.height, art.y));
-            expect(gems.y + gems.height).toBeLessThanOrEqual(art.y + art.height);
+            expect(gems.y + .01).toBeGreaterThanOrEqual(Math.max(banner.y + banner.height, art.y));
+            expect(gems.y + gems.height).toBeLessThanOrEqual(art.y + art.height + .01);
           }
         }
         const controlBox = (await pass.boundingBox())!;
@@ -1075,7 +1122,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(order.y + order.height).toBeLessThan(handBox!.y);
         expect(previewBox!.x).toBeCloseTo(center!.x, 0);
         expect(previewBox!.y + previewBox!.height).toBeCloseTo(center!.y + center!.height, 0);
-        expect(previewBox!.width).toBeGreaterThan(center!.width * 1.6);
+        expect(previewBox!.width).toBeGreaterThan(center!.width * 1.3);
         expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe("hidden");
         if (evidence) {
           await preview.locator(".art").evaluate((img: HTMLImageElement) => img.decode());
@@ -1350,6 +1397,11 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
   await expect(enemy).toHaveCount(1);
   const pick = (id: string) => page.getByRole("group", { name: "Votre main" }).getByRole("button", { name: cards[id].name, exact: true });
   expect(await page.evaluate(() => devicePixelRatio)).toBe(dpr);
+  if (dpr === 1.5) {
+    await page.setViewportSize({ width: 911, height: 512 });
+    await expectArenaLayout(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
   const hand = page.locator(".hand-slot > .card-compact");
   await expect(hand).toHaveCount(3);
   await expectCompactRules(hand);
@@ -1401,8 +1453,99 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
     await expect(page.locator(`.duel-replay-card[data-card="${card}"][data-origin="${camp}"]`)).toBeVisible();
     await expect(own).toHaveCount(ownSlots);
     await expect(enemy).toHaveCount(enemySlots);
-    if (camp === "enemy" || card === "N08") await expectCompactRules(page.locator(".rail-surface .card-compact"));
+    if (camp === "enemy" || card === "N08") {
+      const played = page.locator(".rail-surface .card-compact");
+      await expectCompactRules(played);
+      const geometry = await played.evaluateAll(cards => cards.map(card => {
+        const slot = card.closest(".rail-card")!.getBoundingClientRect();
+        const rail = card.closest(".rail-row")!.getBoundingClientRect();
+        const last = card.closest(".duel-roster")!.querySelector(".fighter-item:last-child")!.getBoundingClientRect();
+        return { gap: rail.left - last.right, ratio: slot.width / slot.height, transform: getComputedStyle(card).transform };
+      }));
+      for (const { gap, ratio, transform } of geometry) {
+        expect(gap).toBeCloseTo(12, 1);
+        expect(ratio).toBeCloseTo(5 / 7, 2);
+        expect(transform).toBe("none");
+      }
+    }
   }
+}
+
+for (const index of [0, 1, 2]) {
+  test(`la réserve se compacte sans renuméroter le héros engagé · index ${index}`, async ({ page, browserName }) => {
+    const now = Date.now(), rng = () => 0;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    let state = start([starterDecks[0], starterDecks[1]], now, rng);
+    state.players[0].hand = ["N07", "N08", "N04"];
+    const dead = state.players[1].line[2];
+    dead.hp = 0;
+    dead.dead = true;
+    const id = "arena-compact-reserve";
+    const view = () => ({ ...playerView(state, 0), id, mode: "private", version: state.pair ? 2 : 1 });
+    const ownIds = state.players[0].line.map(hero => hero.id);
+    const enemyIds = state.players[1].line.map(hero => hero.id);
+    await page.route("**/api/game", route => {
+      const data = route.request().postDataJSON();
+      if (data.op === "lobby") return route.fulfill({ json: { match: id } });
+      if (data.op === "view") return route.fulfill({ json: view() });
+      if (data.op !== "act") return route.continue();
+      expect(data.action).toEqual({ kind: "pair", own: index, enemy: 0 });
+      state = perform(state, 0, data.action, now, rng);
+      return route.fulfill({ json: view() });
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+    await page.getByLabel("Identifiant").fill(`Arena${index}${now.toString(36)}`);
+    await page.getByLabel("Mot de passe").fill("local-test-password-123");
+    await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+    const own = page.getByRole("group", { name: "Votre ligne" }), enemy = page.getByRole("group", { name: "Ligne adverse" });
+    await expect(page.locator(".duel-champions .art")).toHaveCount(0);
+    await expect(own.locator(".fighter-item")).toHaveCount(3);
+    await expect(enemy.locator(".fighter-item").last().locator(".tombstone")).toBeVisible();
+    await own.locator(".fighter").nth(index).click();
+    await enemy.locator(".fighter").first().click();
+    const compacted = async () => {
+      const board = (await page.locator(".arena").boundingBox())!;
+      for (const [row, side, ids] of [
+        [own, 0, ownIds.filter((_, i) => i !== index)], [enemy, 1, enemyIds.slice(1)],
+      ] as const) {
+        const items = row.locator(".fighter-item");
+        expect(await items.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-fighter")))).toEqual(ids.map(id => `${side}-${id}`));
+        const [first, second] = await Promise.all([items.first().boundingBox(), items.last().boundingBox()]);
+        expect((first!.x - board.x) / board.width).toBeCloseTo(.014, 3);
+        expect(second!.x - first!.x - first!.width).toBeCloseTo(12, 0);
+      }
+      await expect(enemy.locator(".fighter-item").last().locator(".tombstone")).toBeVisible();
+    };
+    await compacted();
+    if (index === 0) await arenaShot(page, "selection", browserName);
+    await page.getByRole("button", { name: "Confirmer le duel" }).click();
+    await expect(page.getByRole("button", { name: "Passer", exact: true })).toBeVisible();
+    expect(state.pair).toEqual([index, 0]);
+    await expect(page.locator(`[data-duelist="0-${ownIds[index]}"]`)).toBeVisible();
+    await compacted();
+    if (index !== 0) return;
+    await expect(page.locator(".hand-empty")).toHaveCount(2);
+    await expect(page.locator(".hand-empty").first()).toHaveCSS("background-color", "rgb(58, 58, 58)");
+    const name = page.locator(".hand-slot").first().locator(".compact-name strong");
+    await expect(name).toHaveText(cards.N07.name);
+    expect(await name.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+    const effect = page.locator(".hand-slot .compact-effect").first();
+    expect(await effect.evaluate(el => {
+      const style = getComputedStyle(el), bounds = el.getBoundingClientRect();
+      return parseFloat(style.fontSize) >= 8 && bounds.height >= 2 * parseFloat(style.lineHeight);
+    })).toBe(true);
+    await expectArenaLayout(page);
+    await page.setViewportSize({ width: 911, height: 512 });
+    await expectArenaLayout(page);
+    const hp = page.locator('[data-stat="hp"] b').filter({ hasText: /^12\/12$/ }).first();
+    await expect(hp).toBeVisible();
+    expect(await hp.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    })).toBe(1);
+  });
 }
 
 test("le replay remplace l’Armure à sa résolution et reprend le chrono serveur de défausse", async ({ page }) => {
@@ -1686,7 +1829,7 @@ for (const fixture of [
   { id: "V38", faction: 2, duelist: "VP2", delta: 1 },
   { id: "V17", faction: 2, duelist: "VP2", condition: "Affaiblissement" },
 ]) {
-  test(`la résolution de ${fixture.id} montre sa carte et son effet`, async ({ page }) => {
+  test(`la résolution de ${fixture.id} montre sa carte et son effet`, async ({ page, browserName }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     const deck = starterDecks[fixture.faction], foe = starterDecks[1];
     const now = Date.now(), rng = () => 0;
@@ -1773,6 +1916,10 @@ for (const fixture of [
       if (evidence) await page.screenshot({ path: `${evidence}-debuff.png` });
     }
     if (fixture.id === "R35") {
+      await arenaShot(page, "revelation", browserName);
+      await page.locator('.duel-hero[data-camp="own"] .duelist-portrait').focus();
+      await expect(page.locator(".arena-detail .card-body")).toContainText("Passif");
+      await expect(page.locator(".arena-detail .card-body")).toContainText("Ordre");
       await page.getByRole("button", { name: "Passer l’animation" }).click();
       await expect(card).toHaveCount(0);
       await expect(page.getByRole("button", { name: /Passer l’animation/ })).toBeHidden();
@@ -1807,6 +1954,7 @@ for (const fixture of [
       const rail = page.locator(".rail-surface .card");
       const { width, height } = (await rail.boundingBox())!;
       expect(width / height).toBeCloseTo(5 / 7, 2);
+      await arenaShot(page, "heros-incline", browserName);
       if (evidence) await page.screenshot({ path: `${evidence}-inclined-heroes.png` });
       await inclined.hover();
       const preview = page.locator(".arena-detail .hero-card");
@@ -2010,5 +2158,5 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await stack.press("Escape");
   await expect(panel).toHaveCount(0);
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
-  await expect(page.locator(".rail-cards .rail-surface:not(.rail-back)")).toHaveCount(2);
+  await expect(page.locator(".rail-row .rail-surface:not(.rail-back)")).toHaveCount(2);
 });

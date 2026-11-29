@@ -682,12 +682,15 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
   const [busy, setBusy] = useState(false);
   const clockOffset = g.clockOffset ?? 0;
   const remaining = useRemainingTime(g.deadline, clockOffset);
-  const detail = inspected && g.players[inspected.side].line[inspected.index];
-  const detailStats = inspected && g.pair?.[inspected.side] === inspected.index ? replay.values?.[inspected.side]?.stats : undefined;
   const expired = remaining === 0;
   const side = g.side, vs = side === 0 ? 1 : 0, active = side === g.active;
   const selecting = g.phase === "pair";
   const fighting = g.phase === "play" || !!replay.step;
+  const duelistIndex = (s: 0 | 1) => fighting ? g.pair?.[s] : selecting ? (s === side ? own : enemy) : undefined;
+  const showDuelistRules = g.phase !== "done" && !replay.step?.card;
+  const detail = inspected && !(showDuelistRules && duelistIndex(inspected.side) === inspected.index)
+    ? g.players[inspected.side].line[inspected.index] : undefined;
+  const detailStats = inspected && g.pair?.[inspected.side] === inspected.index ? replay.values?.[inspected.side]?.stats : undefined;
   const drawn = replay.step?.side === side ? replay.step.draws ?? 0 : 0;
   useEffect(() => { if (g.phase === "done") onFinish(); }, [g.phase, onFinish]);
   useLayoutEffect(() => {
@@ -793,7 +796,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     </div>;
   };
   const line = (s: 0 | 1) => <div className="line" role="group" aria-label={s === side ? "Votre ligne" : "Ligne adverse"}>{g.players[s].line.map((f, i) => {
-    if (fighting && g.pair?.[s] === i || selecting && (s === side ? own : enemy) === i) return null;
+    if (duelistIndex(s) === i) return null;
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === f.id);
     const spiritBonus = f.lastingSpirit ?? 0;
     const dead = f.dead;
@@ -804,7 +807,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     const inspect = () => {
       if (!dead && (!targets.length || !selectable)) setInspected({ side: s, index: i });
     };
-    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} style={{ gridColumn: i + 1 }} data-fighter={`${s}-${f.id}`} data-target={!dead && targets.length && targetKind !== "attachment" ? selectable ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
+    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} data-fighter={`${s}-${f.id}`} data-target={!dead && targets.length && targetKind !== "attachment" ? selectable ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       <button type="button" className={`fighter f${heroes[f.id].faction} ${dead ? "dead" : f.tilted ? "tilted" : ""}`}
       aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
@@ -856,7 +859,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
   };
   const duelHero = (s: 0 | 1) => {
     const roster = g.players[s].line;
-    const selected = fighting ? g.pair?.[s] : g.phase === "pair" ? (s === side ? own : enemy) : undefined;
+    const selected = duelistIndex(s);
     if (selected === undefined) return null;
     const hero = roster[selected];
     const stats = heroes[hero.id];
@@ -881,7 +884,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
       {effects.some(effect => effect.kind === "damage") && <DuelImpact key={`hit-${replay.index}`} />}
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
-      {g.phase !== "done" && !dead && !replay.step?.card && <div className="duelist-order">
+      {showDuelistRules && !dead && <div className="duelist-order">
         <strong>{stats.name}</strong>
         {stats.ability && <span><b>Passif · </b>{stats.ability}</span>}
         <span><b>Ordre · </b>{stats.order}</span>
@@ -900,32 +903,36 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       <span data-draw-source title="Cartes en pioche"><DuelCounterIcon kind="deck" />{g.players[s].deckCount}</span>
       <span title="Cartes défaussées"><DuelCounterIcon kind="discard" />{g.players[s].discardCount}</span>
     </div>
-    {s === g.active && <span className="initiative"><b aria-hidden="true">1</b><span className="sr-only">{active ? "Votre initiative" : "Initiative adverse"}</span></span>}
   </div>;
   const committed = g.duel?.steps.filter(step => step.card) ?? [];
   const canChain = g.phase === "play" && !g.locked && picks.length > 0 && (g.second[picks[0].index]?.length ?? 0) > 0;
+  const rail = (owner: 0 | 1) => {
+    if (!fighting && !(g.phase === "discard" && committed.length > 0)) return null;
+    const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
+    const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
+    return <div className="rail-row" data-camp={owner === side ? "own" : "enemy"} role="group"
+      aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{steps.length ? steps.slice(first, first + 2).filter(({ i }, n) => n === 0 || i <= replay.revealed).map(({ step, i }) => i < replay.revealed ?
+      <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager compact /></span></span> :
+      <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
+      owner === vs ? <span className="rail-card" aria-label="Engagement adverse">
+        <span className={g.phase === "play" && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>1</span>
+      </span> :
+        (canChain || engaged.length > 1 ? [0, 1] : [0]).map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
+          {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager compact /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
+        </span>)}</div>;
+  };
   return <section className="arena arena-canvas" ref={arena}>
     {plate(vs)}{plate(side)}
-    <div className="duel-roster enemy-roster">{line(vs)}</div>
-    <div className="duel-roster own-roster">{line(side)}</div>
+    <div className="duel-roster enemy-roster">{line(vs)}{rail(vs)}</div>
+    <div className="duel-roster own-roster">{line(side)}{rail(side)}</div>
     <div className="duel-champions">{duelHero(vs)}{duelHero(side)}</div>
     <div className="arena-rail">
-      <h2>Tour {g.turn}</h2>
+      <div className="arena-turn">
+        <h2>Tour {g.turn}</h2>
+        <span className="initiative"><b aria-hidden="true">{active ? 1 : 2}</b>
+          <span className="sr-only">{active ? "Votre initiative" : "Initiative adverse"}</span></span>
+      </div>
       {selecting && <p className="duel-selection-hint">Le joueur à l’initiative choisit les deux héros. L’autre découvre ses choix à la validation.</p>}
-      {(fighting || g.phase === "discard" && committed.length > 0) && <div className="rail-cards">{[vs, side].map(owner => {
-        const steps = committed.flatMap((step, i) => step.side === owner ? [{ step, i }] : []);
-        const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
-        return <div className="rail-row" key={owner} data-camp={owner === side ? "own" : "enemy"} role="group"
-          aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{steps.length ? steps.slice(first, first + 2).filter(({ i }, n) => n === 0 || i <= replay.revealed).map(({ step, i }) => i < replay.revealed ?
-          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager compact /></span></span> :
-          <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
-          owner === vs ? <span className="rail-card" aria-label="Engagement adverse">
-            <span className={g.phase === "play" && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>1</span>
-          </span> :
-            (canChain || engaged.length > 1 ? [0, 1] : [0]).map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
-              {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager compact /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
-            </span>)}</div>;
-      })}</div>}
       {(g.phase !== "done" || replay.step) && <div className="duel-phase-control">
         {replay.step ? <div className="duel-resolution-control"><strong role="status">Résolution</strong>
           <button className="e-btn-gold" type="button" onClick={replay.skip}>Passer l’animation</button>
@@ -970,6 +977,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         </div>;
       })}
       {Array.from({ length: drawn }, (_, i) => <span key={`draw-space-${i}`} className="hand-draw-space" data-draw-space aria-hidden="true" />)}
+      {Array.from({ length: Math.max(0, 5 - g.hand.length - drawn) }, (_, i) => <span key={`empty-${i}`} className="hand-empty" aria-hidden="true" />)}
       </div>
       <div className="toolbar arena-resign">{confirm ? <><button disabled={busy} onClick={() => act({ kind: "resign" })}>Confirmer l’abandon</button><button onClick={() => setConfirm(false)}>Continuer</button></> :
         <button className="subtle" onClick={() => setConfirm(true)}>Abandonner</button>}</div>
