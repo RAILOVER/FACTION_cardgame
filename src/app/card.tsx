@@ -35,8 +35,10 @@ function IdentityMedallion<T extends string>({ names, marks, label, compact, cla
   if (!names.length) return null;
   const list = names.join(" · ");
   return <span className={className} role="img" aria-label={`${label} : ${list}`} title={list}>
-    <Insignia id={marks[names[0]]} compact={compact} />
-    {names.length > 1 && <span className="medallion-star" aria-hidden="true">★</span>}
+    {names.length > 1 ? <svg className="medallion-cross" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#451e16" stroke="#d5a259" strokeWidth="3" />
+      <path fill="#ffe6aa" d="M20 9h8l-1 10 8-6 4 7-9 4 9 4-4 7-8-6 1 10h-8l1-10-8 6-4-7 9-4-9-4 4-7 8 6z" />
+    </svg> : <Insignia id={marks[names[0]]} compact={compact} />}
   </span>;
 }
 
@@ -47,6 +49,22 @@ function HeroIdentity({ hero }: { hero: Hero }) {
     <IdentityMedallion names={hero.races} marks={raceMarks} label="Race" compact />
     <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" compact />
   </span>;
+}
+
+function HeroCardMarks({ hero, compact }: { hero: Hero; compact?: boolean }) {
+  const faction = factions[hero.faction].name;
+  return <span className="hero-marks">
+    <span className={compact ? "hero-faction-mark compact-emblem" : "hero-faction-mark"} role="img" aria-label={faction} title={faction}>
+      <Insignia id={emblems[hero.faction]} compact={compact} />
+    </span>
+    <IdentityMedallion names={hero.races} marks={raceMarks} label="Race" className="hero-race-mark" compact={compact} />
+    <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" className="hero-class-mark" compact={compact} />
+  </span>;
+}
+
+function HeroCardTraits({ hero, withOrigin }: { hero: Hero; withOrigin?: boolean }) {
+  const traits = [hero.races.join(" · "), hero.classes.join(" · "), withOrigin && hero.origin].filter(Boolean);
+  return <span className="hero-classes"><b>{traits.join(" — ")}</b></span>;
 }
 
 export function CardArt({ id, eager, position, fit }: { id: string; eager?: boolean; position?: string; fit?: "contain" | "cover" }) {
@@ -119,7 +137,13 @@ export function useFitCardText(content: string, minimum: number, enabled = true)
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
-    return () => observer.disconnect();
+    let observing = true;
+    const font = getComputedStyle(text).font;
+    if (font) {
+      const refit = () => { if (observing) fit(); };
+      void document.fonts.load(font, text.textContent ?? "").then(refit, refit);
+    }
+    return () => { observing = false; observer.disconnect(); };
   }, [content, minimum, enabled]);
   return body;
 }
@@ -156,26 +180,30 @@ export function CardFace(props: CardProps | ProposalFace) {
   const requirements = draft && !hero ? [...draft.races, ...draft.classes] : !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
     card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
   const crop = artCrops[id];
+  const showCompactRules = !combat || !!hero;
+  const compactTitle = useFitCardText(entry.name, 1, !!compact && (!!combat || !!hero));
   const body = useFitCardText([id, effect, order, tactic, requirements, expanded, inspection, hero?.classes, hero?.origin].join("|"),
-    hero && !combat ? 4 : 1, !browserPreview && (!compact || !!combat));
+    hero && !combat && !compact ? 4 : 1, !browserPreview && (!compact || !!hero));
   if (compact) return <span className={`card card-compact ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-card-kind={kind?.[0]}>
     <span className="card-name compact-name">
-      <span className="compact-emblem" role="img" aria-label={faction} title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
-      <strong title={entry.name}>{entry.name}</strong>
+      {!hero && <span className="compact-emblem" role="img" aria-label={faction} title={faction}><Insignia id={emblems[entry.faction]} compact /></span>}
+      <strong ref={compactTitle} title={entry.name}>{entry.name}</strong>
       <span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} />
     </span>
     <span className="compact-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
-      {(races.length > 0 || combat && hero?.classes.length) ? <span className="compact-races">
+      {!hero && races.length > 0 && <span className="compact-races">
         <IdentityMedallion names={races} marks={raceMarks} label="Race" compact />
-        {combat && hero && <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" compact />}
-      </span> : null}
+      </span>}
     </span>
-    {!hero && <span className="compact-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
-    <span className="card-body" ref={body}>
+    {hero && <HeroCardMarks hero={hero} compact />}
+    {order && <span className="hero-order-mark" title="Ordre" aria-hidden="true">✧</span>}
+    {!hero && <span className="compact-kind" title={card.slot ?? card.type}>{kind?.[1]}{!combat && ` ${card.slot ?? card.type}`}</span>}
+    {showCompactRules && <span className="card-body" ref={body}>
+      {hero && <HeroCardTraits hero={hero} />}
       {effect && <span className="compact-effect">{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="compact-order"><b>Ordre · </b>{order}</span>}
-    </span>
+    </span>}
     {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     {count !== undefined && <span className="card-count">×{count}</span>}
     {children}
@@ -189,11 +217,8 @@ export function CardFace(props: CardProps | ProposalFace) {
           <CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />}
         {artOverlay}
       </span>
-      {hero ? <span className="hero-marks">
-        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} /></span>
-        <IdentityMedallion names={hero.races} marks={raceMarks} label="Race" className="hero-race-mark" />
-        <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" className="hero-class-mark" />
-      </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
+      {hero ? <HeroCardMarks hero={hero} /> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
+      {order && <span className="hero-order-mark" title="Ordre" aria-hidden="true">✧</span>}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     </span>
@@ -201,7 +226,7 @@ export function CardFace(props: CardProps | ProposalFace) {
     <span className={browserPreview ? "card-body e-bubble" : "card-body"} ref={body}>
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
-      {hero && <span className="hero-classes" title="Classe">{hero.classes.join(" · ")}{(expanded || inspection) && hero.origin ? ` · ${hero.origin}` : ""}</span>}
+      {hero && <HeroCardTraits hero={hero} withOrigin={expanded || inspection} />}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
       {tactic && <span><b>Tactique · </b>{tactic}</span>}
