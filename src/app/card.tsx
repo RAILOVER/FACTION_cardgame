@@ -29,16 +29,23 @@ function Insignia({ id, compact }: { id: string; compact?: boolean }) {
   return <img src={`/ui/hero-medallions/${id}-${size}.webp`} width={size} height={size} alt="" />;
 }
 
-function RaceMedallions({ races, compact }: { races: readonly Race[]; compact?: boolean }) {
-  return races.map(race => <span key={race} role="img" aria-label={`Race : ${race}`} title={`Race : ${race}`}><Insignia id={raceMarks[race]} compact={compact} /></span>);
+function IdentityMedallion<T extends string>({ names, marks, label, compact, className }: {
+  names: readonly T[]; marks: Record<T, string>; label: string; compact?: boolean; className?: string;
+}) {
+  if (!names.length) return null;
+  const list = names.join(" · ");
+  return <span className={className} role="img" aria-label={`${label} : ${list}`} title={list}>
+    <Insignia id={marks[names[0]]} compact={compact} />
+    {names.length > 1 && <span className="medallion-star" aria-hidden="true">★</span>}
+  </span>;
 }
 
 function HeroIdentity({ hero }: { hero: Hero }) {
   const faction = factions[hero.faction].name;
   return <span className="duelist-medallions" role="group" aria-label="Faction, races et classes">
     <span role="img" aria-label={`Faction : ${faction}`} title={`Faction : ${faction}`}><Insignia id={emblems[hero.faction]} compact /></span>
-    <RaceMedallions races={hero.races} compact />
-    {hero.classes.map(kind => <span key={kind} role="img" aria-label={`Classe : ${kind}`} title={`Classe : ${kind}`}><Insignia id={classMarks[kind]} compact /></span>)}
+    <IdentityMedallion names={hero.races} marks={raceMarks} label="Race" compact />
+    <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" compact />
   </span>;
 }
 
@@ -75,6 +82,7 @@ type CardProps = {
   eager?: boolean;
   artOverlay?: ReactNode;
   compact?: boolean;
+  combat?: boolean;
   expanded?: boolean;
   inspection?: boolean;
   browserPreview?: boolean;
@@ -84,8 +92,40 @@ type CardProps = {
 
 type ProposalFace = Omit<CardProps, "id"> & { proposal: ProposalDraft; imageUrl?: string };
 
+export function useFitCardText(content: string, minimum: number, enabled = true) {
+  const body = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const text = body.current;
+    if (!text || !enabled) return;
+    const fit = () => {
+      text.style.removeProperty("font-size");
+      const fits = () => text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth;
+      if (!text.clientHeight || fits()) return;
+      let high = parseFloat(getComputedStyle(text).fontSize);
+      let low = Math.min(minimum, high);
+      text.style.fontSize = `${low}px`;
+      if (!fits() && minimum === 4) {
+        text.style.removeProperty("font-size");
+        return;
+      }
+      for (let n = 0; n < 8; n++) {
+        const size = (low + high) / 2;
+        text.style.fontSize = `${size}px`;
+        if (fits()) low = size;
+        else high = size;
+      }
+      text.style.fontSize = `${low}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(text, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [content, minimum, enabled]);
+  return body;
+}
+
 export function CardFace(props: CardProps | ProposalFace) {
-  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, browserPreview, pulse, children } = props;
+  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, combat, expanded, inspection, browserPreview, pulse, children } = props;
   const id = "id" in props ? props.id : "";
   const draft = "proposal" in props ? props.proposal : undefined;
   const imageUrl = "imageUrl" in props ? props.imageUrl : undefined;
@@ -116,33 +156,8 @@ export function CardFace(props: CardProps | ProposalFace) {
   const requirements = draft && !hero ? [...draft.races, ...draft.classes] : !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
     card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
   const crop = artCrops[id];
-  const body = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const text = body.current;
-    if (!text || compact || browserPreview) return;
-    const fit = () => {
-      text.style.removeProperty("font-size");
-      if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
-      let high = parseFloat(getComputedStyle(text).fontSize);
-      let low = Math.min(hero ? 4 : 1, high);
-      text.style.fontSize = `${low}px`;
-      if (hero && (text.scrollHeight > text.clientHeight || text.scrollWidth > text.clientWidth)) {
-        text.style.removeProperty("font-size");
-        return;
-      }
-      for (let n = 0; n < 7; n++) {
-        const size = (low + high) / 2;
-        text.style.fontSize = `${size}px`;
-        if (text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) low = size;
-        else high = size;
-      }
-      text.style.fontSize = `${low}px`;
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(text, { box: "border-box" });
-    return () => observer.disconnect();
-  }, [id, hero, draft, compact, expanded, inspection, browserPreview]);
+  const body = useFitCardText([id, effect, order, tactic, requirements, expanded, inspection, hero?.classes, hero?.origin].join("|"),
+    hero && !combat ? 4 : 1, !browserPreview && (!compact || !!combat));
   if (compact) return <span className={`card card-compact ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-card-kind={kind?.[0]}>
     <span className="card-name compact-name">
@@ -151,10 +166,13 @@ export function CardFace(props: CardProps | ProposalFace) {
       <span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} />
     </span>
     <span className="compact-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
-      {races.length > 0 && <span className="compact-races"><RaceMedallions races={races} compact /></span>}
+      {(races.length > 0 || combat && hero?.classes.length) ? <span className="compact-races">
+        <IdentityMedallion names={races} marks={raceMarks} label="Race" compact />
+        {combat && hero && <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" compact />}
+      </span> : null}
     </span>
     {!hero && <span className="compact-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
-    <span className="card-body">
+    <span className="card-body" ref={body}>
       {effect && <span className="compact-effect">{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="compact-order"><b>Ordre · </b>{order}</span>}
     </span>
@@ -173,8 +191,8 @@ export function CardFace(props: CardProps | ProposalFace) {
       </span>
       {hero ? <span className="hero-marks">
         <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} /></span>
-        {!!hero.races.length && <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} /></span>}
-        {!!hero.classes.length && <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} /></span>}
+        <IdentityMedallion names={hero.races} marks={raceMarks} label="Race" className="hero-race-mark" />
+        <IdentityMedallion names={hero.classes} marks={classMarks} label="Classe" className="hero-class-mark" />
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
