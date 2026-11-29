@@ -127,6 +127,18 @@ test("les missions progressent sur les duels terminés et ne créditent chaque r
     await panel.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(playRow).toHaveCSS("background-color", "rgb(220, 9, 1)");
     await expect(winRow).toContainText("Récompense reçue");
+    const rows = await rail.getByRole("listitem").evaluateAll(items => items.map(item => {
+      const row = item.getBoundingClientRect();
+      return { height: row.height, bottom: row.bottom, top: row.top,
+        contained: [...item.querySelectorAll("strong, .mission-status > span:not(.sr-only), progress")].every(child => {
+          const box = child.getBoundingClientRect();
+          return box.top >= row.top - .5 && box.bottom <= row.bottom + .5;
+        }) };
+    }));
+    for (const [i, row] of rows.entries()) {
+      expect(row).toMatchObject({ height: 52, contained: true });
+      if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i - 1].bottom - .5);
+    }
     await expect(winRow).toHaveCSS("background-color", "rgb(26, 26, 26)");
     const rewards = await caseProfile(25, 2, 3, 2);
     expect(await close(await insert("combat", duel), victory)).toBe(true);

@@ -54,6 +54,33 @@ async function expectArenaLayout(page: Page) {
   expect(layout.overlap).toBe(false);
 }
 
+async function expectHandThumbnails(page: Page) {
+  const faces = await page.locator(".hand-slot > .card-compact").evaluateAll(cards => cards.map(card => {
+    const box = (selector: string) => card.querySelector(selector)?.getBoundingClientRect();
+    const face = card.getBoundingClientRect(), name = box(".compact-name")!, art = box(".compact-art")!, kind = box(".compact-kind");
+    const body = box(".card-body")!;
+    return { art: art.height / face.height, nameClear: name.bottom <= art.top + .5,
+      kindInArt: !kind || kind.top >= name.bottom && kind.bottom <= art.bottom + .5, bodyBelow: body.top >= art.bottom - .5 && body.height >= 7 };
+  }));
+  expect(faces.length).toBeGreaterThan(0);
+  for (const face of faces) {
+    expect(face.art).toBeGreaterThanOrEqual(.45);
+    expect(face).toMatchObject({ nameClear: true, kindInArt: true, bodyBelow: true });
+  }
+}
+
+async function expectZoomClearOfBubbles(page: Page) {
+  const zoom = (await page.locator(".hand-slot[data-expanded] > .card-full").boundingBox())!;
+  const thumbnail = (await page.locator(".hand-slot:not([data-expanded]) > .card-compact").first().boundingBox())!;
+  expect(zoom.y + zoom.height).toBeCloseTo(thumbnail.y + thumbnail.height, 0);
+  for (const bubble of await page.locator(".duelist-order").all()) {
+    const b = (await bubble.boundingBox())!;
+    const overlaps = Math.min(zoom.x + zoom.width, b.x + b.width) - Math.max(zoom.x, b.x) > 0 &&
+      Math.min(zoom.y + zoom.height, b.y + b.height) - Math.max(zoom.y, b.y) > 0;
+    expect(overlaps).toBe(false);
+  }
+}
+
 async function expectCompactRules(cardsOnScreen: Locator) {
   await expect(cardsOnScreen.first()).toBeVisible();
   const thumbnails = await cardsOnScreen.evaluateAll(faces => faces.map(face => {
@@ -1060,9 +1087,10 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         expect(await miniCards.locator(".compact-name strong").evaluateAll(names => names.map(name => ({
           full: name.textContent === name.closest(".hand-slot")?.getAttribute("title"),
           readable: parseFloat(getComputedStyle(name).fontSize) >= 10 &&
-            name.clientHeight <= 3 * parseFloat(getComputedStyle(name).lineHeight) + 1,
-          clamped: getComputedStyle(name).webkitLineClamp === "3" && getComputedStyle(name).overflow === "hidden",
+            name.clientHeight <= parseFloat(getComputedStyle(name).lineHeight) + 1,
+          clamped: getComputedStyle(name).webkitLineClamp === "1" && getComputedStyle(name).overflow === "hidden",
         })))).toEqual(Array.from({ length: await miniCards.count() }, () => ({ full: true, readable: true, clamped: true })));
+        await expectHandThumbnails(page);
         const [left, center, right] = await Promise.all([miniCards.first(), miniCards.nth(2), miniCards.last()].map(card => card.boundingBox()));
         expect(left!.y).toBe(center!.y);
         expect(right!.y).toBe(center!.y);
@@ -1120,8 +1148,8 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const order = (await page.locator(".duelist-order").last().boundingBox())!;
         expect(order.x).toBeGreaterThanOrEqual(rosterBox!.x + rosterBox!.width);
         expect(order.y + order.height).toBeLessThan(handBox!.y);
-        expect(previewBox!.x).toBeCloseTo(center!.x, 0);
         expect(previewBox!.y + previewBox!.height).toBeCloseTo(center!.y + center!.height, 0);
+        await expectZoomClearOfBubbles(page);
         expect(previewBox!.width).toBeGreaterThan(center!.width * 1.3);
         expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe("hidden");
         if (evidence) {
@@ -1408,6 +1436,15 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
     await expect(panel.locator(".match-reward")).toHaveText(`Tu gagnes +${perfect ? 10 : draw || side === 1 ? 0 : 5} épées`);
     await expect(panel.getByText("PARFAIT", { exact: true })).toHaveCount(perfect ? 1 : 0);
     await expect(panel).toHaveAttribute("data-counting", "false");
+    const band = await panel.evaluate(frame => {
+      const outer = frame.getBoundingClientRect(), inner = frame.querySelector(".match-score-band")!.getBoundingClientRect();
+      const verdict = [...frame.querySelectorAll(".match-verdict > *")].map(item => item.getBoundingClientRect());
+      return [(inner.top - outer.top) / outer.height, (inner.bottom - outer.top) / outer.height,
+        verdict.every(item => item.bottom <= inner.bottom + 1)];
+    });
+    expect(band[0]).toBeCloseTo(.22, 2);
+    expect(band[1]).toBeLessThanOrEqual(.325);
+    expect(band[2]).toBe(true);
     for (const [i, team] of [side, 1 - side].entries()) {
       const list = panel.getByRole("list", { name: i === 0 ? "Vos héros" : "Héros adverses" });
       await expect(list.locator(".match-hp-label")).toHaveText(state.players[team].line.map((hero, j) => {
@@ -1442,6 +1479,10 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
         });
       });
       expect(layout).toHaveLength(6);
+      expect(await panel.evaluate(frame => {
+        const band = frame.querySelector(".match-score-band")!.getBoundingClientRect();
+        return [...frame.querySelectorAll(".match-verdict > *")].every(item => item.getBoundingClientRect().bottom <= band.bottom + 1);
+      })).toBe(true);
       for (const [i, column] of layout.entries()) {
         expect(column.readable).toBe(true);
         expect(column.y).toBeCloseTo(layout[0].y, 0);
@@ -1501,6 +1542,12 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
   if (dpr === 1.5) {
     await page.setViewportSize({ width: 911, height: 512 });
     await expectArenaLayout(page);
+    await expectHandThumbnails(page);
+    for (const slot of await page.locator(".hand-slot").all()) {
+      await slot.hover();
+      await expectZoomClearOfBubbles(page);
+    }
+    await page.mouse.move(0, 0);
     await page.setViewportSize({ width: 1280, height: 720 });
   }
   const hand = page.locator(".hand-slot > .card-compact");
@@ -1630,7 +1677,11 @@ for (const index of [0, 1, 2]) {
     await expect(page.locator(".hand-empty").first()).toHaveCSS("background-color", "rgb(58, 58, 58)");
     const name = page.locator(".hand-slot").first().locator(".compact-name strong");
     await expect(name).toHaveText(cards.N07.name);
-    expect(await name.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)).toBe(true);
+    await expect(page.locator(".hand-slot").first()).toHaveAttribute("title", cards.N07.name);
+    await page.locator(".hand-slot").first().hover();
+    await expect(page.locator(".hand-slot[data-expanded] > .card-full .card-name")).toHaveText(cards.N07.name);
+    await page.mouse.move(0, 0);
     const effect = page.locator(".hand-slot .compact-effect").first();
     expect(await effect.evaluate(el => {
       const style = getComputedStyle(el), bounds = el.getBoundingClientRect();

@@ -1,7 +1,7 @@
 "use client";
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
@@ -412,7 +412,7 @@ function AccountMissions({ profile, inCombat }: { profile: Profile; inCombat: bo
         <img className="mission-silhouette" src={id === "play" ? "/ui/combat.webp" : "/ui/classement.webp"} alt="" />
         <div className="mission-detail">
           <strong>{title}</strong>
-          <div className="mission-status"><span>{progress}/{goal}</span>{rewarded_at && <span>Récompense reçue</span>}</div>
+          <div className="mission-status"><span className={rewarded_at ? "sr-only" : undefined}>{progress}/{goal}</span>{rewarded_at && <span>Récompense reçue</span>}</div>
           <progress aria-label={title} value={progress} max={goal} />
         </div>
         <span className="mission-reward">
@@ -470,11 +470,12 @@ function MatchScore({ score, progress, outcome, local }: { score: number; progre
 }
 
 function MatchChain({ side }: { side: "own" | "enemy" }) {
-  return <svg className="match-chain" data-side={side} viewBox="0 0 56 80" aria-hidden="true">
-    {[0, 1, 2].map(link => <g key={link} transform={`translate(${9 + link * 14} ${13 + link * 20}) rotate(-35)`}>
-      <rect x="-6" y="-14" width="12" height="28" rx="6" fill="none" stroke="#17100d" strokeWidth="5" />
-      <rect x="-6" y="-14" width="12" height="28" rx="6" fill="none" stroke="#6a5a50" strokeWidth="2" />
-      <path d="M-7 -8v12" stroke="#a99b8a" strokeWidth="1.5" strokeLinecap="round" />
+  return <svg className="match-chain" data-side={side} viewBox="0 0 48 112" aria-hidden="true">
+    {[0, 1, 2, 3, 4].map(link => <g key={link} transform={`translate(${12 + link * 6} ${12 + link * 22}) rotate(-24)`}>
+      {link % 2 ? <rect x="-3" y="-14" width="6" height="28" rx="3" fill="#6a5a50" stroke="#17100d" strokeWidth="3" /> : <>
+        <rect x="-8" y="-14" width="16" height="28" rx="8" fill="none" stroke="#17100d" strokeWidth="7" />
+        <rect x="-8" y="-14" width="16" height="28" rx="8" fill="none" stroke="#6a5a50" strokeWidth="3" />
+        <path d="M-9 -7v12" stroke="#a99b8a" strokeWidth="1.5" strokeLinecap="round" /></>}
     </g>)}
   </svg>;
 }
@@ -525,12 +526,12 @@ function MatchResult({ game, busy, exit, openJournal }: { game: View; busy: bool
         <MatchChain side="own" /><MatchChain side="enemy" />
         {score(sides[0])}
         <div className="match-verdict">
-          <h2>{draw ? "Égalité" : won ? "Victoire !" : "Défaite"}</h2>
+          <div className="match-title"><h2>{draw ? "Égalité" : won ? "Victoire !" : "Défaite"}</h2>
+            {won && summary?.perfect && <strong className="match-perfect">PARFAIT</strong>}</div>
           <p className="match-reward"><img src="/ui/sword.webp" alt="" />Tu gagnes +{swords} épée{swords === 1 ? "" : "s"}</p>
-          {won && summary?.perfect && <strong className="match-perfect">PARFAIT</strong>}
+          {reason && <p className="match-reason">{reason}.</p>}
         </div>
         {score(sides[1])}
-        {reason && <p className="match-reason">{reason}.</p>}
       </div>
       <div className="match-lineups">
         {sides.map((side, index) => <ul key={side} className="match-heroes" aria-label={index === 0 ? "Vos héros" : "Héros adverses"}>
@@ -1046,7 +1047,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         const selected = picks.some(p => p.index === i) || drops.includes(i);
         const committed = g.phase === "play" && selected && engaged.length > 0;
         const expanded = preview === i && (!detail || targets.length > 0) && !committed;
-        return <div key={i} className="hand-slot" title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={committed || undefined} data-selected={selected} data-unselectable={!available || undefined}
+        return <div key={i} className="hand-slot" style={{ "--slot": i } as CSSProperties} title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={committed || undefined} data-selected={selected} data-unselectable={!available || undefined}
           onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
           <CardFace id={id} eager expanded={expanded} compact={!expanded} />
