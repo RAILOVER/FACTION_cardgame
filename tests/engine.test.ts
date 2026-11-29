@@ -1,12 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import artBriefs from "../docs/art_briefs.json";
-import { baseCollection, boosterTactic, canUse, cards, drawBooster, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
+import { baseCollection, canUse, cards, deckLimit, drawBooster, heroPassive, heroes, isActiveCard, isActiveHero, reservePassive, starterDecks, validDeck, withBaseCollection, withDeckSignature } from "../src/lib/catalog";
 import { decodeDeckCode, encodeDeckCode } from "../src/lib/deck-code";
 import { advanceExpired, options, perform, playerView, start } from "../src/lib/engine";
 
 const min = () => 0;
 const state = () => start([starterDecks[0], starterDecks[1]], 0, min);
+
+test("la collection de test prête chaque carte jouable jusqu’à sa limite sans modifier la collection stockée", () => {
+  const owned = { B22: 1 };
+  const unlocked = withBaseCollection(owned, true);
+  for (const id of [...Object.keys(cards).filter(isActiveCard), ...Object.keys(heroes).filter(isActiveHero)])
+    assert.equal(unlocked[id], deckLimit(id), id);
+  assert.equal(unlocked.B06, undefined);
+  assert.equal(withBaseCollection(owned).B22, 1);
+  assert.deepEqual(owned, { B22: 1 });
+});
+
+test("les cartes déclarent leurs enchaînements et distinguent la magie des bonus d’Esprit", () => {
+  for (const [id, card] of Object.entries(cards)) {
+    if (card.chainTo?.length) assert.match(card.text, /enchaînement/i, id);
+    if (card.type === "Objet" || card.type === "Familier") assert.doesNotMatch(card.text, /après les coups/i, id);
+  }
+  assert.match(cards.B01.text, /dégâts magiques/);
+  assert.doesNotMatch(cards.B05.text, /dégâts magiques/);
+});
 
 test("les codes partagent la liste sans accorder de cartes ni accepter une liste incompatible", () => {
   const deck = { ...starterDecks[0], name: "L’été des grimoires 🌿", heroes: ["BP1", "BP2", "BP7"] };
@@ -228,13 +247,14 @@ test("une élimination sans héros perdu reste une victoire Perfect", () => {
   assert.equal(summary?.players[0].swords, 10);
 });
 
-test("une arme ouvre une Action, mais son bonus attend la fin du combat", () => {
+test("une arme ouvre une Action et son bonus s’applique dès la pose", () => {
   const s = state();
   s.active = 1;
   s.players[1].hand = ["R01", "N01"];
   const p = perform(s, 1, { kind: "pair", own: 0, enemy: 0 }, 1, min);
   const both = perform(perform(p, 1, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min), 0, { kind: "play", picks: [] }, 3, min);
-  assert.equal(both.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin + 3 - heroes.BP1.def));
+  assert.equal(both.players[0].line[0].hp, heroes.BP1.hp - (heroes.RP1.amin + 5 - heroes.BP1.def));
+  assert.equal(both.duel?.steps.find(step => step.card === "R01")?.statChanges?.find(change => change.stat === "amin")?.delta, 2);
   assert.equal(both.players[1].line[0].attached.Arme?.active, true);
 });
 
@@ -312,16 +332,17 @@ test("le Paragraphe clos révèle la pioche au seul joueur, avant sa défausse",
   assert.equal(end.players[0].deck.length, 1);
 });
 
-test("un soin peut éviter la mort, la fatigue attend la clôture et les délais font forfait", () => {
+test("le Baume gris soigne dès la pose, la fatigue attend la clôture et les délais font forfait", () => {
   const s = state();
-  s.players[0].line[0].hp = 1;
+  s.players[0].line[0].hp = 3;
   s.players[0].hand = ["N04"];
   s.players[0].fatigue = 1;
   const p = perform(s, 0, { kind: "pair", own: 0, enemy: 1 }, 1, min);
   const end = perform(perform(p, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
-  const healed = 4 - (heroes.RP2.amin - heroes.BP1.def);
+  const healed = 6 - (heroes.RP2.amin - heroes.BP1.def);
   assert.equal(end.players[0].line[0].hp, healed - 1);
-  assert.equal(end.players[0].score, healed + Math.max(0, heroes.BP1.amin - heroes.RP2.def));
+  assert.equal(end.players[0].score, 3 + Math.max(0, heroes.BP1.amin - heroes.RP2.def));
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "N04")?.impacts, [{ side: 0, hero: "BP1", delta: 3 }]);
   assert.equal(end.winner, null);
   assert.deepEqual(end.duel?.steps.find(step => step.label.startsWith("Fatigue"))?.impacts, [{ side: 0, hero: "BP1", delta: -1 }]);
   const expired = advanceExpired(state(), 110_000, min);
@@ -565,9 +586,9 @@ test("Sève sacrée renvoie au plus deux dégâts et exige un Familier pour le R
     return perform(locked, 1, { kind: "play", picks: [{ index: 0 }] }, 3, upper => upper - 1);
   };
   const reflected = (bonded: boolean) => duel(bonded).duel?.steps
-    .find(step => step.label === "Fin du duel")?.impacts.find(impact => impact.side === 1)?.delta;
+    .find(step => step.label === "Fin du duel")?.impacts.find(impact => impact.side === 1);
   assert.equal(reflected(false), undefined);
-  assert.equal(reflected(true), -3);
+  assert.deepEqual(reflected(true), { side: 1, hero: "RP1", delta: -3, damage: "physical" });
 });
 
 test("Peau de kapok donne une Défense de duel et conserve son soin", () => {
@@ -578,7 +599,7 @@ test("Peau de kapok donne une Défense de duel et conserve son soin", () => {
 
 test("les dégâts directs ignorent Défense et Esprit", () => {
   const end = oneCardDuel("BP1", "B31", "RP1", "R10");
-  assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1, damage: "magic" }]);
+  assert.deepEqual(end.duel?.steps.find(step => step.card === "B31")?.impacts, [{ side: 1, hero: "RP1", delta: -1 }]);
 });
 
 test("Ricochet de forge cumule son bonus d’Arme et sa pression contre un Familier", () => {
@@ -691,6 +712,7 @@ test("Chaak peut enchaîner ses soins sans dépasser les PV maximum", () => {
   s.players[0].line[0].id = "VP5";
   s.players[0].line[0].hp = heroes.VP5.hp - 1;
   s.players[0].hand = ["V20", "V38"];
+  s.players[1].line[0].id = "RP3";
   const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
   const locked = perform(pair, 0, { kind: "play", picks: [{ index: 0 }, { index: 1 }] }, 2, min);
   const end = perform(locked, 1, { kind: "play", picks: [] }, 3, min);
@@ -771,7 +793,7 @@ test("les Berserkers échangent leurs propres PV contre la pression et profitent
   const played = fury.duel?.steps.find(step => step.card === "R36");
   assert.deepEqual(played?.impacts, [{ side: 0, hero: "RP1", delta: -2 }]);
   assert.equal(played?.statChanges?.find(change => change.stat === "amin")?.delta, 3);
-  assert.equal(fury.totals?.[1].damageDealt, 1);
+  assert.equal(fury.totals?.[1].damageDealt, heroes.BP1.amin - heroes.RP1.def);
   assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", 5).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -1);
   assert.equal(oneCardDuel("BP1", "B05", "RP1", "R37", heroes.RP1.hp - 1).duel?.steps.find(step => step.card === "R37")?.impacts[0].delta, -1);
 });
@@ -1076,6 +1098,7 @@ test("Veille de la portée soigne le gardien et ses alliés accompagnés si la f
   const [duelist, bonded, alone] = s.players[0].line;
   for (const fighter of [duelist, bonded, alone]) fighter.hp -= 2;
   bonded.attached.Familier = { id: "V15", serial: 1, active: true };
+  duelist.attached.Familier = { id: "V01", serial: 2, active: true };
   s.players[0].hand = ["V14"];
   const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
   const end = perform(perform(pair, 0, { kind: "play", picks: [{ index: 0 }] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
@@ -1090,7 +1113,9 @@ test("Miloudi appelle le Familier le plus proche sans exposer la carte et suppor
     s.players[0].line[0].hp = 10;
     s.players[0].deck = deck;
     s.players[0].hand = [];
-    s.players[1].line[0].id = "RP3";
+    s.players[1].line[0].id = "VP2";
+    s.players[0].line[0].attached.Armure = { id: "R02", serial: 1, active: true };
+    s.players[0].line[0].attached.Familier = { id: "V01", serial: 2, active: true };
     const pair = perform(s, 0, { kind: "pair", own: 0, enemy: 0 }, 1, min);
     return perform(perform(pair, 0, { kind: "play", picks: [] }, 2, min), 1, { kind: "play", picks: [] }, 3, min);
   };
@@ -1101,9 +1126,10 @@ test("Miloudi appelle le Familier le plus proche sans exposer la carte et suppor
   assert.deepEqual(call(["", ""]).players[0].hand, []);
 });
 
-test("les nouvelles tactiques sont réservées aux six héros de booster", () => {
-  assert.deepEqual(Object.keys(heroes).filter(boosterTactic), ["BP7", "BP8", "RP4", "RP5", "VP7", "VP8"]);
-  assert.ok(starterDecks.every(deck => deck.heroes.every(id => !boosterTactic(id))));
+test("les passifs supplémentaires sont réservés aux six héros de booster", () => {
+  assert.deepEqual(Object.keys(heroes).filter(reservePassive), ["BP7", "BP8", "RP4", "RP5", "VP7", "VP8"]);
+  assert.ok(starterDecks.every(deck => deck.heroes.every(id => !reservePassive(id))));
+  assert.ok(heroPassive("BP8").includes(reservePassive("BP8")!));
   const duel = (lead: string, reserve: string) => {
     const s = state();
     s.turn = 2;

@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { starterDecks, validDeck, withBaseCollection, withDeckSignature, type Deck } from "../../../lib/catalog";
+import { starterDecks, validDeck, withDeckSignature, type Deck } from "../../../lib/catalog";
 import { parseFriendCommand } from "../../../lib/friends";
+import { playerCollection } from "../../../lib/player-collection";
 
 const response = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const problem = (error: string, status = 400) => response({ error }, status);
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
         collection: Record<string, number>; decks: Record<string, Deck>;
       }>();
       if (error || !profile) return problem("Profil indisponible.", 503);
-      const collection = withBaseCollection(profile.collection);
+      const collection = playerCollection(profile.collection);
       const stored = Object.hasOwn(profile.decks, command.deckId) ? profile.decks[command.deckId] : undefined;
       const selected = starterDecks.find(candidate => candidate.heroes[0][0] === command.deckId) ??
         (stored && withDeckSignature(stored, collection));

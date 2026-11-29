@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { baseCollection, drawBooster, starterDecks, validDeck, withBaseCollection, withDeckSignature, type Deck } from "../../../lib/catalog";
+import { playerCollection } from "../../../lib/player-collection";
 import { advanceExpired, perform, playerView, start, type State, type Side } from "../../../lib/engine";
 
 type Profile = { id: string; pseudo: string; avatar_url: string | null; collection: Record<string, number>; decks: Record<string, Deck>; wins: number; coins: number; boosters: number; collection_rev: number };
@@ -30,10 +31,10 @@ function checked<T>(result: { data: T; error: unknown }): T {
   return result.data;
 }
 
-async function getProfile(db: Db, id: string): Promise<Profile | null> {
+async function getProfile(db: Db, id: string, testingCollection = true): Promise<Profile | null> {
   const profile = checked(await db.from("profiles").select("*").eq("id", id).maybeSingle());
   if (!profile) return null;
-  const collection = withBaseCollection(profile.collection);
+  const collection = testingCollection ? playerCollection(profile.collection) : withBaseCollection(profile.collection);
   const decks = Object.fromEntries(Object.entries(profile.decks).map(([key, deck]) => [key, withDeckSignature(deck, collection)]));
   return { ...profile, collection, decks: { ...decks, ...defaultDecks } };
 }
@@ -175,12 +176,12 @@ export async function POST(req: Request) {
       case "booster": {
         if (!validId(data.operation) || typeof data.buy !== "boolean") return problem("Demande de booster invalide.");
         for (let i = 0; i < 5; i++) {
-          if (!profile) throw Error("Profil introuvable.");
+          const ownedProfile = await getProfile(db, id, false);
+          if (!ownedProfile) throw Error("Profil introuvable.");
           const result = checked(await db.rpc("faction_booster", { actor: id, operation: data.operation,
-            expected: profile.collection_rev, card_id: drawBooster(profile.collection, randomInt), buy: data.buy }));
+            expected: ownedProfile.collection_rev, card_id: drawBooster(ownedProfile.collection, randomInt), buy: data.buy }));
           if (!result) throw Error("Réponse de booster manquante.");
           if (!result.retry) return result.error ? problem(result.error === "Il faut 20 pièces." ? "Il faut 20 épées." : result.error) : ok(result);
-          profile = await getProfile(db, id);
         }
         return problem("Ouverture simultanée. Réessayez.", 409);
       }

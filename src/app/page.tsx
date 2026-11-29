@@ -2,7 +2,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
+import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroPassive, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
 import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems, useFitCardText } from "./card";
 import { CardCreator } from "./card-creator";
@@ -778,11 +778,13 @@ function DuelHistory({ game, replay, previousLog }: { game: View; replay: Return
   </section>;
 }
 
-function DuelistRules({ hero }: { hero: (typeof heroes)[string] }) {
-  const rules = useFitCardText(`${hero.name}|${hero.ability}|${hero.order}`, 1);
+function DuelistRules({ id }: { id: string }) {
+  const hero = heroes[id];
+  const passive = heroPassive(id);
+  const rules = useFitCardText(`${hero.name}|${passive}|${hero.order}`, 1);
   return <span ref={rules} className="duelist-order">
     <strong>{hero.name}</strong>
-    {hero.ability && <span><b>Passif · </b>{hero.ability}</span>}
+    {passive && <span><b>Passif · </b>{passive}</span>}
     <span><b>Ordre · </b>{hero.order}</span>
   </span>;
 }
@@ -1045,7 +1047,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, heroOrig
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large identityAt={s === side ? "hp" : "spirit"} />}
       {effects[0]?.kind === "damage" && <DuelImpact key={`hit-${replay.index}-${replay.segment}`} damage={effects[0].damage!} />}
       <DuelEffects key={`effects-${replay.index}-${replay.segment}`} effects={effects} />
-      {showDuelistRules && !dead && <DuelistRules hero={stats} />}
+      {showDuelistRules && !dead && <DuelistRules id={hero.id} />}
     </div>;
   };
   const plate = (s: 0 | 1) => <div className={`duel-plate duel-plate-${s === side ? "own" : "enemy"}`}>

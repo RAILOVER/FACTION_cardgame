@@ -44,11 +44,12 @@ export function useDuelReplay(duel: GameView["duel"]) {
   const effects = stepEffects(step);
   const showingEffect = !!step && (!id || phase === "effect");
   const signature = !!move && showingEffect && segment === 0;
-  const effect = showingEffect ? effects[segment - Number(!!move)] : undefined;
-  const draw = showingEffect && segment === effects.length + Number(!!move) ? step.draws : undefined;
+  const draw = showingEffect && segment === Number(!!move) ? step.draws : undefined;
+  const count = Math.max(0, segment + 1 - Number(!!move) - Number(!!step?.draws));
+  const effect = showingEffect && count > 0 ? effects[count - 1] : undefined;
   const segments = Math.max(1, effects.length + Number(!!move) + Number(!!step?.draws));
-  const duration = !step ? 0 : id && phase === "reveal" ? 1500 : phase === "land" ? 300 : signature ? 3100 :
-    effect?.kind === "death" ? 900 : effect?.kind === "absorption" ? 1000 : 680;
+  const duration = !step ? 0 : id && phase === "reveal" ? 1500 : phase === "land" ? 300 : signature ? 3100 : draw ? Math.max(680, 560 + (draw - 1) * 160) :
+    effect?.kind === "death" ? 900 : effect?.kind === "absorption" ? 1000 : id ? 650 : 680;
   useEffect(() => {
     if (!duration) return;
     const timer = setTimeout(() => setFrame(current => {
@@ -75,7 +76,7 @@ export function useDuelReplay(duel: GameView["duel"]) {
   });
   useEffect(() => playFrame(), [duration, index, phase, segment]);
   const completed = steps.slice(0, index), applied = [...completed];
-  const visibleEffects = showingEffect ? effects.slice(0, Math.max(0, segment + 1 - Number(!!move))) : [];
+  const visibleEffects = showingEffect ? effects.slice(0, count) : [];
   if (phase === "land" && step) applied.push(step);
   else if (showingEffect) applied.push({ ...step,
     impacts: visibleEffects.flatMap(item => item.part.impacts ?? []),
@@ -83,6 +84,7 @@ export function useDuelReplay(duel: GameView["duel"]) {
     conditions: visibleEffects.flatMap(item => item.part.conditions ?? []),
     defeated: visibleEffects.flatMap(item => item.part.defeated ?? []),
     absorption: visibleEffects.find(item => item.part.absorption)?.part.absorption,
+    draws: segment >= Number(!!move) ? step.draws : undefined,
   });
   const values = duel?.opening?.map(({ hero, hp, stats }, side) => {
     const next = { ...stats };
@@ -108,7 +110,9 @@ export function useDuelReplay(duel: GameView["duel"]) {
 export function replayBoard<T extends GameView>(game: T, opening: GameView | undefined, replay: ReturnType<typeof useDuelReplay>): T {
   if (!replay.step) return game;
   const remaining = (game.duel?.steps ?? []).filter(step => !replay.completed.includes(step));
-  const pendingDraws = (side: number) => remaining.reduce((total, step) => total + (step.side === side ? step.draws ?? 0 : 0), 0);
+  const currentDraw = replay.applied[replay.completed.length]?.draws ?? 0;
+  const pendingDraws = (side: number) => remaining.reduce((total, step) => total + (step.side === side ? step.draws ?? 0 : 0), 0)
+    - (replay.step?.side === side ? currentDraw : 0);
   const closed = replay.applied.some(step => step.label === "Fin du duel");
   const activated = replay.applied.some(step => step.label === "Activation des attaches");
   const hand = game.hand.slice(0, Math.max(0, game.hand.length - pendingDraws(game.side)));
@@ -143,7 +147,7 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
             const item = final.attached[slot];
             attached[slot] = {
               id: step.card, serial: item?.id === step.card ? item.serial : -stepIndex - 1,
-              active: !!cards[step.card].immediateGear,
+              active: true,
             };
           }
         }
@@ -175,7 +179,8 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
     if (before) discardCount += replay.applied.filter(step => step.side === side && step.card && (step.cancelled || !cards[step.card].slot)).length;
     return { ...player, line, deckCount: player.deckCount + draws, handCount: Math.max(0, player.handCount - draws),
       bonusDraws: Math.max(0, player.bonusDraws - remaining.reduce((total, step) =>
-        total + (step.side === side && step.label === "Pioche" ? step.draws ?? 0 : 0), 0)),
+        total + (step.side === side && (step.label === "Pioche" || step.card) ? step.draws ?? 0 : 0), 0)
+        + (replay.step?.side === side && (replay.step.label === "Pioche" || replay.step.card) ? currentDraw : 0)),
       discardCount: Math.min(player.discardCount, discardCount) };
   });
   return { ...game, players, hand };

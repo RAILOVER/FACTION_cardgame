@@ -1,4 +1,4 @@
-import { boosterTactic, canUse, cards, cardTarget, heroes, maxForgeLevel, type Card, type Deck, type Effect, type Slot } from "./catalog";
+import { reservePassive, canUse, cards, cardTarget, heroes, maxForgeLevel, type Card, type Deck, type Effect, type Slot } from "./catalog";
 
 export type Side = 0 | 1;
 type Phase = "pair" | "play" | "discard" | "done";
@@ -257,10 +257,10 @@ function resolve(s: State, rng: Random) {
   const livingAlly = (i: Side, id: string) => s.players[i].line.some(q => q.id === id && !q.dead);
   const reserveOrder = (i: Side, id: string) => {
     const ally = alive(s.players[i], id);
-    return ally && ally !== f[i] && boosterTactic(id) && heroes[id].orderTurns.includes(s.turn) ? ally : undefined;
+    return ally && ally !== f[i] && reservePassive(id) && heroes[id].orderTurns.includes(s.turn) ? ally : undefined;
   };
   const attack = (i: Side, plus: number) => { stats[i].amin += plus; stats[i].amax += plus; };
-  function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card", damage: DamageKind = "direct") {
+  function hurt(i: Side, target: Fighter, power: number, source: "card" | "combat" = "card", damage?: DamageKind) {
     let dmg = Math.max(0, power);
     if (dmg && source === "card" && immune.has(target)) {
       announce(s, `${heroes[target.id].name} bloque les dégâts de la carte adverse grâce à son Immunité.`);
@@ -273,7 +273,7 @@ function resolve(s: State, rng: Random) {
       announce(s, `${heroes[target.id].name} absorbe ${Math.min(power, shield)} dégât(s) de carte grâce à sa protection.`);
     }
     target.hp -= dmg;
-    stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg, ...(damage === "direct" ? {} : { damage }) });
+    stage.impacts.push({ side: other(i), hero: target.id, delta: -dmg, ...(damage ? { damage } : {}) });
     if (s.totals) {
       s.totals[i].damageDealt += dmg;
       s.totals[other(i)].damageTaken += dmg;
@@ -377,8 +377,26 @@ function resolve(s: State, rng: Random) {
     if (theurgy) stats[i].heal = true;
     later[i].push(() => heal(i, target, amount + (bonus ? 1 : 0)));
   }
+  function drawCards(i: Side, count: number, attracted = 0) {
+    const p = s.players[i];
+    const normal = Math.min(count, p.deck.length, 5 - p.hand.length);
+    const drawn = Math.min(count + attracted, p.deck.length, 5 - p.hand.length);
+    if (!drawn) return;
+    for (let n = 0; n < drawn; n++) p.hand.push(p.deck.pop()!);
+    stage.draws = (stage.draws ?? 0) + drawn;
+    const previous = p.bonusDraws ?? 0;
+    p.bonusDraws = previous + drawn;
+    const chadus = alive(p, "BP8");
+    const drawnByChudus = f[i].id === "BP7" ? drawn : drawn - normal;
+    if (chadus && drawnByChudus) chadus.chudusDrawSpirit = Math.min(3, (chadus.chudusDrawSpirit ?? 0) + drawnByChudus);
+    if (normal && healOnDraw[i]) heal(i, f[i], healOnDraw[i]);
+    const spirit = (normal ? spiritOnDraw[i] : 0) +
+      (f[i].id === "BP2" ? Math.floor(p.bonusDraws / 2) - Math.floor(previous / 2) : 0);
+    if (spirit) f[i].lastingSpirit = (f[i].lastingSpirit ?? 0) + spirit;
+  }
   function applyEffects(i: Side, card: Card, target: number | undefined, sequel: boolean) {
     const j = other(i), me = f[i], foe = f[j], x = stats[i], y = stats[j];
+    const immediate = card.type === "Objet" || card.type === "Familier";
     const p = s.players[i];
     const duo = me.id === "BP7" && livingAlly(i, "BP8") || me.id === "BP8" && livingAlly(i, "BP7");
     const rehearsed = (p.bonusDraws ?? 0) >= 2;
@@ -430,7 +448,7 @@ function resolve(s: State, rng: Random) {
         if (item && item.serial === target) { s.players[j].discard.push(item.id); delete foe.attached[key]; break; }
       } break;
       case "woundedLine": hurt(i, foe, amount * p.line.filter(ally => !ally.dead && ally.hp > 0 && ally.hp < heroes[ally.id].hp).length); break;
-      case "draw": draws[i] += amount; break;
+      case "draw": if (immediate) drawCards(i, amount); else draws[i] += amount; break;
       case "healOnDraw": healOnDraw[i] += amount; break;
       case "spiritOnDraw": spiritOnDraw[i] += amount; break;
       case "bloodAttack": attack(i, Math.min(amount, h[i].hp - me.hp)); break;
@@ -507,7 +525,10 @@ function resolve(s: State, rng: Random) {
     for (const e of effects) if (e.kind === "heal" && e.when === "bondedAtClosing") {
       later[i].push(() => { if (me.attached.Familier) heal(i, me, e.amount); });
     }
-    if (own) queueHeal(i, me, own, card.type === "Théurgie");
+    if (own) {
+      if (immediate) heal(i, me, own);
+      else queueHeal(i, me, own, card.type === "Théurgie");
+    }
     if (ally && target !== undefined) queueHeal(i, s.players[i].line[target], ally, card.type === "Théurgie");
   }
   const statKeys = ["amin", "amax", "def", "spi"] as const;
@@ -525,6 +546,10 @@ function resolve(s: State, rng: Random) {
     if (changes.length) stage.statChanges = changes;
   }
   const revealed = s.committed.map((p, i) => p!.map(q => ({ id: s.players[i].hand[q.index], target: q.target })));
+  for (const i of sides) {
+    const picked = new Set(s.committed[i]!.map(q => q.index));
+    s.players[i].hand = s.players[i].hand.filter((_, n) => !picked.has(n));
+  }
   const attractor = (i: Side) => {
     const chadus = alive(s.players[other(i)], "BP8");
     return h[i].woman && chadus && (chadus.hypergamyUntil ?? 0) >= s.turn &&
@@ -575,10 +600,9 @@ function resolve(s: State, rng: Random) {
     if (s.totals) s.totals[i].cardsPlayed++;
     if (slot) {
       if (bearer.attached[slot]) s.players[i].discard.push(bearer.attached[slot].id);
-      const immediate = !!card.immediateGear;
-      const item = { id, serial: ++s.serial, active: immediate };
-      bearer.attached[slot] = item;
-      if (!immediate) later[i].push(() => { if (bearer.attached[slot] === item) item.active = true; });
+      bearer.attached[slot] = { id, serial: ++s.serial, active: true };
+      const recovery = card.gearWhen?.[active(i) ? "initiative" : "defense"]?.heal;
+      if (recovery) heal(i, bearer, recovery);
     } else s.players[i].discard.push(id);
     const cardStep = stage, firstPending = later[i].length;
     applyEffects(i, card, target, n === 1 && resolvedFirst[i] && cards[revealed[i][0].id].sequel === id);
@@ -597,14 +621,14 @@ function resolve(s: State, rng: Random) {
     stage = step(`${h[i].name} · ${sleeping[i] ? "Endormi" : "Frappe"}`, i);
     if (!sleeping[i]) {
       stats[i].dealt = hurt(i, f[j], x.amin + rng(x.amax - x.amin + 1) - values(j).def, "combat", "strike");
-      if (f[i].id === "VP4" && inOrder(i) && stats[i].dealt) hurt(i, f[j], 1, "combat");
+      if (f[i].id === "VP4" && inOrder(i) && stats[i].dealt) hurt(i, f[j], 1, "combat", "direct");
     }
   }
   stage = step("Fin du duel");
   const beforeClosing = snapshot();
   for (const i of order) {
     const reflect = reflections[i] + Number(f[i].id === "VP3" && !!f[i].attached.Familier);
-    if (reflect && stats[other(i)].dealt) reflected[i] = hurt(i, f[other(i)], Math.min(reflect, stats[other(i)].dealt));
+    if (reflect && stats[other(i)].dealt) reflected[i] = hurt(i, f[other(i)], Math.min(reflect, stats[other(i)].dealt), "card", "physical");
     if (f[i].poison) hurt(other(i), f[i], 1);
     if (f[i].delayedDamage) hurt(other(i), f[i], f[i].delayedDamage!);
     const reserveZouza = reserveOrder(i, "VP8");
@@ -634,8 +658,7 @@ function resolve(s: State, rng: Random) {
   }
   recordChanges(beforeClosing);
   for (const i of order) {
-    const p = s.players[i], picked = new Set(s.committed[i]!.map(q => q.index));
-    p.hand = p.hand.filter((_, n) => !picked.has(n));
+    const p = s.players[i];
     if (familiarRecoveries[i] && f[i].hp > 0 && f[i].hp < h[i].hp && !f[i].attached.Familier && p.hand.length < 5) {
       let index = p.discard.length - 1;
       while (index >= 0 && !(cards[p.discard[index]]?.type === "Familier" && canUse(h[i], cards[p.discard[index]]))) index--;
@@ -644,25 +667,11 @@ function resolve(s: State, rng: Random) {
         announce(s, "Sak reprend un Familier de sa défausse.");
       }
     }
-    const beforeDraw = p.hand.length;
     const attractedDraws = alive(p, "BP7") ? chudusDraws[i] : 0;
-    const normalDrawn = Math.min(draws[i], p.deck.length, 5 - beforeDraw);
-    for (let n = 0; n < draws[i] + attractedDraws && p.deck.length && p.hand.length < 5; n++) p.hand.push(p.deck.pop()!);
-    const drawn = p.hand.length - beforeDraw;
-    if (drawn) {
+    if (draws[i] + attractedDraws && p.deck.length && p.hand.length < 5) {
       const before = snapshot();
       stage = step("Pioche", i);
-      stage.draws = drawn;
-      p.bonusDraws = (p.bonusDraws ?? 0) + drawn;
-      const chadus = alive(p, "BP8");
-      const drawnByChudus = f[i].id === "BP7" ? drawn : drawn - normalDrawn;
-      if (chadus && drawnByChudus) {
-        chadus.chudusDrawSpirit = Math.min(3, (chadus.chudusDrawSpirit ?? 0) + drawnByChudus);
-      }
-      if (normalDrawn && healOnDraw[i]) heal(i, f[i], healOnDraw[i]);
-      const spirit = (normalDrawn ? spiritOnDraw[i] : 0) +
-        (f[i].id === "BP2" ? Math.floor(p.bonusDraws / 2) - Math.floor((p.bonusDraws - drawn) / 2) : 0);
-      if (spirit) f[i].lastingSpirit = (f[i].lastingSpirit ?? 0) + spirit;
+      drawCards(i, draws[i], attractedDraws);
       recordChanges(before);
     }
     if (f[i].hp > 0 && p.hand.length < 5) {

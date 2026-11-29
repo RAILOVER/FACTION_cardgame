@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { boosterTactic, cards, factions, heroes, type Card, type Class, type Hero, type Race } from "../lib/catalog";
+import { cards, factions, heroPassive, heroes, type Card, type Class, type Hero, type Race } from "../lib/catalog";
 import type { ProposalDraft } from "../lib/card-proposals";
 import type { DuelStats } from "../lib/engine";
 
@@ -165,8 +165,8 @@ export function CardFace(props: CardProps | ProposalFace) {
   } : cards[id];
   const entry = hero ?? card;
   const order = hero?.order;
-  const effect = hero ? hero.ability : card.text;
-  const tactic = hero && !draft && boosterTactic(id);
+  const effect = hero ? draft ? hero.ability : heroPassive(id) : card.text;
+  const magical = !hero && card.effects?.some(({ kind }) => kind === "magic");
   const reminder = !hero && !draft && [
     "Sauf mention contraire, les bonus et malus valent pour ce duel uniquement.",
     card.effects?.some(({ kind }) => kind === "direct" || kind === "flank" || kind === "strike") && "Les dégâts directs ignorent la Défense et l’Esprit.",
@@ -182,7 +182,7 @@ export function CardFace(props: CardProps | ProposalFace) {
   const crop = artCrops[id];
   const showCompactRules = !combat || !!hero;
   const compactTitle = useFitCardText(entry.name, 1, !!compact && (!!combat || !!hero));
-  const body = useFitCardText([id, effect, order, tactic, requirements, expanded, inspection, hero?.classes, hero?.origin].join("|"),
+  const body = useFitCardText([id, effect, order, requirements, expanded, inspection, hero?.classes, hero?.origin].join("|"),
     hero && !combat && !compact ? 4 : 1, !browserPreview && (!compact || !!hero));
   if (compact) return <span className={`card card-compact ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-card-kind={kind?.[0]}>
@@ -227,9 +227,8 @@ export function CardFace(props: CardProps | ProposalFace) {
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
       {hero && <HeroCardTraits hero={hero} withOrigin={expanded || inspection} />}
-      {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
+      {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{magical && <span className="card-magic-icon" aria-hidden="true">⚡ </span>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
-      {tactic && <span><b>Tactique · </b>{tactic}</span>}
       {(hero || draft?.flavor) && <em className="card-flavor">{hero?.flavor ?? draft?.flavor}</em>}
     </span>
     {count !== undefined && <span className="card-count">×{count}</span>}

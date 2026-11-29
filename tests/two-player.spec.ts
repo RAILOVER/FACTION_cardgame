@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
-import { cards, factions, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
+import { cards, factions, heroPassive, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 import { forfeitMatch } from "./finish-match";
 
@@ -118,7 +118,7 @@ async function expectCompactRules(cardsOnScreen: Locator) {
   for (const { id, ...actual } of thumbnails) {
     const hero = heroes[id];
     expect(actual, `miniature ${id}`).toEqual({
-      effect: hero ? `Passif · ${hero.ability}` : cards[id].text,
+      effect: hero ? heroPassive(id) ? `Passif · ${heroPassive(id)}` : undefined : cards[id].text,
       order: hero ? `Ordre · ${hero.order}` : undefined,
       readable: true,
       border: hero ? "rgb(121, 27, 32)" : "rgb(77, 77, 77)",
@@ -728,11 +728,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(first.locator(".catalog .card-tile[data-unowned]")).toHaveCount(0);
   await expect(first.locator(".catalog .card-tile").first()).toContainText("×1");
   await first.getByLabel("Possession").selectOption("unowned");
-  await expect(first.locator(".catalog .card-tile").first()).toHaveAttribute("data-unowned", "true");
-  await expect(first.locator(".catalog .card-tile .card").first()).toHaveClass(/\bfB\b/);
-  const unownedCard = first.locator(".catalog .card-tile .card").first();
-  await expect(unownedCard).toHaveCSS("filter", "grayscale(1)");
-  await expect(unownedCard).toHaveCSS("opacity", "0.45");
+  await expect(first.locator(".catalog .card-tile")).toHaveCount(0);
   await first.getByLabel("Possession").selectOption("all");
   await first.getByLabel("Faction").selectOption("all");
   const standardBodies = first.locator(".catalog .card-body");
@@ -910,7 +906,14 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(active.locator(".duel-status")).toContainText("Choisissez vos héros");
   await expect(passive.locator(".duel-status")).toContainText("En attente de l’adversaire…");
   await expect(active.getByRole("button", { name: /Abandonner|Fermer le combat/ })).toHaveCount(0);
-  await expect(active.getByRole("button", { name: "Quitter le combat" })).toBeVisible();
+  const quit = active.getByRole("button", { name: "Quitter le combat" });
+  await expect(quit).toBeVisible();
+  active.once("dialog", async dialog => {
+    expect(dialog.message()).toContain("La partie sera perdue.");
+    await dialog.dismiss();
+  });
+  await quit.click();
+  await expect(quit).toBeVisible();
   await expect(active.getByRole("group", { name: "Votre main" }).getByRole("progressbar", { name: "Temps restant" })).toHaveAttribute("data-color", "green");
   await expect(active.locator(".arena-rail time")).toHaveCount(0);
   const initialFighters = await Promise.all([".enemy-roster", ".own-roster"].map(async roster => {
@@ -1636,12 +1639,19 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
   await expect(hand).toHaveCount(3);
   await expectIllustratedThumbnails(hand);
   await expectCompactRules(page.locator(".duel-roster .card-compact"));
+  const controlsEvidence = dpr === 1 && process.env.FACTION_DUEL_CONTROLS_EVIDENCE;
+  await pick("N04").hover();
+  await expect(pick("N04")).toBeVisible();
+  await expect(page.locator(".arena-detail")).toHaveCSS("pointer-events", "none");
+  if (controlsEvidence) await page.screenshot({ path: `${controlsEvidence}-hover-1280.png` });
   if (process.env.FACTION_COMPACT_EVIDENCE && dpr === 1) {
     await page.locator(".arena-canvas .art").evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
     await page.screenshot({ path: `${process.env.FACTION_COMPACT_EVIDENCE}/main-1280x720-${browserName}.png`, animations: "disabled" });
   }
   await pick("N04").click();
   await expect(own).toHaveCount(1);
+  await expect(own.locator(".rail-surface .card-name")).toHaveText(cards.N04.name);
+  if (controlsEvidence) await page.screenshot({ path: `${controlsEvidence}-selected-1280.png` });
   await page.getByRole("button", { name: `Retirer ${cards.N04.name}` }).click();
   const first = await own.first().boundingBox();
   await pick("N07").click();
@@ -1700,6 +1710,14 @@ async function checkChainSlots(page: Page, browserName: string, dpr: number) {
       }
     }
   }
+  const strike = page.getByRole("img", { name: "Attaque − Défense" });
+  await expect(strike).toBeVisible();
+  await expect(page.locator(".duel-hero .stat-gem[data-value-state=boost] > b").first()).toHaveCSS("color", "rgb(171, 255, 130)");
+  await expect(page.locator(".duel-hero .stat-gem[data-value-state=wounded] > b").first()).toHaveCSS("color", "rgb(255, 153, 143)");
+  if (controlsEvidence) await page.screenshot({ path: `${controlsEvidence}-stats-1280.png` });
+  await expect(page.getByRole("button", { name: "Garder la main" })).toBeVisible();
+  await expect(own).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Votre main" }).getByRole("button", { name: cards.N07.name })).toHaveCount(0);
 }
 
 for (const index of [0, 1, 2]) {
@@ -1941,9 +1959,11 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
     await page.screenshot({ path: `${evidence}-absorption.png` });
   }
   const fallen = page.locator('.duel-hero[data-falling="true"]');
-  await expect(fallen).toHaveCount(2, { timeout: 12000 });
-  await expect(fallen.locator('[data-effect="death"]')).toHaveCount(2);
-  if (evidence) await page.screenshot({ path: `${evidence}-death.png` });
+  for (const hero of ["0-BP7", "1-RP3"]) {
+    await expect(fallen).toHaveAttribute("data-duelist", hero, { timeout: 12000 });
+    await expect(fallen.locator('[data-effect="death"]')).toHaveCount(1);
+    if (evidence && hero === "0-BP7") await page.screenshot({ path: `${evidence}-death.png` });
+  }
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toHaveAttribute("src", "/ui/fallen-reaper.svg");
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toHaveAttribute("alt", "Chudus · Éliminé");
@@ -2085,7 +2105,7 @@ for (const fixture of [
     } else if (fixture.id === "V38") {
       expect(resolved.duel?.steps.find(s => s.label === "Fin du duel")?.impacts).toContainEqual({ side: 0, hero: fixture.duelist, delta: fixture.delta });
     } else {
-      expect(step.impacts).toContainEqual({ side: 1, hero: "RP1", delta: fixture.delta });
+      expect(step.impacts).toContainEqual({ side: 1, hero: "RP1", delta: fixture.delta, damage: "magic" });
     }
     const id = `replay-${fixture.id}`;
     if (fixture.id === "V38" || fixture.id === "R35") {
@@ -2143,6 +2163,12 @@ for (const fixture of [
       expect(ratio).toBeCloseTo(5 / 7, 2);
       await page.clock.runFor(300);
       const heal = page.locator('.duel-float[data-effect="heal"][data-gem=hp]').filter({ hasText: "PV +1" });
+      for (const camp of ["enemy", "own"]) {
+        await expect(page.getByRole("img", { name: "Attaque − Défense" })).toHaveCount(1);
+        await expect(page.locator(`.duel-hero[data-camp="${camp}"] .duel-impact[data-damage="strike"]`)).toBeVisible();
+        await expect(heal).toHaveCount(0);
+        await page.clock.runFor(680);
+      }
       await expect(heal).toBeVisible();
       await expect(page.locator('.duel-aura[data-aura="heal"]')).toHaveCount(1);
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
@@ -2160,6 +2186,10 @@ for (const fixture of [
       await expect(page.locator(".arena-detail .card-body")).toContainText("Ordre");
       await page.clock.resume();
       await expect(card).toHaveCount(0);
+      const rail = page.locator(".rail-surface .card");
+      const { width, height } = (await rail.boundingBox())!;
+      expect(width / height).toBeCloseTo(5 / 7, 2);
+      await expect(page.getByRole("button", { name: "Garder la main" })).toBeVisible();
       await expect(page.getByRole("button", { name: /Passer l’animation/ })).toBeHidden();
       await expect(page.locator(".duel-impact, .duel-draw")).toHaveCount(0);
       const lineup = page.getByRole("group", { name: "Votre ligne" });
@@ -2188,9 +2218,7 @@ for (const fixture of [
       }
       await page.setViewportSize({ width: 1280, height: 720 });
       await expect(lineup.locator(".fighter:not(.tilted) .hero-card").first()).toHaveCSS("transform", "none");
-      const rail = page.locator(".rail-surface .card");
-      const { width, height } = (await rail.boundingBox())!;
-      expect(width / height).toBeCloseTo(5 / 7, 2);
+      await expect(rail).toHaveCount(0);
       await arenaShot(page, "heros-incline", browserName);
       if (evidence) await page.screenshot({ path: `${evidence}-inclined-heroes.png` });
       await inclined.hover();
@@ -2233,6 +2261,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
     return { resolved, step: step! };
   });
   const arena = playerView(resolutions[0].resolved, 0);
+  const closingStrike = arena.duel!.steps.find(step => step.impacts.some(impact => impact.damage === "strike" && impact.delta < 0))!;
   Object.assign(arena.players[0].line[2], { hp: 0, dead: true });
   arena.players[0].line[1].attached.Bijou = { id: "B32", active: true, serial: 1 };
   arena.players[0].line[1].lastingSpirit = 1;
@@ -2257,7 +2286,7 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
         return route.fulfill({ json: { match: "signature-gallery" } });
       case "lobby": return route.fulfill({ json: inMatch ? { match: "signature-gallery" } : {} });
       case "view": return route.fulfill({ json: { ...arena, id: "signature-gallery", mode: "public", version: 1,
-        duel: { ...arena.duel, steps: resolutions.map(({ step }) => step) } } });
+        duel: { ...arena.duel, steps: [...resolutions.map(({ step }) => step), closingStrike] } } });
       default: return route.continue();
     }
   });
@@ -2357,9 +2386,12 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
       }));
       await page.screenshot({ path: `${evidence}-${id}.png` });
     }
+    await page.clock.runFor(3100);
+    for (let elapsed = 0; elapsed < 6500 && await scene.getAttribute("data-phase") === "effect"; elapsed += 650) {
+      await page.clock.runFor(650);
+    }
+    await expect(scene).toHaveAttribute("data-phase", "land");
     if (id === signatures[0][0]) {
-      await page.clock.runFor(3100);
-      await expect(scene).toHaveAttribute("data-phase", "land");
       const end = await scene.evaluate(element => {
         const land = element.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "duel-card-out")!;
         land.pause();
@@ -2367,12 +2399,13 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
         return element.getBoundingClientRect().width;
       });
       expect(end).toBeLessThan(sizes.width / 2);
-    } else {
-      await page.clock.runFor(3100);
-      await expect(scene).toHaveAttribute("data-phase", "land");
     }
     await page.clock.runFor(300);
   }
+  const playedCards = page.locator(".rail-row .rail-surface:not(.rail-back)");
+  await expect(page.getByRole("img", { name: "Attaque − Défense" })).toBeVisible();
+  await expect(playedCards).toHaveCount(2);
+  await page.clock.runFor(680);
   const stack = page.getByRole("button", { name: /^Voir les 4 attaches de / });
   await expect(stack).toHaveAttribute("aria-expanded", "false");
   await expect(stack.locator("b")).toHaveText("+1");
@@ -2394,5 +2427,5 @@ test("les 22 signatures et la révélation ultra-rare s’affichent", async ({ p
   await stack.press("Escape");
   await expect(panel).toHaveCount(0);
   await expect(page.locator(".duel-replay-card")).toHaveCount(0);
-  await expect(page.locator(".rail-row .rail-surface:not(.rail-back)")).toHaveCount(2);
+  await expect(playedCards).toHaveCount(0);
 });
