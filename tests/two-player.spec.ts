@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
-import { cards, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
+import { cards, factions, heroes, isActiveCard, isActiveHero, starterDecks } from "../src/lib/catalog";
 import { perform, playerView, start } from "../src/lib/engine";
 
 const desktopSizes = [[1280, 720], [1366, 768], [1920, 1080]];
@@ -34,7 +34,11 @@ async function expectArenaLayout(page: Page) {
     return {
       enemyPlate: [enemyPlate.width / board.width, enemyPlate.height / board.height],
       ownPlate: [ownPlate.width / board.width, ownPlate.height / board.height],
-      hand: [(hand.left - board.left) / board.width, hand.width / board.width, hand.height / board.height],
+      hand: [(hand.left - board.left) / board.width, hand.height / board.height],
+      cardRatios: [...arena.querySelectorAll(".hand-slot, .rail-card, .duelist-portrait")].map(element => {
+        const { width, height } = element.getBoundingClientRect();
+        return width / height;
+      }),
       midline: (midline.top - board.top) / board.height,
       gap: (hand.left - ownPlate.right) / board.width,
       timer: [timer.height, timer.top - hand.top, hand.width - timer.width],
@@ -44,8 +48,11 @@ async function expectArenaLayout(page: Page) {
         gems.some(gem => overlaps(gem, resign)) || overlaps(hand, resign),
     };
   });
-  for (const [actual, wanted] of [[layout.enemyPlate, [.56, .11]], [layout.ownPlate, [.255, .16]], [layout.hand, [.255, .46, .14]]])
+  for (const [actual, wanted] of [[layout.enemyPlate, [.56, .11]], [layout.ownPlate, [.255, .16]]])
     actual.forEach((value, i) => expect(value).toBeCloseTo(wanted[i], 2));
+  expect(layout.hand[0]).toBeCloseTo(.255, 2);
+  expect(layout.hand[1]).toBeGreaterThan(.16);
+  for (const ratio of layout.cardRatios) expect(ratio).toBeCloseTo(5 / 7, 2);
   expect(layout.midline).toBeCloseTo(.497, 3);
   expect(layout.gap).toBeCloseTo(0, 3);
   expect(layout.timer).toEqual([4, 0, 0]);
@@ -863,7 +870,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
   expect(bounds.y + bounds.height / 2).toBeCloseTo(viewport.height / 2, 0);
   expect(bounds.width / viewport.width).toBeCloseTo(.71, 2);
-  expect(bounds.height / viewport.height).toBeCloseTo(.88, 2);
+  expect(bounds.height / viewport.height).toBeCloseTo(.94, 2);
   const boardBounds = (await duelWindow.locator(".combat-board").boundingBox())!;
   expect(bounds.height - boardBounds.height).toBeCloseTo(24, 0);
   const portraits = first.locator(".fighter .art");
@@ -1146,6 +1153,13 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
         const plate = (await page.locator(".duel-plate-own").boundingBox())!;
         expect(left!.x).toBeGreaterThan(plate.x + plate.width);
         const order = (await page.locator(".duelist-order").last().boundingBox())!;
+        const duelist = page.locator('.duel-hero[data-camp="own"]');
+        const hero = heroes[(await duelist.getAttribute("data-duelist"))!.split("-")[1]];
+        await expect(duelist.locator(".duelist-identity")).toHaveText([factions[hero.faction].name, ...hero.races].join(" · "));
+        const reserve = ownHeroes.first();
+        const reserveId = (await reserve.locator("xpath=ancestor::*[@data-fighter]").getAttribute("data-fighter"))!.split("-")[1];
+        await expect(reserve.getByRole("img", { name: factions[heroes[reserveId].faction].name, exact: true })).toBeVisible();
+        await expect(ownHeroes.first().getByRole("img", { name: /^Race :/ }).first()).toBeVisible();
         expect(order.x).toBeGreaterThanOrEqual(rosterBox!.x + rosterBox!.width);
         expect(order.y + order.height).toBeLessThan(handBox!.y);
         expect(previewBox!.y + previewBox!.height).toBeCloseTo(center!.y + center!.height, 0);
@@ -1409,11 +1423,14 @@ for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
       player.line.forEach((hero, i) => { hero.hp = finalHp[s][i]; hero.dead = hero.hp === 0; });
     });
     const id = `bilan-${result}`;
+    let acknowledged = false;
     await page.route("**/api/game", route => {
       switch (route.request().postDataJSON().op) {
-        case "lobby": return route.fulfill({ json: { match: id } });
+        case "lobby": return route.fulfill({ json: acknowledged ? {} : { match: id } });
         case "view": return route.fulfill({ json: { ...playerView(state, side), id, mode: "private", version: 1, names: ["Aurore", "Silex"], wins: [12, 9] } });
-        case "ack": return route.fulfill({ json: {} });
+        case "ack":
+          acknowledged = true;
+          return route.fulfill({ json: {} });
         default: return route.continue();
       }
     });

@@ -4,7 +4,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { boosterHeroPercent, canUse, cards, cardTarget, deckLimit, factions, heroes, isActiveCard, isActiveHero, starterDecks, validDeck, type Deck, type Faction } from "../lib/catalog";
 import type { GameView, Pick } from "../lib/engine";
-import { CardArt, CardFace, CardFlip, CardTile, HeroStats, emblems } from "./card";
+import { CardArt, CardFace, CardFlip, CardTile, HeroIdentity, HeroStats, emblems } from "./card";
 import { CardCreator } from "./card-creator";
 import { DuelEffects, DuelImpact, DuelReplay, replayBoard, stepEffects, useDuelReplay } from "./duel-replay";
 import { issueRecoveryCode, RecoveryCode, RecoveryForm } from "./account-recovery";
@@ -970,6 +970,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       <DuelEffects key={`effects-${replay.index}`} effects={effects} />
       {showDuelistRules && !dead && <div className="duelist-order">
         <strong>{stats.name}</strong>
+        <HeroIdentity hero={stats} />
         {stats.ability && <span><b>Passif · </b>{stats.ability}</span>}
         <span><b>Ordre · </b>{stats.order}</span>
       </div>}

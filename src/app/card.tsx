@@ -29,6 +29,21 @@ function Insignia({ id, compact }: { id: string; compact?: boolean }) {
   return <img src={`/ui/hero-medallions/${id}-${size}.webp`} width={size} height={size} alt="" />;
 }
 
+function RaceMedallions({ races, compact }: { races: readonly Race[]; compact?: boolean }) {
+  return races.map(race => <span key={race} role="img" aria-label={`Race : ${race}`} title={`Race : ${race}`}><Insignia id={raceMarks[race]} compact={compact} /></span>);
+}
+
+export function HeroIdentity({ hero }: { hero: Hero }) {
+  const faction = factions[hero.faction].name;
+  return <div className="duelist-identity">
+    <span className="duelist-medallions" aria-hidden="true">
+      <Insignia id={emblems[hero.faction]} compact />
+      <RaceMedallions races={hero.races} compact />
+    </span>
+    <span>{faction}{hero.races.length > 0 && ` · ${hero.races.join(" · ")}`}</span>
+  </div>;
+}
+
 export function CardArt({ id, eager, position, fit }: { id: string; eager?: boolean; position?: string; fit?: "contain" | "cover" }) {
   const hero = Object.hasOwn(heroes, id);
   return <img key={id} className="art" src={`/cards/${id}.webp`}
@@ -97,6 +112,7 @@ export function CardFace(props: CardProps | ProposalFace) {
     card.artisan && "Aster et Styr peuvent jouer une Action après un Objet Artisan.",
   ].filter(Boolean).join(" ");
   const faction = entry.faction === "N" ? "Neutre" : factions[entry.faction].name;
+  const races = hero?.races ?? draft?.races ?? (card.race ? [card.race] : []);
   const kind = !hero ? cardKinds[card.slot ?? card.type] : undefined;
   const requirements = draft && !hero ? [...draft.races, ...draft.classes] : !hero && [...new Set([card.race, card.origin && `origine ${card.origin.toLowerCase()}`,
     card.type === "Sortilège" ? "Mage" : card.type === "Théurgie" ? "Prêtre" : undefined, card.restriction].filter(Boolean))];
@@ -131,11 +147,13 @@ export function CardFace(props: CardProps | ProposalFace) {
   if (compact) return <span className={`card card-compact ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-card-kind={kind?.[0]}>
     <span className="card-name compact-name">
-      <span className="compact-emblem" title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
+      <span className="compact-emblem" role="img" aria-label={faction} title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
       <strong title={entry.name}>{entry.name}</strong>
       <span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} />
     </span>
-    <span className="compact-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} /></span>
+    <span className="compact-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} />
+      {races.length > 0 && <span className="compact-races"><RaceMedallions races={races} compact /></span>}
+    </span>
     {!hero && <span className="compact-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
     <span className="card-body">
       {effect && <span className="compact-effect">{hero && <b>Passif · </b>}{effect}</span>}
