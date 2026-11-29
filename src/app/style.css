@@ -809,6 +809,9 @@ body:has(.combat-screen[open]) { overflow: hidden; }
 .hand .hand-slot .scene-card .card-body { display: none; }
 .arena-detail { position: absolute; inset: 15% 2% auto auto; z-index: 8; aspect-ratio: 5 / 7; pointer-events: none;
   width: min(15.5rem,30cqw); }
+.arena-canvas:has(.duel-selection-hint) .arena-detail {
+  inset-block-start: 2%; width: min(15.5rem,30cqw,28cqh);
+}
 
 .card.card-flat {
   --flat-edge: var(--e-neutral);
@@ -909,7 +912,7 @@ body:has(.combat-screen[open]) { overflow: hidden; }
   border: 1px solid #b28d58; border-radius: .2rem; background: #211713; color: #fae4b7; font-size: 5.4cqw; }
 .grimoire-leaf .card.card-full .card-kind,
 .card-browser-preview > .card.card-full .card-kind { font-size: clamp(10px, 4.5cqw, .86rem); }
-.card-browser-preview > .card.card-full { display: flow-root; aspect-ratio: auto; overflow: hidden;
+.card-browser-preview > .card.card-full { display: flow-root; aspect-ratio: auto;
   --preview-art-height: min(89.6cqw, 50dvh); --preview-kind-height: 8.4cqw; }
 .card-browser-preview > .card.card-full .card-picture { inset-block-end: auto; height: calc(var(--preview-art-height) / .64); }
 .card-browser-preview > .card.card-full .card-name { min-height: 0; line-height: 1.25; text-wrap: wrap; }

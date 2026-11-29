@@ -32,6 +32,16 @@
   min-width: 0;
 }
 
+.identity img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  object-position: center 24%;
+  border: 1px solid var(--e-line);
+  border-radius: 2px;
+}
+
 .row strong, .actions button {
   min-width: 0;
   overflow-wrap: anywhere;
