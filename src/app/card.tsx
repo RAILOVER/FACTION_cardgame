@@ -61,7 +61,6 @@ type CardProps = {
   eager?: boolean;
   artOverlay?: ReactNode;
   compact?: boolean;
-  variant?: "flat" | "ornate";
   expanded?: boolean;
   inspection?: boolean;
   browserPreview?: boolean;
@@ -72,7 +71,7 @@ type CardProps = {
 type ProposalFace = Omit<CardProps, "id"> & { proposal: ProposalDraft; imageUrl?: string };
 
 export function CardFace(props: CardProps | ProposalFace) {
-  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, variant, expanded, inspection, browserPreview, pulse, children } = props;
+  const { count, hp, spiritBonus = 0, stats, eager, artOverlay, compact, expanded, inspection, browserPreview, pulse, children } = props;
   const id = "id" in props ? props.id : "";
   const draft = "proposal" in props ? props.proposal : undefined;
   const imageUrl = "imageUrl" in props ? props.imageUrl : undefined;
@@ -105,7 +104,7 @@ export function CardFace(props: CardProps | ProposalFace) {
   const body = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const text = body.current;
-    if (!text || browserPreview || compact && !hero) return;
+    if (!text || compact || browserPreview) return;
     const fit = () => {
       text.style.removeProperty("font-size");
       if (!text.clientHeight || text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth) return;
@@ -128,23 +127,25 @@ export function CardFace(props: CardProps | ProposalFace) {
     const observer = new ResizeObserver(fit);
     observer.observe(text, { box: "border-box" });
     return () => observer.disconnect();
-  }, [id, hero, draft, compact, variant, expanded, inspection, browserPreview]);
-  if (variant === "flat") return <span className={`card card-flat ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
+  }, [id, hero, draft, compact, expanded, inspection, browserPreview]);
+  if (compact) return <span className={`card card-compact ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-card-kind={kind?.[0]}>
-    <span className="card-name flat-name">
-      <span className="flat-emblem" title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
+    <span className="card-name compact-name">
+      <span className="compact-emblem" title={faction}><Insignia id={emblems[entry.faction]} compact /></span>
       <strong title={entry.name}>{entry.name}</strong>
-    </span>
-    <span className="flat-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} /></span>
-    <span className="flat-caption">
       <span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} />
-      {!hero && <span className="flat-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
+    </span>
+    <span className="compact-art"><CardArt id={id} eager={eager} position={crop?.position} fit={crop?.fit} /></span>
+    {!hero && <span className="compact-kind" title={card.slot ?? card.type}>{kind?.[1]} {card.slot ?? card.type}</span>}
+    <span className="card-body">
+      {effect && <span className="compact-effect">{hero && <b>Passif · </b>}{effect}</span>}
+      {order && <span className="compact-order"><b>Ordre · </b>{order}</span>}
     </span>
     {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
     {count !== undefined && <span className="card-count">×{count}</span>}
     {children}
   </span>;
-  return <span className={`card ${compact ? "card-compact" : "card-full"} ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
+  return <span className={`card card-full ${hero ? "hero-card" : "scene-card"} f${entry.faction} rarity-${entry.rarity}`}
     data-expanded={expanded || inspection || undefined} data-inspection={inspection || undefined} data-card-kind={kind?.[0]} data-signature={card?.signature || undefined}>
     <span className="card-picture">
       <span className={`card-art-window${artOverlay !== undefined ? " signature-picture" : ""}`} style={crop && { inset: crop.inset }}>
@@ -154,9 +155,9 @@ export function CardFace(props: CardProps | ProposalFace) {
         {artOverlay}
       </span>
       {hero ? <span className="hero-marks">
-        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} compact={compact} /></span>
-        {!!hero.races.length && <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} compact={compact} /></span>}
-        {!!hero.classes.length && <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} compact={compact} /></span>}
+        <span className="hero-faction-mark" role="img" aria-label={faction} title={faction}><Insignia id={emblems[hero.faction]} /></span>
+        {!!hero.races.length && <span className="hero-race-mark" role="img" aria-label={`Race : ${hero.races.join(" · ")}`} title={hero.races.join(" · ")}><Insignia id={raceMarks[hero.races[0]]} /></span>}
+        {!!hero.classes.length && <span className="hero-class-mark" role="img" aria-label={`Classe : ${hero.classes.join(" · ")}`} title={hero.classes.join(" · ")}><Insignia id={classMarks[hero.classes[0]]} /></span>}
       </span> : <img className="card-crest faction-badge" src={`/ui/emblem-${emblems[entry.faction]}-mono.webp`} alt={faction} title={faction} />}
       <span className="card-name"><strong>{entry.name}</strong><span className="gem" role="img" aria-label={rarities[entry.rarity]} title={rarities[entry.rarity]} /></span>
       {hero && <HeroStats hero={hero} hp={hp} values={stats ?? { ...hero, spi: hero.spi + spiritBonus }} pulse={pulse} />}
@@ -165,7 +166,7 @@ export function CardFace(props: CardProps | ProposalFace) {
     <span className={browserPreview ? "card-body e-bubble" : "card-body"} ref={body}>
       {!hero && card.signature && <span className="signature-label"><span className="signature-seal" aria-hidden="true"><img src={`/cards/${card.signature}.webp`} alt="" loading="lazy" /></span> Signature · {heroes[card.signature].name}</span>}
       {!!requirements && requirements.length > 0 && <span>Réservé : {requirements.join(" + ")}.</span>}
-      {hero && !compact && <span className="hero-classes" title="Classe">{hero.classes.join(" · ")}{(expanded || inspection) && hero.origin ? ` · ${hero.origin}` : ""}</span>}
+      {hero && <span className="hero-classes" title="Classe">{hero.classes.join(" · ")}{(expanded || inspection) && hero.origin ? ` · ${hero.origin}` : ""}</span>}
       {effect && <span title={reminder || undefined}>{hero && <b>Passif · </b>}{effect}</span>}
       {order && <span className="card-order"><b>Ordre · </b>{order}</span>}
       {tactic && <span><b>Tactique · </b>{tactic}</span>}
@@ -180,8 +181,8 @@ export function CardTile({ id, count, deckCount, deckMax, onInspect, children }:
   return <article className="card-tile" data-unowned={count === 0 || undefined} tabIndex={0}
     onMouseEnter={onInspect && (() => onInspect(id))} onMouseLeave={onInspect && (() => onInspect())}
     onFocus={onInspect && (() => onInspect(id))} onBlur={onInspect && (() => onInspect())}>
-    <CardFace id={id} variant="flat" />
-    {deckCount === undefined && count !== undefined && <span className="flat-count">×{count}</span>}
+    <CardFace id={id} compact />
+    {deckCount === undefined && count !== undefined && <span className="tile-count">×{count}</span>}
     {deckCount !== undefined && deckMax !== undefined && <span className="deck-card-count" title={`${count} exemplaire(s) possédé(s)`}>
       {deckCount >= deckMax ? "MAX" : `${deckCount}/${deckMax}`}
     </span>}

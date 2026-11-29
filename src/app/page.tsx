@@ -821,7 +821,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         soundCue("select");
         if (s === side) setOwn(i); else setEnemy(i);
       }}>
-      {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager variant="flat">
+      {dead ? <Tombstone id={f.id} /> : <CardFace id={f.id} hp={f.hp} spiritBonus={spiritBonus} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} eager compact>
         {status && <small className="fighter-status">{status}</small>}
       </CardFace>}
     </button><div className="fighter-markers">
@@ -917,13 +917,13 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         const first = Math.max(0, steps.reduce((last, { i }, index) => i <= replay.revealed ? index : last, 0) - 1);
         return <div className="rail-row" key={owner} data-camp={owner === side ? "own" : "enemy"} role="group"
           aria-label={owner === side ? "Vos cartes engagées" : "Cartes adverses engagées"}>{steps.length ? steps.slice(first, first + 2).filter(({ i }, n) => n === 0 || i <= replay.revealed).map(({ step, i }) => i < replay.revealed ?
-          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager /></span></span> :
+          <span className="rail-card" key={i} data-rail-index={i} title={step.label}><span className="rail-surface"><CardFace id={step.card!} eager compact /></span></span> :
           <span className="rail-card" key={i} data-rail-index={i} aria-hidden="true"><span className="rail-surface rail-back">◇</span></span>) :
           owner === vs ? <span className="rail-card" aria-label="Engagement adverse">
             <span className={g.phase === "play" && g.commitments[vs] ? "rail-surface rail-back" : "rail-placeholder rail-back"}>1</span>
           </span> :
             (canChain || engaged.length > 1 ? [0, 1] : [0]).map(i => <span className="rail-card rail-own" key={i} aria-label={`Engagement ${i + 1}${engaged[i] ? ` · ${nameOf(engaged[i].id)}` : ""}`}>
-              {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
+              {engaged[i] ? <span className="rail-surface"><CardFace id={engaged[i].id} eager compact /></span> : <span className="rail-placeholder rail-back">{i + 1}</span>}
             </span>)}</div>;
       })}</div>}
       {(g.phase !== "done" || replay.step) && <div className="duel-phase-control">
@@ -957,7 +957,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         return <div key={i} className="hand-slot" title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={committed || undefined} data-selected={selected} data-unselectable={!available || undefined}
           onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
-          <CardFace id={id} eager expanded={expanded} variant={expanded ? "ornate" : "flat"} />
+          <CardFace id={id} eager expanded={expanded} compact={!expanded} />
           <button type="button" className="hand-pick" aria-label={nameOf(id)} aria-pressed={selected} aria-disabled={!available} onClick={() => {
             if (!available) return;
             if (g.phase === "discard") setDrops(drops.includes(i) ? drops.filter(n => n !== i) : [...drops, i]);
