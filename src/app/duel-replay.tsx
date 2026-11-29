@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cards } from "../lib/catalog";
 import type { DuelStep, GameView, Side } from "../lib/engine";
 import { CardFace, type Gem } from "./card";
@@ -45,16 +45,23 @@ export function useDuelReplay(duel: GameView["duel"]) {
     return () => clearTimeout(timer);
   }, [duration, id, index, phase]);
   const showingEffect = !!step && (!id || phase === "effect");
-  useEffect(() => {
+  const playFrame = useEffectEvent(() => {
     if (!step) return;
     if (id && phase === "reveal") soundCue("play");
-    if (id && phase === "land") soundCue("land");
+    if (id && phase === "land") {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) soundCue("land");
+      else {
+        const landing = setTimeout(() => soundCue("land"), 265);
+        return () => clearTimeout(landing);
+      }
+    }
     if (!showingEffect) return;
     if (step.draws) soundCue("draw");
     const kinds = new Set(stepEffects(step).map(effect => effect.kind));
     for (const cue of ["heal", "damage", "debuff", "death"] as const) if (kinds.has(cue)) soundCue(cue);
     if (kinds.has("boost") || kinds.has("absorption")) soundCue("boost");
-  }, [step, id, phase, showingEffect]);
+  });
+  useEffect(() => playFrame(), [duration, index, phase]);
   const applied = steps.slice(0, index + (showingEffect || phase === "land" ? 1 : 0));
   const values = duel?.opening?.map(({ hero, hp, stats }, side) => {
     const next = { ...stats };
@@ -151,14 +158,28 @@ export function replayBoard<T extends GameView>(game: T, opening: GameView | und
 }
 
 export function DuelEffects({ effects }: { effects: Effect[] }) {
-  return effects.length > 0 && <div className="duel-effects" role="status">
-    {effects.map(({ label, negative, gem, kind }, i) =>
-      <span key={i} className="duel-float" data-negative={negative || undefined} data-gem={gem} data-effect={kind}>{label}</span>)}
-  </div>;
+  const kinds = new Set(effects.map(effect => effect.kind));
+  const aura = kinds.has("death") ? "death" : kinds.has("debuff") ? "debuff" : kinds.has("boost") ? "boost" : kinds.has("heal") ? "heal" : undefined;
+  return effects.length > 0 && <>
+    {aura && <span className="duel-aura" data-aura={aura} aria-hidden="true">
+      <svg viewBox="0 0 120 100" fill="none">
+        <ellipse cx="60" cy="78" rx="42" ry="12" />
+        <ellipse cx="60" cy="78" rx="29" ry="8" />
+        {aura !== "death" && <path d={aura === "debuff"
+          ? "M45 25v30l-8-8m8 8 8-8m21-16v30l-8-8m8 8 8-8"
+          : "M45 57V27l-8 8m8-8 8 8m21 16V21l-8 8m8-8 8 8"} />}
+      </svg>
+    </span>}
+    <div className="duel-effects" role="status">
+      {effects.map(({ label, negative, gem, kind }, i) =>
+        <span key={i} className="duel-float" data-negative={negative || undefined} data-gem={gem} data-effect={kind}>{label}</span>)}
+    </div>
+  </>;
 }
 
 export function DuelImpact() {
   return <svg className="duel-impact" viewBox="0 0 140 100" aria-hidden="true">
+    <ellipse className="duel-impact-ring" cx="70" cy="49" rx="46" ry="30" transform="rotate(-24 70 49)" />
     <path d="M17 79 115 13 83 45 28 79 9 88Z" />
     <path d="M37 86 131 35 103 59 52 81 24 94Z" />
     <path d="M12 55 82 8 67 28 24 53 3 67Z" />
@@ -196,15 +217,23 @@ export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuel
   useLayoutEffect(() => {
     const node = card.current;
     const slot = node?.closest(".arena")?.querySelector(`[data-rail-index="${revealed}"]`);
-    if (!node || !slot || phase !== "land") return;
-    const { offsetLeft, offsetTop, offsetWidth } = node;
-    const arena = node.offsetParent?.getBoundingClientRect();
-    if (!arena || !offsetWidth) return;
-    const target = slot.getBoundingClientRect();
-    node.style.setProperty("--rail-x", `${target.x + target.width / 2 - arena.x - offsetLeft}px`);
-    node.style.setProperty("--rail-y", `${target.y + target.height / 2 - arena.y - offsetTop}px`);
-    node.style.setProperty("--rail-scale", String(target.width / offsetWidth));
-  }, [phase, revealed]);
+    if (!node || !slot || (phase !== "reveal" && phase !== "land")) return;
+    const prefix = phase === "reveal" ? "--from" : "--rail";
+    const measure = () => {
+      const { offsetLeft, offsetTop, offsetWidth } = node;
+      const arena = node.offsetParent?.getBoundingClientRect();
+      const target = slot.getBoundingClientRect();
+      if (!arena || !offsetWidth || !target.width) return;
+      node.style.setProperty(`${prefix}-x`, `${target.x + target.width / 2 - arena.x - offsetLeft}px`);
+      node.style.setProperty(`${prefix}-y`, `${target.y + target.height / 2 - arena.y - offsetTop}px`);
+      node.style.setProperty(`${prefix}-scale`, String(target.width / offsetWidth));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [phase, revealed, replay.index]);
   if (!step) return null;
   const id = step.card;
   const signature = move && phase === "effect";
@@ -212,6 +241,7 @@ export function DuelReplay({ replay, side }: { replay: ReturnType<typeof useDuel
     {id && <div ref={card} key={replay.index} className={`duel-replay-card${signature ? ` signature-${move[2]}` : ""}`} data-absorbed={step.absorbed || undefined}
       data-phase={phase} data-origin={step.side === side ? "own" : "enemy"} data-card={id}
       style={{ "--accent": move?.[1] } as CSSProperties}>
+      {phase === "reveal" && <span className="duel-reveal-back rail-back" aria-hidden="true">◇</span>}
       <CardFace id={id} eager artOverlay={move ? signature ? <span className="signature-effect" aria-hidden="true">{move[0]}</span> : null : undefined} />
       {phase === "effect" && step.cancelled && !step.absorbed && <span className="duel-cancelled">Annulée</span>}
       {signature && <SignatureSound id={id} />}

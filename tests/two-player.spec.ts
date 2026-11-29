@@ -1293,6 +1293,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(discard.locator("svg")).toBeVisible();
   if (controlsEvidence) await second.screenshot({ path: `${controlsEvidence}-discard.png` });
   await discard.click();
+  await expect(second.locator(".duel-discard-flight > div")).toHaveCount(1);
   await expect(first.getByRole("heading", { name: "Tour 2", exact: true })).toBeVisible();
   await expect(second.locator('.duel-draw[data-camp="own"] > span').first()).toBeAttached();
   await first.reload();
@@ -2107,6 +2108,8 @@ for (const fixture of [
     }
     if (fixture.id === "V38") {
       await expect(card).toHaveAttribute("data-phase", "reveal");
+      await expect(card.locator(".duel-reveal-back")).toBeAttached();
+      await expect.poll(() => card.evaluate(element => Number((element as HTMLElement).style.getPropertyValue("--from-scale")))).toBeGreaterThan(0);
       await page.clock.runFor(1500);
       await expect(card).toHaveAttribute("data-phase", "effect");
       await page.clock.runFor(650);
@@ -2123,11 +2126,13 @@ for (const fixture of [
       await page.clock.runFor(300);
       const heal = page.locator('.duel-float[data-effect="heal"][data-gem=hp]').filter({ hasText: "PV +1" });
       await expect(heal).toBeVisible();
+      await expect(page.locator('.duel-aura[data-aura="heal"]')).toHaveCount(1);
       if (evidence) await page.screenshot({ path: `${evidence}-V38-soin.png` });
     }
     if (fixture.condition) {
       const condition = page.locator('.duel-float[data-effect="debuff"]').filter({ hasText: fixture.condition });
       await expect(condition).toBeVisible();
+      await expect(page.locator('.duel-aura[data-aura="debuff"]')).not.toHaveCount(0);
       if (evidence) await page.screenshot({ path: `${evidence}-debuff.png` });
     }
     if (fixture.id === "R35") {

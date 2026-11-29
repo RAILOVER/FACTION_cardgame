@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-type Cue = "select" | "play" | "land" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "win" | "loss";
+type Cue = "select" | "engage" | "play" | "land" | "boost" | "damage" | "heal" | "debuff" | "death" | "draw" | "discard" | "win" | "loss";
 const level = createContext(.4);
 export const useSoundLevel = () => useContext(level);
 let audio: AudioContext | undefined, master: GainNode | undefined;
@@ -22,24 +22,33 @@ function voice(notes: number[], gap: number, length: number, gain: number, type:
 
 const cues: Record<Cue, [number[], number, number, number, OscillatorType]> = {
   select: [[52, 62], .04, .15, .08, "triangle"],
-  play: [[51, 40], .035, .14, .1, "triangle"],
+  engage: [[40], 0, .10, .09, "triangle"],
+  play: [[51, 64], .04, .17, .07, "triangle"],
   land: [[35], 0, .11, .12, "triangle"],
-  boost: [[64, 69, 76], .063, .33, .17, "sine"],
-  damage: [[39, 29], .028, .14, .21, "sawtooth"],
+  boost: [[67, 74, 83], .045, .26, .12, "sine"],
+  damage: [[39, 29], .028, .14, .17, "triangle"],
   heal: [[60, 67, 72, 76], .053, .48, .13, "sine"],
-  debuff: [[67, 61, 54], .082, .24, .11, "triangle"],
-  death: [[48, 42, 36], .12, .56, .16, "triangle"],
+  debuff: [[60, 54, 41], .056, .22, .14, "triangle"],
+  death: [[43, 36, 31], .095, .48, .14, "triangle"],
   draw: [[69, 73], .07, .27, .14, "triangle"],
+  discard: [[42], 0, .12, .11, "triangle"],
   win: [[50, 57, 62, 66, 74], .12, .74, .17, "triangle"],
   loss: [[65, 60, 57, 50], .14, .72, .15, "sine"],
 };
 
 const textures = {
   select: [.19, 420, 1550, .28],
-  play: [.11, 1350, 420, .3],
+  engage: [.17, 2350, 1050, .28],
+  play: [.19, 850, 2450, .28],
   land: [.075, 440, 160, .22],
-  damage: [.17, 2800, 270, .44],
+  boost: [.21, 1800, 4300, .19],
+  debuff: [.24, 1420, 290, .23],
+  damage: [.19, 3400, 230, .48],
+  death: [.42, 680, 145, .25],
   draw: [.16, 2500, 720, .31],
+  discard: [.26, 2500, 420, .33],
+  win: [.42, 520, 2600, .18],
+  loss: [.42, 1350, 400, .19],
 } as const;
 
 export function soundCue(cue: Cue) {
