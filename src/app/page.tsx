@@ -732,9 +732,11 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     void call<View>({ op: "act", id: g.id, phase: g.phase, turn: g.turn, action }).then(update).catch(() => setEngaged([])).finally(() => setBusy(false));
   }
   const choices = picks.length === 0 ? g.first : picks.length === 1 ? g.second[picks[0].index] ?? [] : [];
+  const canAct = !busy && !g.locked && !replay.step && !expired;
   const targets = !g.locked && targetCard !== undefined ? choices.filter(p => p.index === targetCard) : [];
   const targetKind = targetCard === undefined ? undefined : cardTarget(g.hand[targetCard]);
   function chooseTarget(p: Pick) {
+    if (!canAct) return;
     setPicks([...picks, p]); setTargetCard(undefined);
   }
   function engage() {
@@ -752,14 +754,18 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     if (!attached.length) return null;
     const fighterKey = `${s}-${f.id}`, panelId = `attachments-${fighterKey}`;
     const attachmentTarget = (serial: number) => targetKind === "attachment" && s === vs && g.pair?.[s] === i ? targets.find(p => p.target === serial) : undefined;
+    const targeting = targets.length > 0 && targetKind === "attachment";
+    const stackSelectable = canAct && attached.some(a => attachmentTarget(a.serial));
     const panelOpen = attached.length > 3 && attachmentPanel === fighterKey;
     const attachmentCards = (items: typeof attached) => items.map(a => {
       const pick = attachmentTarget(a.serial);
+      const selectable = !!pick && canAct;
       const title = `${nameOf(a.id)}${a.forgeLevel ? ` · Forge +${a.forgeLevel}` : ""}`;
       return <div className="attachment-item" key={a.serial}>
-        <button type="button" className="attachment-mini" data-target={targets.length && targetKind === "attachment" ? pick ? "legal" : "illegal" : undefined}
-          title={title} aria-label={pick ? `Cibler ${nameOf(a.id)}` : title} disabled={!!pick && busy}
-          onClick={pick ? () => { setAttachmentPanel(undefined); chooseTarget(pick); } : undefined}>
+        <button type="button" className="attachment-mini" data-target={targeting ? selectable ? "legal" : "illegal" : undefined}
+          data-unselectable={targeting && !selectable || undefined}
+          title={title} aria-label={pick ? `Cibler ${nameOf(a.id)}` : title} aria-disabled={targeting ? !selectable : undefined}
+          onClick={selectable ? () => { setAttachmentPanel(undefined); chooseTarget(pick); } : undefined}>
           <CardArt id={a.id} eager />{!!a.forgeLevel && <b>+{a.forgeLevel}</b>}
         </button>
         <span className="attachment-preview"><CardFace id={a.id} eager expanded /></span>
@@ -775,7 +781,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       {attached.length > 3 && <>
         <button type="button" className="attachment-stack" aria-expanded={panelOpen} aria-controls={panelOpen ? panelId : undefined}
           aria-label={`Voir les ${attached.length} attaches de ${nameOf(f.id)}`}
-          data-target={targets.length && targetKind === "attachment" ? attached.some(a => attachmentTarget(a.serial)) ? "legal" : "illegal" : undefined}
+          data-target={targeting ? stackSelectable ? "legal" : "illegal" : undefined}
+          data-unselectable={targeting && !stackSelectable || undefined}
           onClick={() => setAttachmentPanel(panelOpen ? undefined : fighterKey)}>
           <CardArt id={attached[3].id} eager /><b aria-hidden="true">+{attached.length - 3}</b>
         </button>
@@ -792,16 +799,20 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     const dead = f.dead;
     const status = dead ? "Éliminé" : f.sleepTurn === g.turn ? "Endormi" : f.tilted ? "Incliné" : "";
     const target = fighterTarget(s, i);
-    const canChoose = !busy && !expired && (target || g.phase === "pair" && active && !f.dead && !f.tilted);
-    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} style={{ gridColumn: i + 1 }} data-fighter={`${s}-${f.id}`} data-target={targets.length && targetKind !== "attachment" ? target ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
+    const canChoose = !!target || g.phase === "pair" && active && !f.tilted;
+    const selectable = canAct && !dead && canChoose;
+    const inspect = () => {
+      if (!dead && (!targets.length || !selectable)) setInspected({ side: s, index: i });
+    };
+    return <div key={f.id} className={`fighter-item f${heroes[f.id].faction}`} style={{ gridColumn: i + 1 }} data-fighter={`${s}-${f.id}`} data-target={!dead && targets.length && targetKind !== "attachment" ? selectable ? "legal" : "illegal" : undefined} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       <button type="button" className={`fighter f${heroes[f.id].faction} ${dead ? "dead" : f.tilted ? "tilted" : ""}`}
       aria-label={[nameOf(f.id), dead ? "" : `${f.hp} PV`, status].filter(Boolean).join(" · ")}
       aria-pressed={g.phase === "pair" ? i === (s === side ? own : enemy) : g.pair?.[s] === i}
-      aria-disabled={!canChoose} tabIndex={dead ? -1 : undefined}
-      onPointerEnter={() => !dead && !targets.length && setInspected({ side: s, index: i })} onPointerLeave={() => setInspected(undefined)}
-      onFocus={() => !dead && !targets.length && setInspected({ side: s, index: i })} onBlur={() => setInspected(undefined)}
+      aria-disabled={!selectable} data-unselectable={!dead && !selectable || undefined} tabIndex={dead ? -1 : undefined}
+      onPointerEnter={inspect} onPointerLeave={() => setInspected(undefined)}
+      onFocus={inspect} onBlur={() => setInspected(undefined)}
       onClick={() => {
-        if (!canChoose) return;
+        if (!selectable) return;
         if (target) { chooseTarget(target); return; }
         if (i === (s === side ? own : enemy)) return;
         const rect = arena.current?.querySelector(`[data-fighter="${s}-${f.id}"] .fighter .card`)?.getBoundingClientRect();
@@ -833,7 +844,6 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
   })}</div>;
   const pickedCard = g.phase === "discard" && !g.locked ? drops.at(-1) : !g.locked ? targetCard ?? picks.at(-1)?.index : undefined;
   const preview = hoveredCard ?? focusedCard ?? pickedCard;
-  const ownDuelist = g.pair?.[side] ?? own;
   const candidate = (p: Pick) => {
     if (p.target === undefined) return nameOf(g.hand[p.index]);
     const kind = cardTarget(g.hand[p.index]);
@@ -854,17 +864,18 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
     const effects = replay.effects.filter(effect => effect.side === s && effect.hero === hero.id);
     const dead = hero.dead;
     const target = fighterTarget(s, selected);
+    const illegal = targets.length > 0 && targetKind !== "attachment" && !(target && canAct);
     const inspect = () => {
-      if (!targets.length) setInspected({ side: s, index: selected });
+      if (!targets.length || illegal) setInspected({ side: s, index: selected });
     };
     return <div key={`${s}-${hero.id}`} className={`duel-hero f${stats.faction}`} data-camp={s === side ? "own" : "enemy"}
       data-duelist={`${s}-${hero.id}`} data-falling={effects.some(effect => effect.kind === "death") || undefined}>
       {dead ? <Tombstone id={hero.id} /> :
-        <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`}
+        <div className="duelist-portrait" tabIndex={0} aria-label={`Examiner ${stats.name}`} data-unselectable={illegal || undefined}
           onPointerEnter={inspect} onPointerLeave={() => setInspected(undefined)} onFocus={inspect} onBlur={() => setInspected(undefined)}>
           <img className="art" src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />
         </div>}
-      {!dead && target && <button type="button" className="duelist-target" data-target="legal" disabled={busy}
+      {!dead && target && <button type="button" className="duelist-target" data-target={canAct ? "legal" : undefined} aria-disabled={!canAct} data-unselectable={!canAct || undefined}
         onClick={() => chooseTarget(target)}>Cibler {stats.name}</button>}
       {!dead && fighting && attachments(s, selected)}
       {!dead && <HeroStats key={effects.length ? replay.index : "idle"} hero={stats} hp={values?.hp ?? hero.hp} values={values?.stats ?? { ...stats, spi: stats.spi + (hero.lastingSpirit ?? 0) }} pulse={effects.flatMap(effect => effect.gem ? [effect.gem] : [])} large />}
@@ -926,7 +937,7 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
           <DuelControl kind="discard" label={drops.length ? "Défausser" : "Garder la main"} disabled={busy} onClick={() => act({ kind: "discard", indices: drops })} />}
       </div>}
     </div>
-    {detail && !detail.dead && !targets.length && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detailStats} eager inspection /></aside>}
+    {detail && !detail.dead && <aside className="arena-detail"><CardFace id={detail.id} hp={detail.hp} spiritBonus={detail.lastingSpirit} stats={detailStats} eager inspection /></aside>}
     {g.phase !== "done" && <>
       <div className="arena-actions">
         {g.phase === "play" && !g.locked && <>
@@ -939,23 +950,23 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
       {!replay.step && <DuelTimer remaining={remaining} duration={g.phaseDuration} />}
       {g.hand.map((id, i) => {
         const eligible = choices.some(p => p.index === i);
-        const available = !busy && !g.locked && !replay.step && !expired && (g.phase === "discard" || eligible);
+        const available = canAct && (g.phase === "discard" || g.phase === "play" && eligible);
         const selected = picks.some(p => p.index === i) || drops.includes(i);
-        const unplayable = g.phase === "play" && !g.locked ? !selected && !eligible :
-          g.phase === "pair" && ownDuelist !== undefined && !canUse(heroes[g.players[side].line[ownDuelist].id], cards[id]);
-        const expanded = preview === i && (!detail || targets.length > 0) && !engaged.length;
-        return <div key={i} className="hand-slot" title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={g.phase === "play" && selected && engaged.length > 0 || undefined} data-selected={selected} data-unplayable={unplayable || undefined}
-          tabIndex={available ? undefined : 0} onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
+        const committed = g.phase === "play" && selected && engaged.length > 0;
+        const expanded = preview === i && (!detail || targets.length > 0) && !committed;
+        return <div key={i} className="hand-slot" title={nameOf(id)} data-expanded={expanded || undefined} data-engaged={committed || undefined} data-selected={selected} data-unselectable={!available || undefined}
+          onPointerEnter={() => setHoveredCard(i)} onPointerLeave={() => setHoveredCard(undefined)}
           onFocus={() => setFocusedCard(i)} onBlur={() => setFocusedCard(undefined)}>
           <CardFace id={id} eager expanded={expanded} variant={expanded ? "ornate" : "flat"} />
-          {available && <button className="hand-pick" aria-label={nameOf(id)} aria-pressed={selected} onClick={() => {
+          <button type="button" className="hand-pick" aria-label={nameOf(id)} aria-pressed={selected} aria-disabled={!available} onClick={() => {
+            if (!available) return;
             if (g.phase === "discard") setDrops(drops.includes(i) ? drops.filter(n => n !== i) : [...drops, i]);
             else {
               const variants = choices.filter(p => p.index === i);
               if (variants.length === 1 && variants[0].target === undefined) chooseTarget(variants[0]);
               else setTargetCard(i);
             }
-          }} />}
+          }} />
         </div>;
       })}
       {Array.from({ length: drawn }, (_, i) => <span key={`draw-space-${i}`} className="hand-draw-space" data-draw-space aria-hidden="true" />)}
@@ -1071,7 +1082,6 @@ export default function Home() {
   const openingPack = shop && !!draw;
   const landing = !!profile && tab === "Jouer";
   const opponents = recent?.owner === accountId ? recent?.opponents : undefined;
-  const featured = [...new Set(starterDecks.flatMap(deck => [deck.heroes[0], ...deck.cards.slice(0, 4)]))].slice(0, 8);
   const deckChoice = profile && <label>Votre deck<select value={Object.hasOwn(profile.decks, deckId) ? deckId : "B"} onChange={e => setDeckId(e.target.value)}>
     {Object.entries(profile.decks).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}</select></label>;
   return <GameAudio mode={view?.phase === "done" ? "result" : view ? "combat" : "menu"} controlsHost={combatAudioHost}><main inert={!!view} aria-hidden={view ? true : undefined}
@@ -1113,14 +1123,6 @@ export default function Home() {
             <details className="landing-deck"><summary>Deck actif</summary>{deckChoice}</details>
           </div>
           {(lobby.queued || lobby.code) && <button className="e-btn-secondary" disabled={busy} onClick={() => enter("leave")}>Annuler l’attente</button>}
-          </div>
-        </section>
-        <section className="e-window account-featured" aria-labelledby="featured-title">
-          <h2 id="featured-title">Cartes à la une</h2>
-          <ul>{featured.map(id => <li key={id}><CardFace id={id} variant="flat" eager /></li>)}</ul>
-          <div className="featured-links">
-            <button className="e-btn-gold" aria-label="Voir la Collection" onClick={() => setTab("Collection")}>Collection</button>
-            <button className="e-btn-gold" aria-label="Voir la Boutique" onClick={() => setTab("Boosters")}>Boutique</button>
           </div>
         </section>
       </div>}

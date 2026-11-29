@@ -7,6 +7,21 @@ const qaSizes = [
   ...[1, 1.25, 1.5].flatMap(dpr => desktopSizes.map(([width, height]) => ({ width, height, dpr }))),
   { width: 853, height: 480, dpr: 1.5 }, { width: 911, height: 512, dpr: 1.5 },
 ];
+const dimmedFilter = "brightness(0.45) saturate(0.75)";
+const selectableHandCard = '.hand-pick[aria-disabled="false"]';
+
+async function expectHandAvailability(page: Page, availability: "all" | "none" | "some") {
+  await expect.poll(() => page.locator(".hand-slot").evaluateAll(slots => slots.map(slot => ({
+    disabled: slot.querySelector(".hand-pick")?.getAttribute("aria-disabled"),
+    filter: getComputedStyle(slot).filter,
+  }))).then(slots => {
+    const available = slots.filter(slot => slot.disabled === "false");
+    const ready = availability === "all" ? available.length === slots.length :
+      availability === "none" ? available.length === 0 : available.length > 0;
+    return slots.length > 0 && ready && slots.every(({ disabled, filter }) =>
+      disabled === "false" && filter === "none" || disabled === "true" && filter === dimmedFilter);
+  })).toBe(true);
+}
 
 async function checkLayoutMatrix(browser: Browser, page: Page, check: (screen: Page, size: typeof qaSizes[number]) => Promise<void>) {
   const storageState = await page.context().storageState();
@@ -125,14 +140,14 @@ test("le hub conserve ses rails et la Collection pagine avec un aperçu au clavi
     try {
       const screen = await context.newPage();
       await screen.goto(page.url());
-      const featured = screen.getByRole("region", { name: "Cartes à la une" });
-      await expect(featured.locator(".card-flat")).toHaveCount(8);
+      await expect(screen.locator(".account-featured")).toHaveCount(0);
       await expect(screen.locator(".account-home .deck-active")).toContainText("Deck :");
+      const masthead = (await screen.locator(".account-screen .masthead").boundingBox())!;
       const landingDock = (await screen.getByRole("navigation", { name: "Menu principal" }).boundingBox())!;
-      const featuredBounds = (await featured.boundingBox())!;
-      const gap = landingDock.y - featuredBounds.y - featuredBounds.height;
-      expect(gap).toBeGreaterThanOrEqual(0);
-      expect(gap).toBeLessThanOrEqual(height * .05);
+      const arena = (await screen.locator(".account-home .lobby-panel").boundingBox())!;
+      expect(arena.y - masthead.y - masthead.height).toBeCloseTo(12, 0);
+      expect(arena.x + arena.width / 2).toBeCloseTo(width / 2, 0);
+      expect(arena.y + arena.height).toBeLessThan(landingDock.y);
       if (process.env.FACTION_HUB_EVIDENCE && deviceScaleFactor === 1.5 && [853, 1280].includes(width))
         await screen.screenshot({ path: `${process.env.FACTION_HUB_EVIDENCE}-jouer-${width}.png` });
       await screen.getByRole("button", { name: "Collection", exact: true }).click();
@@ -818,9 +833,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await active.getByLabel("Ligne adverse").getByRole("button").first().click();
   await expect(active.locator(".duel-champions .art")).toHaveCount(2);
   await expect((active === first ? second : first).locator(".duel-champions .art")).toHaveCount(0);
+  const readyHero = active.locator(".own-roster .fighter").first();
+  await expect(readyHero).toHaveAttribute("aria-disabled", "false");
+  await expect(readyHero).toHaveCSS("filter", "none");
+  await expectHandAvailability(active, "none");
+  await expectHandAvailability(passive, "none");
   await expect.poll(() => active.locator(".duel-champions .art").evaluateAll(images => images.map(img => (img as HTMLImageElement).naturalHeight))).toEqual([960, 960]);
   for (const [i, roster] of [".enemy-roster", ".own-roster"].entries()) {
     const thumbnail = passive.locator(`${roster} .fighter`).first();
+    await expect(thumbnail).toHaveAttribute("aria-disabled", "true");
+    await expect(thumbnail).toHaveCSS("filter", dimmedFilter);
+    await thumbnail.press("Enter");
+    await expect(passive.locator(".duel-champions .art")).toHaveCount(0);
+    await thumbnail.blur();
     await expect(thumbnail.locator(".card-flat")).toBeVisible();
     await expect(thumbnail.locator(".card-body")).toHaveCount(0);
     await thumbnail.hover();
@@ -931,8 +956,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await expect(page.locator(".hand .flat-kind").first()).toBeVisible();
     await expect(page.locator(".hand .card-name").first()).toBeVisible();
     const slots = page.locator(".hand-slot");
-    expect(await slots.evaluateAll(elements => elements.every(element =>
-      element.hasAttribute("data-unplayable") === !element.querySelector(".hand-pick")))).toBe(true);
+    await expectHandAvailability(page, "some");
     if (page === first) {
       const preview = page.locator(".hand-slot[data-expanded] > .card");
       for (const size of [viewport, { width: 1920, height: 1080 }]) {
@@ -1014,7 +1038,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
       }
       await page.setViewportSize(viewport);
     }
-    await page.locator(".hand-pick").first().click();
+    await page.locator(selectableHandCard).first().click();
     await expect(page.locator('.hand-slot[data-selected="true"]')).toHaveCount(1);
     await page.mouse.move(0, 0);
     await expect(page.locator(".hand-slot[data-expanded] > .card .card-name"))
@@ -1025,6 +1049,7 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await engage.click();
     if (page === first) {
       await expect(waiting(first).locator("svg")).toBeVisible();
+      await expectHandAvailability(first, "none");
       if (controlsEvidence) await first.screenshot({ path: `${controlsEvidence}-wait.png` });
       const engaged = first.getByLabel(/^Engagement 1 ·/);
       await expect(engaged).toBeVisible();
@@ -1091,7 +1116,9 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   }
   await first.getByRole("button", { name: "Garder la main" }).click();
   await expect(waiting(first).locator("svg")).toBeVisible();
-  await second.locator(".hand-pick").first().click();
+  await expectHandAvailability(first, "none");
+  await expectHandAvailability(second, "all");
+  await second.locator(selectableHandCard).first().click();
   const discard = second.getByRole("button", { name: "Défausser", exact: true });
   await expect(second.locator(".arena-rail").getByRole("button", { name: "Défausser", exact: true })).toBeVisible();
   await expect(discard).toHaveAttribute("data-control", "discard");
@@ -1271,6 +1298,15 @@ test("le second emplacement apparaît seulement pour un enchaînement, dans la r
   const first = await own.first().boundingBox();
   await pick("N07").click();
   await expect(own).toHaveCount(2);
+  await expect(pick("N04")).toHaveAttribute("aria-disabled", "true");
+  await expect(pick("N04").locator("..")).toHaveCSS("filter", dimmedFilter);
+  await expect(pick("N08")).toHaveAttribute("aria-disabled", "false");
+  await expect(pick("N08").locator("..")).toHaveCSS("filter", "none");
+  await pick("N04").hover();
+  await expect(pick("N04").locator("..").locator(".card-full")).toBeVisible();
+  await expect(pick("N04").locator("..")).toHaveCSS("filter", "none");
+  await pick("N04").press("Enter");
+  await expect(own.locator('[data-card="N04"]')).toHaveCount(0);
   expect((await own.first().boundingBox())!.x).toBe(first!.x);
   await expect(enemy).toHaveCount(1);
   if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-chain-slot.png` });
@@ -1278,6 +1314,7 @@ test("le second emplacement apparaît seulement pour un enchaînement, dans la r
   await page.getByRole("button", { name: "Verrouiller les cartes" }).click();
   await expect(page.locator('.duel-replay-card[data-card="N07"]')).toBeVisible();
   await expect(page.getByText("Résolution", { exact: true })).toBeVisible();
+  await expectHandAvailability(page, "none");
   await expect(page.getByRole("button", { name: "Garder la main" })).toHaveCount(0);
   await page.getByRole("button", { name: "Journal", exact: true }).click();
   await expect(page.getByRole("region", { name: "Historique du duel" })).not.toContainText(cards.N08.name);
@@ -1459,6 +1496,7 @@ test("Hypergamy relie la carte à Chadus en réserve et les éliminations suiven
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toHaveAttribute("src", "/ui/fallen-reaper.svg");
   await expect(page.locator('[data-fighter="0-BP7"] .tombstone')).toHaveAttribute("alt", "Chudus · Éliminé");
+  await expect(page.locator('[data-fighter="0-BP7"] .fighter')).toHaveCSS("filter", "none");
   await expect(page.locator('[data-fighter="1-RP3"] .tombstone')).toBeVisible();
   await expect(page.locator('[data-duelist="0-BP7"]')).toHaveCount(0);
   if (evidence) await page.screenshot({ path: `${evidence}-tombstones.png` });
@@ -1505,7 +1543,16 @@ test("le plateau distingue les cibles légales d’un soin hors du duel et de D�
   const legal = group.locator('[data-target="legal"]'), illegal = group.locator('[data-target="illegal"]');
   await expect(legal).toHaveCount(2);
   await expect(illegal).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Ligne adverse" }).locator('[data-target="legal"]')).toHaveCount(0);
+  const enemyLine = page.getByRole("group", { name: "Ligne adverse" });
+  await expect(enemyLine.locator('[data-target="legal"]')).toHaveCount(0);
+  await expect(legal.first().getByRole("button")).toHaveCSS("filter", "none");
+  const illegalHero = enemyLine.locator('[data-target="illegal"] .fighter').first();
+  await expect(illegalHero).toHaveAttribute("aria-disabled", "true");
+  await expect(illegalHero).toHaveCSS("filter", dimmedFilter);
+  await illegalHero.hover();
+  await expect(page.locator(".arena-detail")).toBeVisible();
+  await illegalHero.press("Enter");
+  await expect(legal).toHaveCount(2);
   if (process.env.FACTION_EVIDENCE) await page.screenshot({ path: `${process.env.FACTION_EVIDENCE}-ciblage.png` });
   await legal.first().getByRole("button").press("Enter");
   await expect(page.getByText(/Rappel des noms → Balam/)).toBeVisible();
@@ -1515,7 +1562,11 @@ test("le plateau distingue les cibles légales d’un soin hors du duel et de D�
   const stack = page.getByRole("button", { name: /^Voir les 4 attaches de / });
   await expect(page.locator(".duel-champions").getByRole("button", { name: /^Voir les 4 attaches de / })).toBeVisible();
   await expect(stack).toHaveAttribute("data-target", "legal");
-  await expect(page.getByTitle("Cape de route")).toHaveAttribute("data-target", "illegal");
+  const illegalAttachment = page.getByTitle("Cape de route");
+  await expect(illegalAttachment).toHaveAttribute("data-target", "illegal");
+  await expect(illegalAttachment).toHaveAttribute("aria-disabled", "true");
+  await expect(illegalAttachment).toHaveCSS("filter", dimmedFilter);
+  await expect(stack).toHaveCSS("filter", "none");
   await stack.click();
   const panel = page.getByRole("group", { name: /^Liste des attaches de / });
   await expect(panel.locator('[data-target="legal"]')).toHaveCount(4);
@@ -1570,7 +1621,7 @@ for (const fixture of [
     fighter.hp -= 2;
     if (fixture.spirit) fighter.lastingSpirit = fixture.spirit;
     if (fixture.prepare?.Arme) fighter.attached.Arme = fixture.prepare.Arme;
-    state.players[0].hand = [fixture.id];
+    state.players[0].hand = fixture.id === "R35" ? [fixture.id, "N04"] : [fixture.id];
     const paired = perform(state, 0, { kind: "pair", own: 0, enemy: 0 }, now, rng);
     const played = perform(paired, 0, { kind: "play", picks: [{ index: 0 }] }, now, rng);
     const resolved = perform(played, 1, { kind: "play", picks: [] }, now, rng);
@@ -1656,6 +1707,8 @@ for (const fixture of [
       const lineup = page.getByRole("group", { name: "Votre ligne" });
       const inclined = lineup.locator(".fighter.tilted");
       await expect(inclined).toHaveCount(1);
+      await expect(inclined).toHaveAttribute("aria-disabled", "true");
+      await expect(inclined).toHaveCSS("filter", dimmedFilter);
       await expect(page.locator(".duelist-order")).toHaveCount(0);
       await expect(inclined.locator(".flat-emblem img")).toBeVisible();
       await expect(inclined.locator(".card-kind")).toHaveCount(0);
@@ -1698,6 +1751,7 @@ for (const fixture of [
         await expect(timer.locator("span")).toHaveCSS("transform", `matrix(${left / 20000}, 0, 0, 1, 0, 0)`);
         if (evidence && left > 0) await page.screenshot({ path: `${evidence}-timer-${color}.png` });
       }
+      await expectHandAvailability(page, "none");
     }
   });
 }
