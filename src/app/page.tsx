@@ -413,7 +413,33 @@ async function resizeAvatar(file: File) {
   }, "image/webp", .85));
 }
 
-function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (replay: boolean) => void }) {
+type CombatExit = "menu" | "rematch" | "shop";
+
+function MatchScore({ score, progress, outcome, local }: { score: number; progress: number; outcome: string; local: boolean }) {
+  const digits = String(score).padStart(3, "0");
+  return <div className="match-points" data-outcome={outcome} role="group" aria-label={local ? "Vos points totaux" : "Points totaux adverses"}>
+    <span className="sr-only">{digits}</span>
+    {[...digits].map((digit, place) => {
+      const offset = (10 + Number(digit)) * progress;
+      const step = Math.floor(offset);
+      return <span key={place} className="match-digit" aria-hidden="true">
+        <span style={{ transform: `translateY(-${(offset - step) * 50}%)` }}><b>{step % 10}</b><b>{(step + 1) % 10}</b></span>
+      </span>;
+    })}
+  </div>;
+}
+
+function MatchChain({ side }: { side: "own" | "enemy" }) {
+  return <svg className="match-chain" data-side={side} viewBox="0 0 56 80" aria-hidden="true">
+    {[0, 1, 2].map(link => <g key={link} transform={`translate(${9 + link * 14} ${13 + link * 20}) rotate(-35)`}>
+      <rect x="-6" y="-14" width="12" height="28" rx="6" fill="none" stroke="#17100d" strokeWidth="5" />
+      <rect x="-6" y="-14" width="12" height="28" rx="6" fill="none" stroke="#6a5a50" strokeWidth="2" />
+      <path d="M-7 -8v12" stroke="#a99b8a" strokeWidth="1.5" strokeLinecap="round" />
+    </g>)}
+  </svg>;
+}
+
+function MatchResult({ game, busy, exit, openJournal }: { game: View; busy: boolean; exit: (destination: CombatExit) => void; openJournal: () => void }) {
   const summary = game.summary;
   const swords = summary?.players[game.side].swords ?? 0;
   const [progress, setProgress] = useState(0);
@@ -435,42 +461,61 @@ function MatchResult({ game, busy, exit }: { game: View; busy: boolean; exit: (r
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
   }, []);
-  const displayedSwords = Math.floor(swords * progress);
-  return <section className="match-result" aria-label="Bilan du combat" data-counting={progress < 1}>
-    <header className="match-result-banner">
-      <h2>Bilan du combat</h2>
-      <p>Tour {summary?.turns ?? game.turn} · {game.mode === "private" ? "Partie privée" : "Combat"}</p>
-    </header>
-    <div className="match-result-players">{[game.side, game.side === 0 ? 1 : 0].map(side => {
-      const player = game.players[side], local = side === game.side, won = game.winner === side;
-      const outcome = game.winner === "draw" ? "draw" : won ? "win" : "loss";
-      return <article key={side} className="match-player" aria-label={local ? "Votre résultat" : "Résultat adverse"} data-outcome={outcome}>
-        <header className="match-player-banner">
-          <ProfileAvatar url={game.avatars?.[side]} hero={player.line[0].id} />
-          <div>
-            <p className="match-player-name">{game.names?.[side] ?? (local ? "Vous" : "Adversaire")}</p>
-            <h3>{outcome === "draw" ? "Match nul" : won ? "Victoire" : "Défaite"}</h3>
-            {won && summary?.perfect && <strong className="perfect-badge">PERFECT</strong>}
-          </div>
-          <p className="match-points"><span>Points totaux</span><strong>{Math.floor(player.score * progress).toLocaleString("fr-FR")}</strong></p>
-        </header>
-        <ul className="match-heroes" aria-label={local ? "Vos héros" : "Héros adverses"}>
-          {player.line.map(hero => <li key={hero.id}>
-            <strong>{nameOf(hero.id)}</strong>
-            <span>{hero.dead ? "Éliminé" : `${hero.hp} PV`}</span>
-            <div className="match-hero-art">{hero.dead ? <Tombstone id={hero.id} /> :
-              <img src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />}</div>
-          </li>)}
-        </ul>
-      </article>;
-    })}</div>
-    <p className="match-reward"><img src="/ui/sword.webp" alt="" /> +{displayedSwords} épée{displayedSwords === 1 ? "" : "s"}</p>
-    <footer><button className="e-btn-gold" disabled={busy} onClick={() => exit(true)}>Rejouer</button>
-      <button className="e-btn-secondary" disabled={busy} onClick={() => exit(false)}>Menu</button></footer>
-  </section>;
+  const sides = [game.side, game.side === 0 ? 1 : 0] as const;
+  const won = game.winner === game.side, draw = game.winner === "draw";
+  const reason = game.reason === "Abandon" ? (won ? "Ton adversaire a abandonné" : "Tu as abandonné") : game.reason;
+  const score = (side: 0 | 1) => <MatchScore score={game.players[side].score} progress={progress} local={side === game.side}
+    outcome={draw ? "draw" : game.winner === side ? "win" : "loss"} />;
+  return <div className="match-result-scene">
+    <section className="match-result" aria-label="Bilan du combat" data-counting={progress < 1}>
+      <nav className="match-result-tabs" aria-label="Raccourcis du bilan">
+        <button type="button" onClick={openJournal}>Journal du combat</button>
+        <button type="button" disabled={busy} onClick={() => exit("shop")}>Boutique</button>
+      </nav>
+      <header className="match-result-banner">
+        <p className="sr-only">Tour {summary?.turns ?? game.turn} · {game.mode === "private" ? "Partie privée" : "Combat"}</p>
+        {sides.map((side, index) => <div key={side} className="match-profile" data-side={index === 0 ? "own" : "enemy"}>
+          <ProfileAvatar url={game.avatars?.[side]} hero={game.players[side].line[0].id} />
+          <span className="match-wins" aria-label={`${game.wins?.[side] ?? 0} victoires`}>{game.wins?.[side] ?? 0}</span>
+          <strong className="match-player-name">{game.names?.[side] ?? (index === 0 ? "Vous" : "Adversaire")}</strong>
+        </div>)}
+        <div className="match-vs" aria-hidden="true"><img src="/ui/sword.webp" alt="" /><img src="/ui/sword.webp" alt="" /><b>VS</b></div>
+      </header>
+      <div className="match-score-band">
+        <MatchChain side="own" /><MatchChain side="enemy" />
+        {score(sides[0])}
+        <div className="match-verdict">
+          <h2>{draw ? "Égalité" : won ? "Victoire !" : "Défaite"}</h2>
+          <p className="match-reward"><img src="/ui/sword.webp" alt="" />Tu gagnes +{swords} épée{swords === 1 ? "" : "s"}</p>
+          {won && summary?.perfect && <strong className="match-perfect">PARFAIT</strong>}
+        </div>
+        {score(sides[1])}
+        {reason && <p className="match-reason">{reason}.</p>}
+      </div>
+      <div className="match-lineups">
+        {sides.map((side, index) => <ul key={side} className="match-heroes" aria-label={index === 0 ? "Vos héros" : "Héros adverses"}>
+          {game.players[side].line.map(hero => {
+            const { hp: max, faction, name } = heroes[hero.id];
+            return <li key={hero.id}>
+              <strong>{name}</strong>
+              <div className="match-hp" data-dead={hero.dead || undefined}>
+                <span className={`card-back match-pennant f${faction}`} aria-hidden="true"><img src={`/ui/emblem-${emblems[faction]}-mono.webp`} alt="" /></span>
+                <span className="match-hp-fill" aria-hidden="true" style={{ width: `${hero.dead ? 0 : 100 * hero.hp / max}%` }} />
+                <span className="match-hp-label">{hero.dead ? "Éliminé · 0 PV" : `${hero.hp}/${max}`}</span>
+              </div>
+              <div className="match-hero-art">{hero.dead ? <Tombstone id={hero.id} /> :
+                <img src={`/cards/${hero.id}-cutout.webp`} width={640} height={960} alt="" decoding="async" />}</div>
+            </li>;
+          })}
+        </ul>)}
+      </div>
+      <footer><button className="e-btn-gold" disabled={busy} onClick={() => exit("rematch")}>Rejouer</button>
+        <button className="e-btn-secondary" disabled={busy} onClick={() => exit("menu")}>Menu</button></footer>
+    </section>
+  </div>;
 }
 
-type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (replay: boolean) => Promise<void>; onFinish: () => void };
+type ArenaProps = { view: View; call: Api; update: (g: View) => void; exit: (destination: CombatExit) => Promise<void>; onFinish: () => void };
 
 function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: string; audioHost: (host: HTMLDivElement | null) => void }) {
   const { view } = props;
@@ -479,7 +524,7 @@ function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: stri
   const windowRef = useRef<HTMLDialogElement>(null);
   useEffect(() => { windowRef.current?.showModal(); }, []);
   const close = () => {
-    if (view.phase === "done") { void props.exit(false).catch(() => {}); return; }
+    if (view.phase === "done") { void props.exit("menu").catch(() => {}); return; }
     setJournal(false);
     setConfirm(true);
   };
@@ -496,12 +541,12 @@ function CombatWindow({ error, audioHost, ...props }: ArenaProps & { error: stri
     </header>
     <div className="combat-board">
       {error && <p role="alert" className="error">{error}</p>}
-      <MatchArena key={view.id} {...props} journal={journal} confirm={confirm} setConfirm={setConfirm} />
+      <MatchArena key={view.id} {...props} journal={journal} openJournal={() => setJournal(true)} confirm={confirm} setConfirm={setConfirm} />
     </div>
   </dialog>;
 }
 
-type CombatPanelProps = ArenaProps & { journal: boolean; confirm: boolean; setConfirm: (value: boolean) => void };
+type CombatPanelProps = ArenaProps & { journal: boolean; openJournal: () => void; confirm: boolean; setConfirm: (value: boolean) => void };
 
 function MatchArena(props: CombatPanelProps) {
   const { view } = props;
@@ -670,7 +715,7 @@ function DuelHistory({ game, replay, previousLog }: { game: View; replay: Return
   </section>;
 }
 
-function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm, setConfirm, heroOrigins }: Omit<CombatPanelProps, "journal"> & {
+function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm, setConfirm, heroOrigins, openJournal }: Omit<CombatPanelProps, "journal"> & {
   replay: ReturnType<typeof useDuelReplay>; refill: readonly [number, number]; heroOrigins: Map<string, DOMRect>;
 }) {
   const [own, setOwn] = useState<number>(), [enemy, setEnemy] = useState<number>(), [picks, setPicks] = useState<Pick[]>([]), [drops, setDrops] = useState<number[]>([]);
@@ -726,8 +771,8 @@ function Arena({ view: g, call, update, exit, onFinish, replay, refill, confirm,
         { duration: 360, easing: "cubic-bezier(.22,.7,.35,1)" });
     });
   }, [engaged]);
-  if (g.phase === "done" && !replay.step) return <MatchResult game={g} busy={busy} exit={rematch => {
-    setBusy(true); void exit(rematch).catch(() => {}).finally(() => setBusy(false));
+  if (g.phase === "done" && !replay.step) return <MatchResult game={g} busy={busy} openJournal={openJournal} exit={destination => {
+    setBusy(true); void exit(destination).catch(() => {}).finally(() => setBusy(false));
   }} />;
   function act(action: unknown) {
     if (Date.now() + clockOffset >= g.deadline && (action as { kind: string }).kind !== "resign") return;
@@ -1213,10 +1258,10 @@ export default function Home() {
     </>}
   </main>
     {view && <CombatWindow key={view.id} view={view} error={error} audioHost={setCombatAudioHost} call={call} update={update}
-      exit={async rematch => {
+      exit={async destination => {
         await call({ op: "ack", id: view.id });
-        setView(null); setLobby({}); setTab(rematch && view.mode === "private" ? "Partie privée" : "Jouer");
-        if (rematch) enter(view.mode === "private" ? "create" : "queue");
+        setView(null); setLobby({}); setTab(destination === "shop" ? "Boosters" : destination === "rematch" && view.mode === "private" ? "Partie privée" : "Jouer");
+        if (destination === "rematch") enter(view.mode === "private" ? "create" : "queue");
       }} onFinish={onFinish} />}
   </GameAudio>;
 }

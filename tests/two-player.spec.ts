@@ -1244,19 +1244,19 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
     await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
     const result = first.getByRole("region", { name: "Bilan du combat" });
     const defeat = second.getByRole("region", { name: "Bilan du combat" });
-    const local = (page: Page) => page.getByRole("article", { name: "Votre résultat" });
-    const opponent = (page: Page) => page.getByRole("article", { name: "Résultat adverse" });
-    await expect(local(first).getByRole("heading", { name: "Victoire" })).toBeVisible();
-    await expect(local(second).getByRole("heading", { name: "Défaite" })).toBeVisible();
-    await expect(opponent(first).getByRole("heading", { name: "Défaite" })).toBeVisible();
-    await expect(opponent(second).getByRole("heading", { name: "Victoire" })).toBeVisible();
-    await expect(result.getByText("PERFECT", { exact: true })).toHaveCount(0);
-    await expect(result.getByText("Points totaux", { exact: true })).toHaveCount(2);
+    const local = (page: Page) => page.locator('.match-profile[data-side="own"]');
+    const opponent = (page: Page) => page.locator('.match-profile[data-side="enemy"]');
+    await expect(result.getByRole("heading", { name: "Victoire !", exact: true })).toBeVisible();
+    await expect(defeat.getByRole("heading", { name: "Défaite", exact: true })).toBeVisible();
+    await expect(result.locator(".match-reason")).toHaveText("Ton adversaire a abandonné.");
+    await expect(defeat.locator(".match-reason")).toHaveText("Tu as abandonné.");
+    await expect(result.getByText("PARFAIT", { exact: true })).toHaveCount(0);
+    await expect(result.locator(".match-points")).toHaveCount(2);
+    await expect(result.locator('.match-points[data-outcome="win"]')).toHaveCSS("background-color", "rgb(73, 94, 62)");
+    await expect(defeat.getByRole("group", { name: "Vos points totaux" })).toHaveCSS("background-color", "rgb(113, 63, 63)");
     await expect(result.getByRole("table")).toHaveCount(0);
     if (!firstVictoryCaptured) {
       await expect(result).toHaveAttribute("data-counting", "true");
-      const reward = result.locator(".match-reward");
-      await expect(reward).toHaveText(/\+[1-4] épées?/);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon-compteur.png` });
     }
     await expect(result).toHaveAttribute("data-counting", "false");
@@ -1273,28 +1273,28 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
           const line = panel.getByRole("list", { name: label }).getByRole("listitem");
           const team = starterDecks.find(deck => deck.heroes[0].startsWith(faction))!;
           await expect(line.locator("strong")).toHaveText(team.heroes.map(id => heroes[id].name));
-          for (const member of await line.all()) await expect(member).toContainText(/\d+ PV|Éliminé/);
+          for (const member of await line.all()) await expect(member.locator(".match-hp-label")).toHaveText(/^\d+\/\d+$|^Éliminé · 0 PV$/);
         }
       }
       expect((await local(first).boundingBox())!.x).toBeLessThan((await opponent(first).boundingBox())!.x);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon.png` });
       await first.setViewportSize({ width: 853, height: 480 });
       const [banner, lineup, menu, panel] = await Promise.all([
-        local(first).locator(".match-player-banner").boundingBox(), result.getByRole("list", { name: "Vos héros" }).boundingBox(),
+        result.locator(".match-result-banner").boundingBox(), result.getByRole("list", { name: "Vos héros" }).boundingBox(),
         result.getByRole("button", { name: "Menu" }).boundingBox(), result.boundingBox(),
       ]);
       expect(banner!.y + banner!.height).toBeLessThanOrEqual(lineup!.y);
       expect(menu!.y + menu!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
-      expect(await result.locator(".match-heroes li span, .match-points span").evaluateAll(labels =>
+      expect(await result.locator(".match-hp-label, .match-digit").evaluateAll(labels =>
         labels.every(label => parseFloat(getComputedStyle(label).fontSize) >= 10))).toBe(true);
       if (evidence) await first.screenshot({ path: `${evidence}-abandon-853.png` });
       await first.setViewportSize(viewport);
       await expect(defeat).toHaveAttribute("data-counting", "false");
-      await expect(defeat.locator(".match-reward")).toHaveText("+0 épées");
-      for (const [left, right] of [[local(first), opponent(second)], [opponent(first), local(second)]]) {
-        const points = left.locator(".match-points strong");
-        await expect(points).toHaveText(/^\d+$/);
-        await expect(right.locator(".match-points strong")).toHaveText(await points.innerText());
+      await expect(defeat.locator(".match-reward")).toHaveText("Tu gagnes +0 épées");
+      for (const [left, right] of [[0, 1], [1, 0]]) {
+        const points = result.locator(".match-points").nth(left).locator(".sr-only");
+        await expect(points).toHaveText(/^\d{3,}$/);
+        await expect(defeat.locator(".match-points").nth(right).locator(".sr-only")).toHaveText(await points.innerText());
       }
       if (evidence) await second.screenshot({ path: `${evidence}-defaite.png` });
     }
@@ -1356,6 +1356,107 @@ test("deux joueurs : duel privé, file publique, classement et économie", async
   await expect(second.getByRole("status", { name: "1 booster(s) gratuit(s) · 0 épées" })).toBeVisible();
   await Promise.all([a.close(),b.close()]);
 });
+
+for (const result of ["victoire", "defaite", "egalite", "parfait"] as const) {
+  test(`bilan · ${result} : PV finaux, scores et récompense serveur`, async ({ page, browserName }) => {
+    const now = Date.now(), rng = () => 0;
+    const initial = start([starterDecks[0], starterDecks[1]], now, rng);
+    const state = perform(initial, 0, { kind: "pair", own: 2, enemy: 2 }, now, rng);
+    const side = result === "defaite" ? 1 : 0, perfect = result === "parfait", draw = result === "egalite";
+    state.phase = "done";
+    state.winner = draw ? "draw" : 0;
+    state.reason = "Forfait : délais expirés";
+    const finalHp = [[7, 12, perfect ? 8 : 0], [10, 14, 0]];
+    const impacts = state.players.flatMap((player, s) => player.line.map((hero, i) => ({
+      side: s as 0 | 1, hero: hero.id, delta: finalHp[s][i] - hero.hp,
+    })));
+    state.duel = {
+      turn: state.turn,
+      opening: state.players.map(player => {
+        const hero = player.line[2];
+        return { hero: hero.id, hp: hero.hp, stats: heroes[hero.id] };
+      }),
+      steps: [{ label: "Derniers coups", impacts }, { label: "Éliminations", impacts: [],
+        defeated: impacts.filter(hit => finalHp[hit.side][2] === 0 && hit.hero === state.players[hit.side].line[2].id) }],
+    };
+    state.duelHistory = [state.duel];
+    state.players.forEach((player, s) => {
+      player.score = s === 0 ? 1048 : 26;
+      player.line.forEach((hero, i) => { hero.hp = finalHp[s][i]; hero.dead = hero.hp === 0; });
+    });
+    const id = `bilan-${result}`;
+    await page.route("**/api/game", route => {
+      switch (route.request().postDataJSON().op) {
+        case "lobby": return route.fulfill({ json: { match: id } });
+        case "view": return route.fulfill({ json: { ...playerView(state, side), id, mode: "private", version: 1, names: ["Aurore", "Silex"], wins: [12, 9] } });
+        case "ack": return route.fulfill({ json: {} });
+        default: return route.continue();
+      }
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Pas encore de compte ? S’inscrire" }).click();
+    await page.getByLabel("Identifiant").fill(`Bilan${result}${now.toString(36)}`);
+    await page.getByLabel("Mot de passe").fill("local-test-password-123");
+    await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
+    const panel = page.getByRole("region", { name: "Bilan du combat" });
+    await expect(page.getByRole("button", { name: "Passer l’animation" })).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("heading", { name: draw ? "Égalité" : side === 0 ? "Victoire !" : "Défaite", exact: true })).toBeVisible();
+    await expect(panel.locator(".match-reason")).toHaveText("Forfait : délais expirés.");
+    await expect(panel.locator(".match-reward")).toHaveText(`Tu gagnes +${perfect ? 10 : draw || side === 1 ? 0 : 5} épées`);
+    await expect(panel.getByText("PARFAIT", { exact: true })).toHaveCount(perfect ? 1 : 0);
+    await expect(panel).toHaveAttribute("data-counting", "false");
+    for (const [i, team] of [side, 1 - side].entries()) {
+      const list = panel.getByRole("list", { name: i === 0 ? "Vos héros" : "Héros adverses" });
+      await expect(list.locator(".match-hp-label")).toHaveText(state.players[team].line.map((hero, j) => {
+        const hp = finalHp[team][j];
+        return hp === 0 ? "Éliminé · 0 PV" : `${hp}/${heroes[hero.id].hp}`;
+      }));
+      const fill = await list.locator(".match-hp-fill").evaluateAll(fills => fills.map(fill => parseFloat((fill as HTMLElement).style.width)));
+      fill.forEach((width, j) => expect(width).toBeCloseTo(100 * finalHp[team][j] / heroes[state.players[team].line[j].id].hp, 2));
+      await expect(list.locator(".tombstone")).toHaveCount(perfect && team === 0 ? 0 : 1);
+      const points = panel.locator(".match-points").nth(i);
+      await expect(points).toHaveCSS("background-color", draw ? "rgb(77, 77, 77)" : team === 0 ? "rgb(73, 94, 62)" : "rgb(113, 63, 63)");
+      await expect(points.locator(".match-digit b:first-child")).toHaveText(team === 0 ? ["1", "0", "4", "8"] : ["0", "2", "6"]);
+    }
+    const directory = process.env.FACTION_RESULT_EVIDENCE;
+    if (directory && (result === "victoire" || result === "defaite")) {
+      await panel.locator("img").evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+      await page.screenshot({ path: `${directory}/result-${result}-${browserName}.png`, animations: "disabled" });
+    }
+    if (result !== "victoire") return;
+    for (const [width, height] of [[853, 480], [1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      for (const name of ["Menu", "Rejouer", "Journal du combat", "Boutique"])
+        await expect(panel.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+      const layout = await panel.evaluate(frame => {
+        const members = [...frame.querySelectorAll(".match-heroes li")];
+        return members.map(member => {
+          const { left, right } = member.getBoundingClientRect();
+          const name = member.querySelector("strong")!, hp = member.querySelector(".match-hp-label")!;
+          const art = member.querySelector(".match-hero-art")!.getBoundingClientRect();
+          return { left, right, y: member.getBoundingClientRect().top, readable: [name, hp].every(label =>
+            parseFloat(getComputedStyle(label).fontSize) >= 10 && label.getBoundingClientRect().right <= right + .1) && art.height > 45 };
+        });
+      });
+      expect(layout).toHaveLength(6);
+      for (const [i, column] of layout.entries()) {
+        expect(column.readable).toBe(true);
+        expect(column.y).toBeCloseTo(layout[0].y, 0);
+        if (i) expect(column.left).toBeGreaterThan(layout[i - 1].right);
+      }
+    }
+    await panel.getByRole("button", { name: "Journal du combat" }).click();
+    await expect(page.getByRole("region", { name: "Historique du duel" })).toBeVisible();
+    await expect(panel).toBeHidden();
+    await page.getByRole("button", { name: "Combat", exact: true }).click();
+    await panel.getByRole("button", { name: "Boutique", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: /Arène/ })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: /^Ouvrir un booster/ })).toBeVisible();
+  });
+}
 
 for (const dpr of [1, 1.25, 1.5]) {
   test.describe(`miniatures de combat · DPR ${dpr}`, () => {

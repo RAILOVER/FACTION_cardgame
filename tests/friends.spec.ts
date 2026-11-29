@@ -59,7 +59,7 @@ test("deux amis gèrent leurs demandes, se voient en ligne et se rejoignent en p
     }
     await second.getByRole("button", { name: "Abandonner", exact: true }).click();
     await second.getByRole("button", { name: "Confirmer l’abandon" }).click();
-    await expect(first.getByRole("article", { name: "Votre résultat" })).toContainText("Victoire", { timeout: 15_000 });
+    await expect(first.getByRole("region", { name: "Bilan du combat" }).getByRole("heading", { name: "Victoire !" })).toBeVisible({ timeout: 15_000 });
     await first.getByRole("button", { name: "Menu", exact: true }).click();
     await second.getByRole("button", { name: "Menu", exact: true }).click();
   } finally {
